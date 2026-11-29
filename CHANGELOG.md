@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.58] — Craft DC no equipamento
+
+- Os cards de equipamentos mostram a categoria e o número-alvo do teste de criação, com indicação para itens de dificuldade variável, especial ou indefinida.
+
 ## [1.0.12-rules093-alpha.57] — calculadora de movimento
 
 - Movement no HUD calcula distância, custo de Ki e Rapid Movement antes de registrar a manobra.

@@ -71,6 +71,7 @@
       <div class="eq-detail-field"><label>Category</label><span>{{battleUniformDetail.categoryName}}</span></div>
       <div class="eq-detail-field"><label>Effect</label><span>{{battleUniformDetail.categoryEffect}}</span></div>
       <div class="eq-detail-field"><label>Grade</label><span>{{battleUniformDetail.gradeLabel}}</span></div>
+      <div class="eq-detail-field"><label>Craft DC</label><span>{{battleUniformDetail.craftDCLabel}}</span></div>
       <div class="eq-detail-field"><label>Apparel Bonus</label><span class="eq-highlight">{{battleUniformDetail.apparelBonus}}</span></div>
       <div class="eq-detail-field"><label>Break Value</label><span><input type="number" class="eq-bv-input" data-item-id="{{battleUniformDetail.itemId}}" value="{{battleUniformDetail.bvCurrent}}" min="0" max="{{battleUniformDetail.bvMax}}"> / {{battleUniformDetail.bvMax}}</span></div>
       <div class="eq-detail-field"><label>Doff Bonus</label><span>{{battleUniformDetail.doffBonus}} <small>({{battleUniformDetail.doffStatus}})</small></span></div>
@@ -117,6 +118,7 @@
       <div class="eq-card-header">
         <span class="eq-card-name">{{name}}</span>
         <span class="eq-type-badge apparel-badge">Apparel</span>
+        <span class="eq-type-badge eq-craft-dc">Craft DC {{_craftDCLabel}}</span>
         <div class="eq-card-controls">
           <label class="eq-worn-label"><input type="checkbox" class="eq-worn-toggle" data-item-id="{{_id}}" {{#if system.worn}}checked{{/if}} /> Worn</label>
           <a class="item-delete" data-item-id="{{_id}}" title="Delete"><i class="fas fa-trash"></i></a>
@@ -250,6 +252,7 @@
       <div class="eq-card-header">
         <span class="eq-card-name">{{name}}</span>
         <span class="eq-type-badge weapon-badge">Weapon</span>
+        <span class="eq-type-badge eq-craft-dc">Craft DC {{_craftDCLabel}}</span>
         {{#if _wBroken}}<span class="eq-type-badge eq-broken-badge" title="Life Points at 0 — this Weapon cannot be used for any Attacking Maneuvers until repaired">BROKEN</span>{{/if}}
         {{#if _wUnbreakable}}<span class="eq-type-badge eq-unbreakable-badge" title="Unbreakable: this Weapon cannot be destroyed and its Life Points cannot be reduced"><i class="fas fa-infinity"></i></span>{{/if}}
         <div class="eq-card-controls">
@@ -412,6 +415,7 @@
       <div class="eq-card-header">
         <span class="eq-card-name">{{name}}</span>
         <span class="eq-type-badge accessory-badge">Accessory</span>
+        <span class="eq-type-badge eq-craft-dc">Craft DC {{_craftDCLabel}}</span>
         <div class="eq-card-controls">
           <label class="eq-worn-label"><input type="checkbox" class="eq-worn-toggle" data-item-id="{{_id}}" {{#if system.worn}}checked{{/if}} /> Equipped</label>
           <a class="item-delete" data-item-id="{{_id}}" title="Delete"><i class="fas fa-trash"></i></a>
@@ -446,6 +450,7 @@
       <div class="eq-card-header">
         <span class="eq-card-name">{{name}}</span>
         <span class="eq-type-badge basic-item-badge">Basic Item</span>
+        <span class="eq-type-badge eq-craft-dc">Craft DC {{_craftDCLabel}}</span>
         {{#if _isTech}}<span class="eq-type-badge tech-badge" title="Requires Craft: Basic Item skill rank to create">[Tech]</span>{{/if}}
         {{#if _isSpecial}}<span class="eq-type-badge special-badge" title="ARC-only — cannot be crafted">Special</span>{{/if}}
         <div class="eq-card-controls">
@@ -474,12 +479,6 @@
             <label>Name</label>
             <input type="text" class="eq-inline-input" data-item-id="{{_id}}" data-field="name" value="{{name}}" />
           </div>
-          {{#if _catalogEntry}}
-          <div class="eq-field">
-            <label>Craft DC</label>
-            <span class="eq-static-value">{{_craftDCLabel}}</span>
-          </div>
-          {{/if}}
         </div>
         <div class="eq-field full-width">
           <label>{{#if _catalogEntry}}Effects{{else}}Description{{/if}}</label>

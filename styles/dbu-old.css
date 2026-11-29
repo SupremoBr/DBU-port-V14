@@ -8527,6 +8527,7 @@
 
 .dbu-old.sheet .eq-item-card .eq-card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -8598,6 +8599,11 @@
   font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
+}
+
+.dbu-old.sheet .eq-type-badge.eq-craft-dc {
+  background: #20344a;
+  color: #e3effc;
 }
 
 .dbu-old.sheet .eq-type-badge.apparel-badge {

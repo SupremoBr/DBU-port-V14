@@ -3,6 +3,36 @@ import { inCombat093 } from '../../rules/actions-v093.mjs';
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { weaponLifeMax, weaponBroken, weaponUsesHand, wieldedWeapons } from "../../helpers/weapon-state.mjs";
 
+const craftCategories = ["Novice", "Apprentice", "Qualified", "Expert", "Master", "Grandmaster"];
+
+export function equipmentCraftDC(item, config = CONFIG.DBU) {
+  const system = item.system;
+  const type = system.equipmentType || "apparel";
+  let category;
+
+  if (type === "weapon" || type === "apparel") {
+    const grade = Number(system.craftsmanshipGrade ?? 1);
+    const adjustment = type === "apparel" && system.apparelCategory === "standard_clothing" ? 1 : 0;
+    category = craftCategories[grade - adjustment];
+  } else if (type === "accessory") {
+    const catalog = config?.accessoryData || {};
+    const name = item.name?.trim().toLowerCase();
+    const entry = system.accessoryKey ? catalog[system.accessoryKey]
+      : Object.values(catalog).find(option => option.name.toLowerCase() === name);
+    category = entry?.craftDC;
+  } else if (type === "basicItem") {
+    category = config?.basicItemsCatalog?.[system.basicItemKey]?.craftDC;
+  }
+
+  const key = category?.toLowerCase();
+  const index = craftCategories.findIndex(label => label.toLowerCase() === key);
+  if (index >= 0) return `${craftCategories[index]} (${6 + 4 * index})`;
+  if (key === "special") return "Special (ARC only)";
+  if (key === "variable") return "Variable";
+  if (key === "n/a") return "N/A";
+  return "Não definido";
+}
+
 function qualitySlots(definition) {
   return Array.isArray(definition?.slots) ? definition.slots : [definition?.slots || 1];
 }
@@ -31,6 +61,7 @@ export const equipmentMethods = {
       else if (eqType === "basicItem") basicItems.push(item);
       else apparel.push(item);
 
+      item._craftDCLabel = equipmentCraftDC(item);
       if (item.system.worn) worn.push(item);
     }
 
@@ -67,9 +98,8 @@ export const equipmentMethods = {
     }
 
     // Enrich Basic Items with catalog entry data (catalogName, isTech, isSpecial,
-    // craftDC label, catalogDescription, catalogEffects). Unknown key → custom item.
+    // catalogDescription, catalogEffects). Unknown key → custom item.
     const basicCatalog = CONFIG.DBU?.basicItemsCatalog || {};
-    const dcLabels = CONFIG.DBU?.craftDCLabels || {};
     for (const item of basicItems) {
       const key = item.system.basicItemKey || "";
       const entry = key ? basicCatalog[key] : null;
@@ -78,7 +108,6 @@ export const equipmentMethods = {
       item._catalogName = entry ? entry.name : "";
       item._isTech = entry ? !!entry.isTech : false;
       item._isSpecial = entry ? !!entry.isSpecial : false;
-      item._craftDCLabel = entry ? (dcLabels[entry.craftDC] || entry.craftDC) : "";
       item._catalogDescription = entry ? entry.description : "";
       item._catalogEffects = entry ? entry.effects : "";
     }
@@ -162,6 +191,7 @@ export const equipmentMethods = {
           categoryName: catEffect.name || "",
           categoryEffect: catEffect.effect || "",
           gradeLabel: this._getGradeLabel(detailItem),
+          craftDCLabel: detailItem._craftDCLabel,
           apparelBonus: this.actor._calcApparelBonus(detailItem),
           bvCurrent: detailItem.system.breakValueCurrent ?? this._calcBreakValueMax(detailItem),
           bvMax: this._calcBreakValueMax(detailItem),
