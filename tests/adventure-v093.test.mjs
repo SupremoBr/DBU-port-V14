@@ -41,3 +41,50 @@ test('Cook uses rarity for DC and sums different portions in the sheet skill rol
   await handlers.get('[data-adventure-hunger]')({ currentTarget: { value: '2' } });
   assert.deepEqual(updates, [{ 'system.hungerStage': 2 }]);
 });
+
+test('Fabricar lets a materializer accelerate Grandmaster with Use Magic and Power Builder', async () => {
+  const checks = [], handlers = new Map();
+  const actor = { items: [], system: { rulesVersion: '0.9.3', baseTier: 2 } };
+  const sheet = { actor, isEditable: true,
+    _prepareUniqueData(context) {
+      context.characterUniques = [{ abilityKey: 'magical_materialization', advancements: [{ advancementId: 'power_builder' }] }];
+    },
+    _onRollSkill: async event => checks.push(event)
+  };
+  globalThis.game = {};
+  globalThis.foundry = { utils: { escapeHTML: String } };
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /Use Magic · 1 minuto/);
+    const inputs = { '#project': 'Arma', '#project-type': 'weapon', '#target': '26', '#materialization': 'accelerated' };
+    return dialog.buttons.apply.callback({ find: key => ({
+      val: () => inputs[key], prop: () => ['#power-builder', '#blueprint'].includes(key)
+    }) });
+  } };
+  bindAdventureActivities(sheet, { on: (_, selector, listener) => handlers.set(selector, listener) });
+  await handlers.get('[data-adventure-activity]')({ preventDefault() {}, currentTarget: { dataset: { adventureActivity: 'craft' } } });
+  assert.equal(checks[0].currentTarget.dataset.skill, 'use_magic');
+  assert.equal(checks[0].activityCheck.attribute, 'fo');
+  assert.equal(checks[0].activityCheck.target, 26);
+  assert.equal(checks[0].activityCheck.penalty, 4);
+  assert.equal(checks[0].activityCheck.automatic, false);
+  assert.match(checks[0].activityCheck.detail, /1 minuto · 12 Ki.*sem Blueprint/);
+});
+
+test('Treinar registers a rulebook training bonus and its description without changing other fields', async () => {
+  const handlers = new Map(), updates = [];
+  const actor = { system: { rulesVersion: '0.9.3' }, update: async data => updates.push(data) };
+  const sheet = { actor, isEditable: true };
+  globalThis.game = {};
+  globalThis.foundry = { utils: { escapeHTML: String } };
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /Post-Training Confidence/);
+    const inputs = { '#train-bonus': 'speed', '#train-goal': 'Corrida', '#train-duration': 'Próximo combate' };
+    return dialog.buttons.apply.callback({ find: key => ({ val: () => inputs[key] }) });
+  } };
+  bindAdventureActivities(sheet, { on: (_, selector, listener) => handlers.set(selector, listener) });
+  await handlers.get('[data-adventure-activity]')({ preventDefault() {}, currentTarget: { dataset: { adventureActivity: 'train' } } });
+  const [record] = updates[0]['system.rules093State.adventureTraining'];
+  assert.equal(record.bonus, 'Speed Training');
+  assert.match(record.effect, /\+3\(bT\) em Boosted Speed/);
+  assert.equal(record.duration, 'Próximo combate');
+});

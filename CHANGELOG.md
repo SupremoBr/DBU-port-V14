@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.63] — materialização e bônus de treino
+
+- Fabricar aceita Magical Materialization para quem possui a habilidade. Treinar oferece os sete bônus de exemplo da 0.9.3.
+
 ## [1.0.12-rules093-alpha.62] — atividades fora de combate
 
 - Downtime na 0.9.3 oferece Cozinhar, Fabricar, Treinar e controle de Fome.

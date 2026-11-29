@@ -1,6 +1,6 @@
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { inCombat093 } from "../../rules/actions-v093.mjs";
-import { cookingTargets, craftingCost093, craftTargets } from "../../rules/adventure-v093.mjs";
+import { acceleratedCraft093, cookingTargets, craftingCost093, craftTargets, trainingBonuses093 } from "../../rules/adventure-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { equipmentCraftDC } from "./equipment.mjs";
 
@@ -64,7 +64,18 @@ const projectTypes = [["basic", "Basic Item"], ["weapon", "Weapon"], ["apparel",
 const specialties = { basic: "Basic Item", weapon: "Weapons", apparel: "Apparel", vehicle: "Vehicles", jacket: "Vehicles" };
 const gearTypes = { basicItem: "basic", weapon: "weapon", apparel: "apparel" };
 
+function materializationOptions(sheet) {
+  const context = {};
+  sheet._prepareUniqueData(context, sheet.actor.system);
+  return (context.characterUniques || []).filter(ability => ability.abilityKey === "magical_materialization");
+}
+
+function materializationAdvancement(abilities, id) {
+  return abilities.some(ability => ability.advancements?.some(option => option.advancementId === id));
+}
+
 async function craft(sheet) {
+  const materialization = materializationOptions(sheet);
   const items = [...sheet.actor.items].filter(item => item.type === "equipment" && Object.hasOwn(gearTypes, item.system.equipmentType));
   const result = await ask("Fabricar", `
     ${field("Usar item de Equipment como referência", select("gear", [["", "Novo projeto"], ...items.map(item => [item.id, item.name])]))}
@@ -74,6 +85,11 @@ async function craft(sheet) {
       [dc, `${["Novice", "Apprentice", "Qualified", "Expert", "Master", "Grandmaster"][index]} (${dc})`])]))}
     <label><input id="tech" type="checkbox"> [Tech]</label>
     ${field("Perícia para Basic Item", select("skill", [["crafting", "Craft"], ["medicine", "[Medicine]"], ["cooking", "[Food]"]]))}
+    ${materialization.length ? field("Magical Materialization", select("materialization", [
+      ["", "Não usar"], ["skill", "Use Magic · tempo normal"], ["accelerated", "Use Magic · 1 minuto"]
+    ])) : ""}
+    ${materializationAdvancement(materialization, "power_builder")
+      ? '<label><input id="power-builder" type="checkbox"> Power Builder · usar Force neste teste</label>' : ""}
     <label><input id="blueprint" type="checkbox"> Blueprint da receita disponível</label>
     <p>1 uso por sessão. Confirme tempo e materiais com o mestre. O teste registra o resultado no chat.</p>`, html => ({
       name: String(html.find("#project").val() || "").trim(),
@@ -81,7 +97,9 @@ async function craft(sheet) {
       target: Number(html.find("#target").val()),
       tech: html.find("#tech").prop("checked"),
       blueprint: html.find("#blueprint").prop("checked"),
-      skill: html.find("#skill").val()
+      skill: html.find("#skill").val(),
+      materialization: html.find("#materialization").val(),
+      powerBuilder: html.find("#power-builder").prop("checked")
     }), html => html.find("#gear").on("change", () => {
       const item = items.find(item => item.id === html.find("#gear").val());
       if (!item) return;
@@ -92,19 +110,52 @@ async function craft(sheet) {
       html.find("#tech").prop("checked", !!CONFIG.DBU?.basicItemsCatalog?.[item.system.basicItemKey]?.isTech);
     }));
   if (!result || !canUse(sheet)) return;
-  const skill = result.type === "basic" ? result.skill : "crafting";
+  let skill = result.type === "basic" ? result.skill : "crafting";
   const cost = craftingCost093(result.type, result.target, { tech: result.tech, food: skill === "cooking" });
   if (!cost || !result.name) return ui.notifications.warn("Informe o projeto e o Craft DC antes de fabricar.");
-  const specialty = skill === "crafting" ? specialties[result.type] : "";
-  const detail = [cost.time, cost.scrap ? `${cost.scrap} Scrap` : "", cost.ingredients ? "1 ingrediente" : ""].filter(Boolean).join(" · ");
+
   const system = sheet.actor.system;
+  let target = result.target;
+  let penalty = 0;
+  let ki = 0;
+  let attribute;
+  const accelerated = result.materialization === "accelerated";
+  let weaponSummoner = false;
+  if (result.materialization) {
+    const abilities = materializationOptions(sheet);
+    if (!abilities.length || skill !== "crafting") {
+      return ui.notifications.warn("Magical Materialization substitui Craft por Use Magic.");
+    }
+    skill = "use_magic";
+    if (result.powerBuilder && materializationAdvancement(abilities, "power_builder")) attribute = "fo";
+    if (accelerated) {
+      if (!["basic", "weapon", "apparel"].includes(result.type)) {
+        return ui.notifications.warn("A criação em 1 minuto é para itens básicos, armas e vestimentas.");
+      }
+      const rules = acceleratedCraft093(target, system.baseTier || 1);
+      target = rules.target;
+      penalty = rules.penalty;
+      ki = abilities[0].kpEffective ?? rules.ki;
+      Object.assign(cost, craftingCost093(result.type, target, { tech: result.tech }), { time: rules.time });
+    }
+    if (result.type === "weapon" && materializationAdvancement(abilities, "weapon_summoner")) {
+      const weaponGrade = craftTargets.indexOf(result.target);
+      weaponSummoner = weaponGrade > 0 && sheet._calcSkillBreakdown(skill).rankNum >= weaponGrade;
+    }
+  }
+
+  const specialty = skill === "crafting" ? specialties[result.type] : "";
+  const detail = [
+    cost.time, cost.scrap ? `${cost.scrap} Scrap` : "", cost.ingredients ? "1 ingrediente" : "",
+    accelerated ? `${ki} Ki, descontar manualmente · sem Blueprint` : ""
+  ].filter(Boolean).join(" · ");
   const craftingRanks = Math.max(Number(system.skills?.crafting?.rank ?? system.skills?.crafting) || 0,
     (system.skillSpecialties?.crafting || []).reduce((sum, row) => sum + (Number(row.rank) || 0), 0));
-  const automatic = result.blueprint || (skill === "crafting" &&
-    (craftingRanks >= 5 ? result.target <= 18 : craftingRanks >= 4 && result.target <= 14));
+  const automatic = weaponSummoner || (!accelerated && result.blueprint) || (skill === "crafting" &&
+    (craftingRanks >= 5 ? target <= 18 : craftingRanks >= 4 && target <= 14));
   return skillCheck(sheet, skill, specialty, {
-    label: `Fabricar ${result.name}`, target: result.target, detail,
-    successDetail: "Registre o item criado e o Blueprint.",
+    label: `Fabricar ${result.name}`, target, detail, penalty, attribute,
+    successDetail: accelerated ? "Registre o item criado." : "Registre o item criado e o Blueprint.",
     automatic
   });
 }
@@ -112,12 +163,21 @@ async function craft(sheet) {
 async function train(sheet) {
   const result = await ask("Treinar", `
     ${field("Objetivo", '<input id="train-goal" type="text" maxlength="160">')}
-    ${field("Recompensa ou bônus aprovado pelo mestre", '<textarea id="train-reward" rows="2" maxlength="500"></textarea>')}
+    ${field("Bônus de treino", select("train-bonus", [["", "Personalizado ou sem bônus"], ...Object.entries(trainingBonuses093).map(([key, row]) => [key, row.name])]))}
+    <p id="train-bonus-effect" role="status"></p>
+    ${field("Recompensa ou observações", '<textarea id="train-reward" rows="2" maxlength="500"></textarea>')}
     ${field("Duração ou combate de encerramento", '<input id="train-duration" type="text" maxlength="160">')}
-    <p>Use as ferramentas de progressão da ficha para aplicar a recompensa aprovada.</p>`, html =>
-      Object.fromEntries(["goal", "reward", "duration"].map(key => [key, String(html.find(`#train-${key}`).val() || "").trim()])));
+    <p>O mestre aprova a recompensa e determina o encerramento do bônus.</p>`, html => {
+      const bonus = trainingBonuses093[html.find("#train-bonus").val()];
+      return {
+        ...Object.fromEntries(["goal", "reward", "duration"].map(key => [key, String(html.find(`#train-${key}`).val() || "").trim()])),
+        bonus: bonus?.name || "", effect: bonus?.effect || ""
+      };
+    }, html => html.find("#train-bonus").on("change", () => {
+      html.find("#train-bonus-effect").text(trainingBonuses093[html.find("#train-bonus").val()]?.effect || "");
+    }));
   if (!result || !canUse(sheet)) return;
-  if (!result.goal || !result.reward || !result.duration) return ui.notifications.warn("Informe o objetivo, a recompensa e a duração do treino.");
+  if (!result.goal || (!result.reward && !result.bonus) || !result.duration) return ui.notifications.warn("Informe o objetivo, a recompensa e a duração do treino.");
   const history = sheet.actor.system.rules093State?.adventureTraining || [];
   await sheet.actor.update({ "system.rules093State.adventureTraining": [...history, result] });
 }

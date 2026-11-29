@@ -41,3 +41,19 @@ export function craftingCost093(type, target, { tech = false, food = false } = {
     ingredients: type === "basic" && food ? 1 : 0
   };
 }
+
+export function acceleratedCraft093(target, baseTier) {
+  const index = craftTargets.indexOf(target);
+  if (index < 0) return null;
+  return { target: craftTargets[index + 1] ?? target, penalty: target === 26 ? 4 : 0, ki: 6 * baseTier, time: "1 minuto" };
+}
+
+export const trainingBonuses093 = {
+  energizing: { name: "Energizing Training", effect: "+2(bT) em Surgency e um uso extra de Surge por combate." },
+  survival: { name: "Survival Training", effect: "+2(bT) em Soak, +1 nos testes de Steadfast e +2 LP máximos por Power Level." },
+  speed: { name: "Speed Training", effect: "+1(bT) em Awareness e Defense Value e +3(bT) em Boosted Speed." },
+  battle: { name: "Battle-Focused Training", effect: "+1(bT) nas rolagens de combate." },
+  transformation: { name: "Transformation Training", effect: "+2 em Stress Bonus e +1(T) nos modificadores de Force e Magic enquanto em Form ou Transcended Enhancement." },
+  confidence: { name: "Post-Training Confidence", effect: "+1(bT) nos Saving Throws e imunidade a Impediment." },
+  ki: { name: "Ki Control Training", effect: "−1(T) no custo de Ki das manobras e imunidade à condição Drained." }
+};

@@ -264,10 +264,10 @@ export const progressionSkillsMethods = {
    * Traits (Alternate Sight / racial Perception / Cloaking System),
    * Buffs (per-skill + attribute-group custom buffs), and the Misc field.
    */
-  _calcSkillBreakdown(skillKey, specialty = "") {
+  _calcSkillBreakdown(skillKey, specialty = "", attribute) {
     const system = this.actor.system;
     const def = (CONFIG.DBU?.skillsData || []).find(s => s.id === skillKey) || {};
-    const attrKey = skillAttribute(system, skillKey, def.attribute || "ag");
+    const attrKey = attribute ?? skillAttribute(system, skillKey, def.attribute || "ag");
     // Encompassing Skills (skills.txt:52-56): each Specialty tracks its own ranks
     const specRow = specialty
       ? (system.skillSpecialties?.[skillKey] || []).find(s => s.name === specialty)
@@ -343,8 +343,8 @@ export const progressionSkillsMethods = {
     // Find skill data from context
     const skillDef = (CONFIG.DBU?.skillsData || []).find(s => s.id === skillKey);
     const skillName = (skillDef?.name || skillKey) + (specialty ? `: ${specialty}` : "");
-    const bd = this._calcSkillBreakdown(skillKey, specialty);
     const activity = event.activityCheck;
+    const bd = this._calcSkillBreakdown(skillKey, specialty, activity?.attribute);
     if (activity && bd.rankNum < 2) return ui.notifications.warn(`${skillName}: são necessários 2 ranks.`);
     if (activity?.automatic) {
       const escape = foundry.utils.escapeHTML;
@@ -397,6 +397,11 @@ export const progressionSkillsMethods = {
     if (clash && event.clashExtra) {
       bonus += event.clashExtra;
       breakdownParts = [...breakdownParts, { label: "Ajuste extra", value: event.clashExtra }];
+    }
+
+    if (activity?.penalty) {
+      bonus -= activity.penalty;
+      breakdownParts = [...breakdownParts, { label: "Materialização", value: -activity.penalty }];
     }
 
     // Roll Base Die (d10) + bonus

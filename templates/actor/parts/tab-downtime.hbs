@@ -33,7 +33,12 @@
     <section class="dt-category">
       <h3 class="dt-category-header">Treinos registrados</h3>
       {{#each system.rules093State.adventureTraining}}
-      <div class="dt-history-entry"><strong>{{goal}}</strong><p>{{reward}}</p><small>{{duration}}</small></div>
+      <div class="dt-history-entry">
+        <strong>{{goal}}</strong>
+        {{#if bonus}}<p><b>{{bonus}}</b> · {{effect}}</p>{{/if}}
+        {{#if reward}}<p>{{reward}}</p>{{/if}}
+        <small>{{duration}}</small>
+      </div>
       {{else}}<p>Nenhum treino registrado.</p>{{/each}}
     </section>
     {{#if dtPeriodActive}}
