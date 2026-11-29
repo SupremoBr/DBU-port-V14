@@ -1,3 +1,4 @@
+import { calculateMovement } from "./standard-actions/movement.js";
 import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -407,6 +408,7 @@ function hudContent(actor, token) {
     max: number(actor.system?.kiPool?.max, 0)
   };
   const capacity = getCapacity(actor);
+  const { normal, boosted } = calculateMovement(actor.system);
   const tier = number(actor.system?.tier, 1);
   const baseTier = number(actor.system?.baseTier, tier);
   const transformations = activeTransformNames(actor);
@@ -471,6 +473,10 @@ function hudContent(actor, token) {
         ${resource("VIDA · LP",lp.value,lp.max,"lp")}
         ${resource("KI",ki.value,ki.max,"ki")}
         ${resource("CAPACITY",capacity.left,capacity.max,"capacity",`${capacity.spent} gastos`)}
+      </div>
+      <div class="dbua-v2-vital-tags dbua-v2-speeds" role="group" aria-label="Velocidade de movimento">
+        <span><i class="fas fa-walking" aria-hidden="true"></i>Normal Speed <b>${normal}</b> quad.</span>
+        <span><i class="fas fa-running" aria-hidden="true"></i>Boosted Speed <b>${boosted}</b> quad.</span>
       </div>
       ${pressure.pressure ? `<div class="dbua-v2-pressure" aria-label="Demonic Pressure">
         <span title="Demonic Power"><i class="fas fa-fire" aria-hidden="true"></i> Power <b>${pressure.power}</b></span>

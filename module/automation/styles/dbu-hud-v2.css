@@ -10,6 +10,9 @@
 .dbua-v2-vital-tags{display:flex;flex-wrap:wrap;gap:3px 6px;margin:3px 11px 8px 13px;color:#bed0dc;font:700 8px/1.35 'Segoe UI',sans-serif}
 .dbua-v2-vital-tags span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding:2px 6px;background:rgba(20,39,55,.82);border:1px solid rgba(85,121,149,.33);border-radius:2px}
 .dbua-v2-vital-tags i{color:#ff9b33;margin-right:4px}
+.dbua-v2-speeds { font-size: 10px; }
+.dbua-v2-speeds span { white-space: normal; }
+.dbua-v2-speeds b { color: #fff; }
 .dbua-v2-allies{border-top:1px solid rgba(134,162,188,.22);padding:7px 13px 10px}
 .dbua-v2-allies h4{margin:0 0 5px;color:#9baebe;font-size:8px;letter-spacing:.9px}
 .dbua-v2-allies .dbu-hud-ally{min-height:27px;grid-template-columns:24px 1fr;gap:6px}

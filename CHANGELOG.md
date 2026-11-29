@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.61] — velocidade no HUD
+
+- O painel de Vida, Ki e Capacity mostra Normal Speed e Boosted Speed do personagem ativo em quadrados.
+
 ## [1.0.12-rules093-alpha.60] — rótulos de stacks
 
 - Os contadores raciais dão espaço aos rótulos e permitem que os bônus ocupem outra linha em fichas estreitas.
