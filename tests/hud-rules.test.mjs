@@ -52,3 +52,38 @@ test('clicking skip turn from the HUD advances exactly once while a click is pen
   await pending;
   assert.equal(button.disabled, false);
 });
+
+test('Clash rápido usa os bônus da ficha e encaminha especialidades à rolagem de perícia', async () => {
+  const { rollHudClash } = await import('../module/automation/scripts/hud-clash.js');
+  const rolls = [], cards = [], skills = [];
+  const actor = { name: 'Keiko', system: {
+    status: { might: 7, mightForClashes: 9 }, savingThrows: { morale: { bonus: 6, ct: 8 } },
+    skillSpecialties: { crafting: [{ name: 'Weapons' }] }
+  }, sheet: { _critExtraFormula: () => '1d6', _onRollSkill: event => skills.push(event) } };
+  globalThis.CONFIG = { DBU: { skillsData: [{ id: 'crafting', name: 'Craft' }] } };
+  globalThis.foundry = { utils: { escapeHTML: String } };
+  const fields = { kind: 'might', bonus: '2', save: 'morale', skill: '0' };
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /Craft: Weapons/);
+    return dialog.buttons.roll.callback({ find: selector => ({ val: () => fields[selector.replace('#dbua-clash-', '')] }) });
+  } };
+  globalThis.Roll = class {
+    constructor(formula, data) {
+      rolls.push([formula, data?.bonus]);
+      this.dice = [{ results: [{ result: 8 }] }];
+      this.total = data ? 8 + data.bonus : 3;
+    }
+    async evaluate() { return this; }
+  };
+  globalThis.ChatMessage = { create: async data => cards.push(data), getSpeaker: () => ({}) };
+  await rollHudClash(actor);
+  assert.deepEqual(rolls[0], ['1d10 + @bonus', 11]);
+  fields.kind = 'save';
+  await rollHudClash(actor);
+  assert.deepEqual(rolls.slice(1), [['1d10 + @bonus', 8], ['1d6', undefined]]);
+  assert.match(cards[1].flavor, /Clash de Morale.*\n.*Resultado 19/);
+  fields.kind = 'skill';
+  await rollHudClash(actor);
+  assert.deepEqual(skills[0].currentTarget.dataset, { skill: 'crafting', specialty: 'Weapons' });
+  assert.equal(skills[0].clashExtra, 2);
+});

@@ -382,6 +382,12 @@ export const progressionSkillsMethods = {
       breakdownParts = [...breakdownParts, { label: "Unique Ability Checks", value: unique.check }];
     }
 
+    const clash = Number.isFinite(event.clashExtra);
+    if (clash && event.clashExtra) {
+      bonus += event.clashExtra;
+      breakdownParts = [...breakdownParts, { label: "Ajuste extra", value: event.clashExtra }];
+    }
+
     // Roll Base Die (d10) + bonus
     const roll = new Roll(`1d10 + ${bonus}`);
     await roll.evaluate();
@@ -417,7 +423,7 @@ export const progressionSkillsMethods = {
       `Rank ${bd.rankNum}`
     ].map(c => `<span class="dbu-meta-chip">${c}</span>`).join("");
     const content = `<div class="dbu-attack-roll" data-actor-id="${this.actor.id}">
-      <h3 class="dbu-attack-title"><span class="dbu-card-title-text">${this.actor.name} — ${skillName}${viaName ? ` (via ${viaName})` : ""}</span></h3>
+      <h3 class="dbu-attack-title"><span class="dbu-card-title-text">${this.actor.name} — ${clash ? "Clash de " : ""}${skillName}${viaName ? ` (via ${viaName})` : ""}</span></h3>
       <div class="dbu-card-body">
         <div class="dbu-attack-meta">${metaChips}</div>
         ${buffsHtml}

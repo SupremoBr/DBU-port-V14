@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.59] — Clash no HUD
+
+- O Clash rápido soma Might ou o bônus da perícia escolhida e inclui os quatro Saving Throws. A janela aceita ajustes situacionais.
+
 ## [1.0.12-rules093-alpha.58] — Craft DC no equipamento
 
 - Os cards de equipamentos mostram a categoria e o número-alvo do teste de criação, com indicação para itens de dificuldade variável, especial ou indefinida.

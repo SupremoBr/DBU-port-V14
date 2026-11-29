@@ -1,3 +1,4 @@
+import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -358,38 +359,6 @@ async function toggleHudFavorite(actor, token, id) {
   await game.settings.set(MODULE_ID, "combatHudV2Favorites", {...all, [key]:next});
   return renderCombatHud();
 }
-async function rollHudClash(actor, token) {
-  const chosen = await Dialog.wait({
-    title: "DBU 0.9.2 — Clash rápido",
-    content: `<form class="dbu-auto-window">
-      <p>Rolagem manual de Clash. Informe o bônus conforme a regra aplicável; nenhuma ação ou recurso será gasto automaticamente.</p>
-      <div class="form-group"><label>Tipo de Clash</label><select id="dbua-clash-kind">
-        <option value="Clash">Clash</option><option value="Might Clash">Might Clash</option>
-        <option value="Clash de Perícia">Clash de Perícia</option><option value="Outro Clash">Outro Clash</option>
-      </select></div>
-      <div class="form-group"><label>Bônus total</label>
-        <input type="number" step="1" id="dbua-clash-bonus" value="0" min="-999" max="999"/></div>
-      <p class="notes">Fórmula: 1d10 + bônus inserido. Use a ficha para conferir bônus e exceções.</p>
-    </form>`,
-    buttons:{
-      roll:{icon:'<i class="fas fa-dice-d10"></i>',label:"Rolar",callback:html=>({
-        kind:String(html.find("#dbua-clash-kind").val()||"Clash"),
-        bonus:Number(html.find("#dbua-clash-bonus").val()||0)
-      })},
-      cancel:{label:"Cancelar",callback:()=>null}
-    },
-    default:"roll",
-    close:()=>null
-  },{width:410,classes:["dbu-auto-dialog"]});
-  if(!chosen)return;
-  const bonus=Number.isFinite(chosen.bonus)?Math.trunc(Math.max(-999,Math.min(999,chosen.bonus))):0;
-  const roll=await new Roll("1d10 + @bonus",{bonus}).evaluate();
-  return roll.toMessage({
-    speaker:ChatMessage.getSpeaker({actor,token}),
-    flavor:`<div class="dbu-attack-roll"><b>${esc(chosen.kind)} — ${esc(actor.name)}</b>
-      <p>Bônus manual: ${bonus>=0?"+":""}${bonus} · Resultado: ${roll.total}</p></div>`
-  });
-}
 async function runV2Action(id, actor, token) {
   const entry = hudV2Action(id);
   if (!entry || (id === "aura" && uses093(actor.system))) return ui.notifications.warn("HUD: ação indisponível.");
@@ -564,7 +533,7 @@ function hudContent(actor, token) {
         </div>
         <div class="dbua-v2-dock-tools">
         ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
-        <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash com bônus manual">
+        <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
           <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
         </button>
         <button type="button" class="dbua-v2-utility" data-dbu-hud-action="panel" title="Pendências e reações" aria-label="Pendências e reações">
