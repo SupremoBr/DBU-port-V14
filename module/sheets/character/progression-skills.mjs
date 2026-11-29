@@ -344,6 +344,17 @@ export const progressionSkillsMethods = {
     const skillDef = (CONFIG.DBU?.skillsData || []).find(s => s.id === skillKey);
     const skillName = (skillDef?.name || skillKey) + (specialty ? `: ${specialty}` : "");
     const bd = this._calcSkillBreakdown(skillKey, specialty);
+    const activity = event.activityCheck;
+    if (activity && bd.rankNum < 2) return ui.notifications.warn(`${skillName}: são necessários 2 ranks.`);
+    if (activity?.automatic) {
+      const escape = foundry.utils.escapeHTML;
+      return ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+        content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title">${escape(activity.label)}</h3>
+          <div class="dbu-card-body"><p>Sucesso automático · DC ${activity.target}</p>
+          <p>${escape(activity.detail)} ${escape(activity.successDetail || "")}</p></div></div>`
+      });
+    }
     if (uses093(this.actor.system) && skillDef?.required093 && bd.rankNum < 1) {
       ui.notifications.warn(`${skillDef.name}: falha automática sem pelo menos 1 rank.`);
       return;
@@ -435,7 +446,10 @@ export const progressionSkillsMethods = {
           </span>
           <span class="dbu-roll-total">${finalTotal}</span>
         </div>
-        <div class="dbu-skill-dcs">Novice 6 · Apprentice 10 · Qualified 14 · Expert 18 · Master 22 · Grandmaster 26</div>
+        ${activity ? `<div class="dbu-attack-buffs">
+          <strong>${foundry.utils.escapeHTML(activity.label)} · DC ${activity.target} · ${finalTotal >= activity.target ? "Sucesso" : "Falha"}</strong>
+          <p>${foundry.utils.escapeHTML(activity.detail)} ${finalTotal >= activity.target ? foundry.utils.escapeHTML(activity.successDetail || "") : ""}</p>
+        </div>` : '<div class="dbu-skill-dcs">Novice 6 · Apprentice 10 · Qualified 14 · Expert 18 · Master 22 · Grandmaster 26</div>'}
       </div>
     </div>`;
     await ChatMessage.create({

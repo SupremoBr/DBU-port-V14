@@ -1,3 +1,72 @@
+{{#if rules093}}
+<div class="downtime-container">
+  <div class="dt-period-header">
+    <div class="dt-period-title"><i class="fas fa-campground" aria-hidden="true"></i> Atividades fora de combate</div>
+  </div>
+  <div class="dt-activities-section">
+    <section class="dt-category">
+      <h3 class="dt-category-header">Fome</h3>
+      <label>
+        Estágio atual
+        <select data-adventure-hunger {{#unless editable}}disabled{{/unless}}>
+          <option value="0">Sem fome</option>
+          <option value="1" {{#if (eq system.hungerStage 1)}}selected{{/if}}>Hungry · metade da Surgency</option>
+          <option value="2" {{#if (eq system.hungerStage 2)}}selected{{/if}}>Ravenous · ¼ da Surgency · −1(bT) em Soak e rolagens de combate</option>
+          <option value="3" {{#if (eq system.hungerStage 3)}}selected{{/if}}>Starving · Surgency 0 · −3(bT) em Soak e rolagens de combate</option>
+        </select>
+      </label>
+      <p>O mestre determina quando a fome aumenta. Reduza o estágio ao consumir uma refeição bem-sucedida.</p>
+    </section>
+    <section class="dt-category">
+      <h3 class="dt-category-header">Atividades</h3>
+      {{#if editable}}
+      <div class="dt-period-actions">
+        <button type="button" class="dt-btn" data-adventure-activity="cook">Cozinhar</button>
+        <button type="button" class="dt-btn" data-adventure-activity="craft">Fabricar</button>
+        <button type="button" class="dt-btn" data-adventure-activity="train">Treinar</button>
+      </div>
+      {{/if}}
+      <p><a href="https://dbu-rpg.com/cooking/" target="_blank" rel="noopener noreferrer">Cooking</a> ·
+        <a href="https://dbu-rpg.com/crafting/" target="_blank" rel="noopener noreferrer">Crafting</a> ·
+        <a href="https://dbu-rpg.com/training/" target="_blank" rel="noopener noreferrer">Training</a></p>
+    </section>
+    <section class="dt-category">
+      <h3 class="dt-category-header">Treinos registrados</h3>
+      {{#each system.rules093State.adventureTraining}}
+      <div class="dt-history-entry"><strong>{{goal}}</strong><p>{{reward}}</p><small>{{duration}}</small></div>
+      {{else}}<p>Nenhum treino registrado.</p>{{/each}}
+    </section>
+    {{#if dtPeriodActive}}
+    <section class="dt-category">
+      <h3 class="dt-category-header">Período legado em andamento</h3>
+      <p>{{dtSpentDT}} / {{dtTotalDT}} DT utilizados.</p>
+      {{#if editable}}
+      <button type="button" class="dt-btn" data-action="dt-end-period">Encerrar período</button>
+      <button type="button" class="dt-btn" data-action="dt-cancel-period">Cancelar período</button>
+      {{/if}}
+    </section>
+    {{/if}}
+    {{#if dtHasHistory}}
+    <details class="dt-category">
+      <summary class="dt-category-header">Histórico de períodos legados</summary>
+      {{#each dtHistory}}
+      <div class="dt-history-entry"><strong>Período {{periodNum}} · {{totalDT}} DT</strong>
+        {{#each activities}}<span class="dt-history-tag dt-tag-activity">{{this}}</span>{{/each}}
+        {{#each modifiers}}<span class="dt-history-tag dt-tag-modifier">{{this}}</span>{{/each}}
+        {{#if notes}}<p>{{notes}}</p>{{/if}}
+      </div>
+      {{/each}}
+    </details>
+    {{/if}}
+    {{#if dtHasGains}}
+    <section class="dt-category">
+      <h3 class="dt-category-header">Ganhos de períodos legados</h3>
+      <div class="dt-gains-list">{{#each dtGainsSummary}}<span class="dt-gain-chip">{{this}}</span>{{/each}}</div>
+    </section>
+    {{/if}}
+  </div>
+</div>
+{{else}}
 <div class="downtime-container">
 
   {{!-- ==================== PERIOD HEADER ==================== --}}
@@ -194,3 +263,5 @@
   </div>
 
 </div>
+
+{{/if}}

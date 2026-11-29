@@ -1,3 +1,4 @@
+import { bindAdventureActivities } from "./character/adventure.mjs";
 import { bindRuleSharing } from "../helpers/rule-share.mjs";
 import { captureSheetEdits, omitUnchangedFields, rebaseSheetRows } from "./sheet-edits.mjs";
 import { martialAttributeWarnings, martialProgressionRows, progressionRowIsEarned, usesPathToPower } from "../rules/path-to-power-v093.mjs";
@@ -700,6 +701,7 @@ export class DBUCharacterSheet extends ActorSheet {
   activateListeners(html) {
     super.activateListeners(html);
     bindRuleSharing(html[0], this.actor);
+    bindAdventureActivities(this, html);
     captureSheetEdits(this, html, ["progressionRows", "customBuffs", "attackRefs", "transformations"]);
     return listenersMethods.activateListeners.call(this, html);
   }

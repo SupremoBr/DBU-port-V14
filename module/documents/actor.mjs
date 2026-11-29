@@ -1,3 +1,4 @@
+import { applyHunger093 } from "../rules/adventure-v093.mjs";
 import { uniqueCombatPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { stateLevel } from "../rules/states-v093.mjs";
 import { healthThresholdChanges093, pendingSteadfast093 } from "../rules/health-thresholds-v093.mjs";
@@ -578,6 +579,8 @@ export class DBUActor extends Actor {
 
     // Health triggers read the final maximum LP, including adversary modifiers.
     applyConditionalCustomBuffs(system, [...(system.customBuffs || []), ...system._linkedCustomBuffs]);
+
+    applyHunger093(system, baseTier);
 
     if (uses093(system) && system.status.effectiveBrokenStacks) {
       const penalty = 2 * baseTier * system.status.effectiveBrokenStacks;

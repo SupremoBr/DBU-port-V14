@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.62] — atividades fora de combate
+
+- Downtime na 0.9.3 oferece Cozinhar, Fabricar, Treinar e controle de Fome.
+
 ## [1.0.12-rules093-alpha.61] — velocidade no HUD
 
 - O painel de Vida, Ki e Capacity mostra Normal Speed e Boosted Speed do personagem ativo em quadrados.

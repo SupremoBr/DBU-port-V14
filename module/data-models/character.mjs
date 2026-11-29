@@ -258,6 +258,7 @@ export default class DBUCharacterData extends foundry.abstract.TypeDataModel {
     return {
       // ---- Core identity ----
       rules093State: new ObjectField(),
+      hungerStage: new NumberField({ initial: 0, integer: true, min: 0, max: 3 }),
       rulesVersion: new StringField({ initial: "0.9.2" }),
       pathToPower: new SchemaField({
         enabled: new BooleanField({ initial: false }),
