@@ -10646,7 +10646,9 @@
 }
 
 .bb-label {
-  width: 50px;
+  flex: 0 0 auto;
+  inline-size: 4.25rem;
+  max-inline-size: 100%;
   font-weight: bold;
   color: #ddd;
   font-size: 0.85rem;
@@ -15626,7 +15628,14 @@
 .dbu-old.sheet .dbu-attack-modifiers li { overflow-wrap: anywhere; }
 .dbu-old.sheet .dbu-racial-combat { display: grid; gap: .45rem; margin-block-start: .65rem; min-width: 0; }
 .dbu-old.sheet .dbu-racial-combat :is(.bb-header, .bb-row) { flex-wrap: wrap; }
-.dbu-old.sheet .dbu-racial-combat :is(.bb-label, .bb-bonus) { overflow-wrap: anywhere; }
+.dbu-old.sheet .dbu-racial-combat .bb-label { overflow-wrap: normal; }
+.dbu-old.sheet .dbu-demonic-pressure .bb-label { inline-size: 10rem; }
+.dbu-old.sheet .dbu-racial-combat .bb-row > .bb-bonus {
+  min-inline-size: 0;
+  overflow-wrap: normal;
+  text-align: start;
+}
+.dbu-old.sheet .dbu-racial-combat .bb-row > :is(button, .bb-pips) { flex: 0 0 auto; }
 
 /* Share a rule using the sheet button pattern and the existing chat header. */
 .dbu-old .dbu-share-rule {

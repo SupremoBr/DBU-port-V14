@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.60] — rótulos de stacks
+
+- Os contadores raciais dão espaço aos rótulos e permitem que os bônus ocupem outra linha em fichas estreitas.
+
 ## [1.0.12-rules093-alpha.59] — Clash no HUD
 
 - O Clash rápido soma Might ou o bônus da perícia escolhida e inclui os quatro Saving Throws. A janela aceita ajustes situacionais.
