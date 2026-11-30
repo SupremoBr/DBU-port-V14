@@ -83,6 +83,37 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     return [key, undefined];
   }));
 
+  await t.test('Majin Regeneration can use Magic Modifier for both surges', async () => {
+    const trait = 'r093_majins_majin_regeneration';
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      level: 1, race: 'majin', rulesVersion: '0.9.3', racialTraits: [trait]
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), { system, items: [] });
+    const { canChooseSurgencyAttribute093 } = await import('../module/rules/runtime-v093.mjs');
+    system.attributes.ma.racial = 2;
+    system.transformations = [{ active: true, attrBonuses: { ma: '+1(T)' } }];
+    const prepare = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return [system.status.surgency, system.status.healingSurge, system.status.powerSurgeKi];
+    };
+    assert.equal(system.surgencyAttribute, 'fo');
+    assert.equal(canChooseSurgencyAttribute093(system), true);
+    const force = prepare();
+    const bonus = system.attributes.ma.totalScore - system.attributes.fo.totalScore;
+    assert.equal(bonus, 3);
+
+    system.surgencyAttribute = 'ma';
+    assert.deepEqual(prepare(), [force[0] + bonus, `2d10+${force[0] + bonus}`, force[2] + bonus]);
+    system.effectTracking = { enabledPassives: { racial_primary_majin_regeneration_1: false } };
+    assert.equal(canChooseSurgencyAttribute093(system), false);
+    assert.deepEqual(prepare(), force);
+
+    system.effectTracking.enabledPassives = {};
+    system.racialTraits = [];
+    assert.equal(canChooseSurgencyAttribute093(system), false);
+    assert.deepEqual(prepare(), force);
+  });
   await t.test('adversary bonuses reach the maxima before calculating health thresholds', () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
       level: 5, race: 'earthling', rulesVersion: '0.9.3'

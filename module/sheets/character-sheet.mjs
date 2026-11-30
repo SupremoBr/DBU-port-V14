@@ -5,6 +5,7 @@ import { martialAttributeWarnings, martialProgressionRows, progressionRowIsEarne
 import { buffAmount, buffEffectKey, buffStateLabels, buffTriggers, conditionalBuff, customBuffState, manualBuffEffect, supportsBuffTrigger } from "../helpers/custom-buffs.mjs";
 import { uses093 } from "../rules/v093.mjs";
 import { initialProgressionWarnings093 } from "../rules/progression-v093.mjs";
+import { canChooseSurgencyAttribute093 } from "../rules/runtime-v093.mjs";
 import { RACES_093 } from "../rules/races-v093.mjs";
 import { ActorSheet, Dialog } from "../helpers/foundry-compat.mjs";
 import { installCharacterMethods } from "./character/install-methods.mjs";
@@ -284,6 +285,7 @@ export class DBUCharacterSheet extends ActorSheet {
     context.system = system;
     context.flags = this.actor.flags;
     context.editable = this.isEditable;
+    context.canChooseSurgencyAttribute = canChooseSurgencyAttribute093(system);
 
     // Compute buffTotal for display — buffTotal is a transient display field, safe to set on live data
     // since TypeDataModel strips unknown fields on save and prepareDerivedData recomputes each cycle

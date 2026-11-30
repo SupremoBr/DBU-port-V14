@@ -378,6 +378,8 @@ export default class DBUCharacterData extends foundry.abstract.TypeDataModel {
         linkedSplitId: new StringField({ initial: "" })
       }),
 
+      surgencyAttribute: new StringField({ initial: "fo", required: true, nullable: false, choices: ["fo", "ma"] }),
+
       // ---- Attributes (7 core) ----
       attributes: new SchemaField({
         ag: attributeField(),

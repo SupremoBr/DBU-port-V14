@@ -6,7 +6,7 @@ import { awakeningAMB, limitedMartialPower, martialDie, martialLevel, martialRes
 import { applyConditionalCustomBuffs, buffAmount, buffEffectKey, conditionalBuff, linkedCatalogBuffs } from "../helpers/custom-buffs.mjs";
 import { PROFILES_093 } from "../rules/profiles-v093.mjs";
 import { uses093 } from "../rules/v093.mjs";
-import { racialSaves093, racialLife093, applyRacial093, applyCatalogPassives093, applyRacialAttribute093, ignoresSaiyanPenalties093 } from "../rules/runtime-v093.mjs";
+import { racialSaves093, racialLife093, applyRacial093, applyCatalogPassives093, applyRacialAttribute093, canChooseSurgencyAttribute093, ignoresSaiyanPenalties093 } from "../rules/runtime-v093.mjs";
 import { applyRacialResources093, applyResilienceSave093, racialResourceBonuses093 } from "../rules/racial-resources-v093.mjs";
 import { racialPassiveBonuses093 } from "../rules/racial-passives-v093.mjs";
 import { adversaryBenefits093, isAdversary093 } from "../rules/adversaries-v093.mjs";
@@ -1298,11 +1298,12 @@ export class DBUActor extends Actor {
     // Custom buff "Threshold Breaker" — bonus when crossing health thresholds (stored for downstream)
     system.aptitudes.thresholdBreaker = this._getBuffTotal(system, "Threshold Breaker");
 
-    // --- Surgency = Force total (+2(T) with Archetype Focus L2) ---
+    // --- Surgency ---
     const talents = system._martialTalents ?? system.talents ?? [];
     const insight = Math.max(1, system.attributes.in?.totalScore ?? 0);
     const racialSurgency = (racialBonuses.surgency || 0) + (racialBonuses.surgencyHalfInsight || 0) * Math.ceil(insight / 2);
-    const surgency = foTotal + (talents.includes("archetype_focus") ? 2 * tier : 0)
+    const surgeModifier = system.surgencyAttribute === "ma" && canChooseSurgencyAttribute093(system) ? maTotal : foTotal;
+    const surgency = surgeModifier + (talents.includes("archetype_focus") ? 2 * tier : 0)
       + talentPassiveBonus093(system, "surgency", tier)
       + (!(system.transformations || []).some(row => row.active && /^(form|enhancement)/.test(row.transformationType || ''))
         ? talentPassiveBonus093(system, "normalStateSurgency", tier) : 0) + racialSurgency;

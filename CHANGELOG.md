@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.65] — Surgency de Majin
+
+- Personagens com Majin Regeneration podem escolher Force ou Magic para Surgency na aba Main.
+
 ## [1.0.12-rules093-alpha.64] — qualidades de armas e vestimentas
 
 - Equipment oferece as 34 qualidades de arma e as 32 de vestimenta da 0.9.3. A ficha filtra por tipo, categoria, espaços e pré-requisitos do item e mostra as qualidades gratuitas da categoria da arma.

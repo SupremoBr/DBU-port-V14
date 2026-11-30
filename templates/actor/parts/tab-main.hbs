@@ -168,6 +168,19 @@
             <td class="status-label">Capacity Left</td>
             <td class="status-value">{{system.status.capacityLeft}}</td>
           </tr>
+          {{#if canChooseSurgencyAttribute}}
+          <tr>
+            <td class="status-label">Surgency</td>
+            <td class="status-value">{{system.status.surgency}}</td>
+            <td class="status-label">Atributo de Surgency</td>
+            <td class="status-value">
+              <select name="system.surgencyAttribute" aria-label="Atributo de Surgency" {{#unless editable}}disabled{{/unless}}>
+                <option value="fo" {{#unless (eq system.surgencyAttribute "ma")}}selected{{/unless}}>Force</option>
+                <option value="ma" {{#if (eq system.surgencyAttribute "ma")}}selected{{/if}}>Magic</option>
+              </select>
+            </td>
+          </tr>
+          {{/if}}
           <tr>
             <td class="status-label">Healing Surge</td>
             <td class="status-value">

@@ -122,6 +122,10 @@ export function racialEffectEnabled093(system, name, level = 1) {
   const key = trait.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
   return system.effectTracking?.enabledPassives?.[`racial_${trait.traitCategory}_${key}_${level}`] !== false;
 }
+export function canChooseSurgencyAttribute093(system) {
+  return uses093(system) && racialEffectEnabled093(system, 'Majin Regeneration');
+}
+
 export function ignoresSaiyanPenalties093(system) {
   return uses093(system) && !!system.combatStates?.superior && racialEffectEnabled093(system, 'Warrior’s Pride', 2);
 }
