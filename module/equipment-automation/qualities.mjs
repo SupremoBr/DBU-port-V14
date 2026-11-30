@@ -32,6 +32,7 @@ export function applyEquipmentQualityBonuses(actor, system, tier, baseTier) {
   if (currentRules) {
     system._magicStaff093 = false;
     system.equipmentFlags.wardingDR = 0;
+    system.equipmentFlags.parryingArmor = 0;
     system.equipmentFlags.opponentClashDice = 0;
     for (const field of ['skillBonuses', 'weaponStrikePenalty', 'weaponWoundBonus', 'weaponDamageCatBonus', 'weaponLongRangeStrikeBonus', 'weaponTargetingSystem']) {
       system.equipmentFlags[field] = {};
@@ -161,25 +162,29 @@ APPAREL_HANDLERS.leaders_insignia = (ctx) => {
 };
 
 // mystical: +1 Use Magic, +1 Clairvoyance
-APPAREL_HANDLERS.mystical = (ctx) => {
-  if (!ctx.isTopLayer) return;
-  _addSkillBonus(ctx.system, "use_magic", 1);
-  _addSkillBonus(ctx.system, "clairvoyance", 1);
+APPAREL_HANDLERS.mystical = ({ system, item, isTopLayer }) => {
+  if (uses093(system)) {
+    if (!["combat_clothing", "standard_clothing"].includes(item.system.apparelCategory)
+      || !hasSkillRanks(system, "use_magic", 2) || !hasSkillRanks(system, "clairvoyance", 2)) return;
+  } else if (!isTopLayer) return;
+  _addSkillBonus(system, "use_magic", 1);
+  _addSkillBonus(system, "clairvoyance", 1);
 };
 
 // stealth_suit: +2 Stealth
 APPAREL_HANDLERS.stealth_suit = (ctx) => {
-  if (!ctx.isTopLayer) return;
+  if (uses093(ctx.system) ? !["combat_clothing", "standard_clothing"].includes(ctx.item.system.apparelCategory) : !ctx.isTopLayer) return;
   _addSkillBonus(ctx.system, "stealth", 2);
 };
 
-// combat_ready (special): +ceil(apparelBonus/2) to all combat rolls
+// Combat Ready affects only Strike and Dodge in 0.9.3.
 APPAREL_HANDLERS.combat_ready = (ctx) => {
-  if (!ctx.isTopLayer) return;
+  const currentRules = uses093(ctx.system);
+  if (currentRules ? ctx.item.system.apparelCategory === "weights" : !ctx.isTopLayer) return;
   const bonus = Math.ceil(ctx.apparelBonus / 2);
   ctx.system.aptitudes.strikeBuffTotal = (ctx.system.aptitudes.strikeBuffTotal || 0) + bonus;
   ctx.system.aptitudes.dodgeBuffTotal  = (ctx.system.aptitudes.dodgeBuffTotal  || 0) + bonus;
-  ctx.system.aptitudes.woundBuffTotal  = (ctx.system.aptitudes.woundBuffTotal  || 0) + bonus;
+  if (!currentRules) ctx.system.aptitudes.woundBuffTotal = (ctx.system.aptitudes.woundBuffTotal || 0) + bonus;
 };
 
 // divine_apparel (special): +baseTier Apparel Bonus
@@ -231,9 +236,40 @@ APPAREL_HANDLERS.focal = (ctx, q) => {
 
 // lab_coat: +2 chosen Scholarship-based skill (top layer only)
 APPAREL_HANDLERS.lab_coat = (ctx, q) => {
+  if (uses093(ctx.system)) {
+    if (ctx.item.system.apparelCategory === "standard_clothing") addChosenSkillBonus(ctx.system, q, "sc", 4);
+    return;
+  }
   if (!ctx.isTopLayer) return;
   const skillId = q?.config?.skillId;
   _addSkillBonus(ctx.system, skillId, 2);
+};
+
+function hasSkillRanks(system, key, minimum) {
+  const skill = system.skills?.[key];
+  return Number(skill?.rank ?? skill) >= minimum;
+}
+
+function addChosenSkillBonus(system, quality, attribute, minimum) {
+  if ((system.attributes?.[attribute]?.score ?? 0) < minimum) return;
+  const skill = (globalThis.CONFIG?.DBU?.skillsData || []).find(def => def.id === quality.config?.skillId);
+  if (skill?.attribute === attribute) _addSkillBonus(system, skill.id, 2);
+}
+
+APPAREL_HANDLERS.beautiful_attire = ({ system }, quality) => {
+  if (uses093(system)) addChosenSkillBonus(system, quality, "pe", 4);
+};
+
+APPAREL_HANDLERS.terrifying_design = ({ system, item }) => {
+  if (uses093(system) && item.system.apparelCategory !== "weights" && hasSkillRanks(system, "intimidation", 2)) {
+    _addSkillBonus(system, "intimidation", 2);
+  }
+};
+
+APPAREL_HANDLERS.parrying_armor = ({ system, item, apparelBonus }) => {
+  if (uses093(system) && item.system.apparelCategory === "armor") {
+    system.equipmentFlags.parryingArmor += Math.ceil(apparelBonus / 2);
+  }
 };
 
 // unique_decal: +2 chosen Personality-based skill (any layer per rules)

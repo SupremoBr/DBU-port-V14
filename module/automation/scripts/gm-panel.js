@@ -1,3 +1,4 @@
+import { uses093 } from "../../rules/v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { SYSTEM_ID as MODULE_ID, readAutomationFlag } from "../package.mjs";
@@ -549,6 +550,11 @@ async function finishEncounter(combat, recoveryId = combat.id) {
       "system.combatTabState.roundDodgeCount": 0,
       "system.combatTabState.roundCounterCount": 0
     }))));
+    const regenerating = participants.filter(actor => uses093(actor.system))
+      .flatMap(actor => Array.from(actor.items || []).filter(item => item.type === "equipment"
+        && item.system.equipmentType === "weapon" && item.system.weaponLPDamage > 0
+        && item.system.qualities?.some(quality => quality.qualityKey === "regenerating")));
+    results.push(...await Promise.allSettled(regenerating.map(item => item.update({ "system.weaponLPDamage": 0 }))));
     results.push(...await Promise.allSettled([cleanupEncounter({ combat, automatic: true })]));
     const failures = results.filter(result => result.status === "rejected");
     if (failures.length) {

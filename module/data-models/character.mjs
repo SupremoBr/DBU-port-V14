@@ -648,6 +648,7 @@ export default class DBUCharacterData extends foundry.abstract.TypeDataModel {
         // Combat-time bonuses (consulted by roll handlers)
         assassinsCraft:         new NumberField({ required: true, nullable: false, initial: 0, integer: true }),
         duelistParryBonus:      new NumberField({ required: true, nullable: false, initial: 0, integer: true }),
+        parryingArmor:           new NumberField({ required: true, nullable: false, initial: 0, integer: true }),
         hiddenFirstAttack:      new BooleanField({ initial: false }),
         hiddenUsedThisEncounter:new BooleanField({ initial: false }),
         // ---- Apparel quality flags ----

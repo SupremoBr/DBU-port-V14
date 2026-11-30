@@ -97,7 +97,7 @@
         <select class="eq-add-quality-select">
           <option value="">-- Add Quality --</option>
           {{#each battleUniformDetail.availableQualities}}
-          <option value="{{id}}">{{name}} ({{slots}} slot{{#if (gt slots 1)}}s{{/if}})</option>
+          <option value="{{id}}">{{name}} ({{slots}})</option>
           {{/each}}
         </select>
         <button type="button" class="add-btn" data-action="add-quality" data-item-id="{{battleUniformDetail.itemId}}"><i class="fas fa-plus"></i></button>
@@ -204,7 +204,7 @@
                        data-item-id="{{itemId}}" data-q-idx="{{qIdx}}"
                        value="{{notes}}" placeholder="Notes" />
               </td>
-              <td class="eq-quality-effect" title="{{description}}" data-dbu-share-scope><span data-dbu-share-text>{{description}}</span> {{#if description}}{{dbuShareRule catalogName}}{{/if}}</td>
+              <td class="eq-quality-effect" title="{{description}}" data-dbu-share-scope><span data-dbu-share-text>{{description}}{{#if prerequisites}}<br><small>Pré-requisito · {{prerequisites}}</small>{{/if}}</span> {{#if description}}{{dbuShareRule catalogName}}{{/if}}</td>
               <td>
                 <button type="button" class="remove-btn"
                         data-action="remove-item-quality"
@@ -331,6 +331,11 @@
       </button>
       {{#if expanded}}
       <div class="eq-card-qualities-section">
+        {{#if grantedQuality}}
+        <p><strong>{{grantedQuality.name}}</strong> (categoria, 0 slots) · {{grantedQuality.effect}}
+          {{#if grantedQuality.prerequisites}}<small>{{grantedQuality.prerequisites}}</small>{{/if}}
+        </p>
+        {{/if}}
         <table class="eq-qualities-table">
           <thead><tr><th>Name</th><th>Config</th><th>Notes</th><th>Effect</th><th></th></tr></thead>
           <tbody>
@@ -367,7 +372,7 @@
                        data-item-id="{{itemId}}" data-q-idx="{{qIdx}}"
                        value="{{notes}}" placeholder="Notes" />
               </td>
-              <td class="eq-quality-effect" title="{{description}}" data-dbu-share-scope><span data-dbu-share-text>{{description}}</span> {{#if description}}{{dbuShareRule catalogName}}{{/if}}</td>
+              <td class="eq-quality-effect" title="{{description}}" data-dbu-share-scope><span data-dbu-share-text>{{description}}{{#if prerequisites}}<br><small>Pré-requisito · {{prerequisites}}</small>{{/if}}</span> {{#if description}}{{dbuShareRule catalogName}}{{/if}}</td>
               <td>
                 <button type="button" class="remove-btn"
                         data-action="remove-item-quality"

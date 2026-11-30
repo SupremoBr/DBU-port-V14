@@ -1,5 +1,5 @@
 import { defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
-import { duelistParryBonus093 } from "../../../helpers/weapon-state.mjs";
+import { duelistParryBonus093, parryingArmorBonus093 } from "../../../helpers/weapon-state.mjs";
 import { sizeLead } from "../../../rules/size-v093.mjs";
 import { resolveParticipant } from "../core/token-identity.js";
 import { ragingBotch } from "../../../rules/states-v093.mjs";
@@ -271,7 +271,7 @@ async function dbuRollDefend(
   );
 
   const parryBonus = isParry
-    ? cyberParry + fierceCounter + duelistParryBonus093(defender)
+    ? cyberParry + fierceCounter + duelistParryBonus093(defender) + parryingArmorBonus093(defender)
     : 0;
 
   if (parryBonus) {

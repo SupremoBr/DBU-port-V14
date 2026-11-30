@@ -46,6 +46,7 @@ import { MASTERY_EFFECTS_CATALOG } from "./module/data/mastery-effects-catalog.m
 import { BESTIAL_TRAITS_CATALOG } from "./module/data/bestial-traits-catalog.mjs";
 import { CYBERNETIC_TRAITS_CATALOG } from "./module/data/cybernetic-traits-catalog.mjs";
 import { META_TRAITS_CATALOG } from "./module/data/meta-traits-catalog.mjs";
+import { mergeQualityCatalog } from "./module/data/equipment-qualities.mjs";
 import { APPAREL_QUALITIES_CATALOG } from "./module/data/apparel-qualities-catalog.mjs";
 import { WEAPON_QUALITIES_CATALOG } from "./module/data/weapon-qualities-catalog.mjs";
 import { EVIL_AURA_TECHNIQUES } from "./module/data/evil-aura-techniques-catalog.mjs";
@@ -89,11 +90,7 @@ Hooks.once("init", async () => {
   CONFIG.DBU.cyberneticTraitsCatalog = CYBERNETIC_TRAITS_CATALOG;
   CONFIG.DBU.metaTraitsCatalog = META_TRAITS_CATALOG;
   for (const [key, catalog] of [['apparelQualities', APPAREL_QUALITIES_CATALOG], ['weaponQualities', WEAPON_QUALITIES_CATALOG]]) {
-    const definitions = CONFIG.DBU[key];
-    CONFIG.DBU[key] = Object.fromEntries(catalog.map(quality => {
-      const rule = definitions[quality.id] || (key === 'weaponQualities' && quality.id === 'durable' ? definitions.durable_weapon : null);
-      return [quality.id, { ...quality, slots: rule?.slots, effect: rule?.effect }];
-    }));
+    CONFIG.DBU[key] = mergeQualityCatalog(CONFIG.DBU[key], catalog, key === 'apparelQualities');
   }
   CONFIG.DBU.evilAuraTechniques = EVIL_AURA_TECHNIQUES;
   CONFIG.DBU.basicItemsCatalog = BASIC_ITEMS_CATALOG;

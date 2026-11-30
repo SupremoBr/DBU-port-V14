@@ -1,4 +1,4 @@
-import { applyDimensionBladeWear093, duelistParryBonus093 } from "../../helpers/weapon-state.mjs";
+import { applyDimensionBladeWear093, duelistParryBonus093, parryingArmorBonus093 } from "../../helpers/weapon-state.mjs";
 import { energyChargeDie } from "../../helpers/custom-buffs.mjs";
 import { getAreaSpec } from "../../automation/scripts/area-attack.js";
 import { surgingCharge093, surgingTargetsAllowed093, ragingBotch } from "../../rules/states-v093.mjs";
@@ -1111,9 +1111,9 @@ export const combatTrackerMethods = {
       let formula = base;
       if (penalty > 0) formula += `-${penalty}`;
       if (wager > 0) formula += `+${wager}`;
-      // Robotic Limb, Fierce Counter and Duelist contribute to Parry only.
+      // Robotic Limb, Fierce Counter and equipment contribute to Parry only.
       const parryBonus = isParry
-        ? (Number(this.actor.system._cyberParryStrike) || 0) + (Number(this.actor.system.aptitudes?.fierceCounterStrike) || 0) + duelistParryBonus093(this.actor)
+        ? (Number(this.actor.system._cyberParryStrike) || 0) + (Number(this.actor.system.aptitudes?.fierceCounterStrike) || 0) + duelistParryBonus093(this.actor) + parryingArmorBonus093(this.actor)
         : 0;
       if (parryBonus > 0) formula += `+${parryBonus}`;
       const kiCost = uses093(this.actor.system) ? defendKiCost093(this.actor.system, opt.key, action.defendEC) : opt.costT * tier;

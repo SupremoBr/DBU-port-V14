@@ -66,6 +66,13 @@ export function duelistParryBonus093(actor) {
   return duelist ? actor.system.tier || 1 : 0;
 }
 
+export function parryingArmorBonus093(actor) {
+  if (!uses093(actor.system)) return 0;
+  const equipped = Array.from(actor.items || []).some(item =>
+    item.type === 'equipment' && item.system?.equipmentType === 'weapon' && item.system.worn);
+  return equipped ? 0 : actor.system.equipmentFlags?.parryingArmor || 0;
+}
+
 const pendingWeaponWear = new WeakMap();
 
 export async function applyDimensionBladeWear093(actor, weaponId) {

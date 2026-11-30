@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.64] — qualidades de armas e vestimentas
+
+- Equipment oferece as 34 qualidades de arma e as 32 de vestimenta da 0.9.3. A ficha filtra por tipo, categoria, espaços e pré-requisitos do item e mostra as qualidades gratuitas da categoria da arma.
+- Beautiful Attire, Terrifying Design e Parrying Armor aplicam seus bônus nos fluxos de perícia e defesa. Regenerating restaura os LP da arma ao encerrar o combate. Unbreakable impede a perda de Break Value por limiares de saúde.
+- Combat Ready aplica bônus a Strike e Dodge. Lab Coat e Mystical verificam seus requisitos de personagem, Stealth Suit funciona em camadas elegíveis e Training Support pode suprimir a penalidade de Weights com Holding Back.
+
 ## [1.0.12-rules093-alpha.63] — materialização e bônus de treino
 
 - Fabricar aceita Magical Materialization para quem possui a habilidade. Treinar oferece os sete bônus de exemplo da 0.9.3.

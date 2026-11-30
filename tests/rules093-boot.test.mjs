@@ -21,6 +21,12 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
   assert.equal(CONFIG.DBU.rulesVersion,'0.9.3');
   assert.deepEqual(CONFIG.DBU.weaponQualities.durable.slots, [1, 2]);
   assert.deepEqual(CONFIG.DBU.apparelQualities.jacket.slots, [1, 2, 3]);
+  assert.equal(Object.values(CONFIG.DBU.weaponQualities).filter(q => q.rule).length, 34);
+  assert.equal(Object.values(CONFIG.DBU.apparelQualities).filter(q => q.rule).length, 32);
+  assert.deepEqual(CONFIG.DBU.apparelQualities.segmented_weights.slots, [1, 2]);
+  assert.equal(CONFIG.DBU.apparelQualities.segmented_weights.rule.name, 'Segmented Weight');
+  assert.ok(CONFIG.DBU.apparelQualities.unbreakable.effect);
+  assert.ok(CONFIG.DBU.weaponQualities.unbreakable.effect);
   assert.equal(CONFIG.DBU.talentsCatalog.length,275);
   const { talentCategories, talentsCatalog } = CONFIG.DBU;
   assert.equal(Object.keys(talentCategories).length, 33);
@@ -41,6 +47,20 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
   assert.equal(CONFIG.DBU.profileKpCosts.Beam,8);
   assert.equal(CONFIG.DBU.racialSkillRanks.yardrat,3);
   assert.equal(CONFIG.Actor.documentClass.name,'DBUActor');
+  await t.test('Training Support removes only the Weights penalty while requirements hold', () => {
+    const weights = { system: { apparelCategory: 'weights', qualities: [{ qualityKey: 'training_support' }] } };
+    const system = { rulesVersion: '0.9.3', wornApparelSlots: { topLayer: 'weights' },
+      skills: { concealment: { rank: 2 } }, tracking: { holdingBackStacks: 1 } };
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), {
+      system, items: new Map([['weights', weights]]), _calcApparelBonus: () => 3, _calcLayerPenalty: () => 1
+    });
+    assert.equal(actor._getEquipmentCombatPenalty(), 1);
+    system.tracking.holdingBackStacks = 0;
+    assert.equal(actor._getEquipmentCombatPenalty(), 4);
+    system.tracking.holdingBackStacks = 1;
+    system.skills.concealment.rank = 1;
+    assert.equal(actor._getEquipmentCombatPenalty(), 4);
+  });
   assert.equal(typeof CONFIG.Actor.dataModels.character.defineSchema,'function');
   assert.equal(typeof game.dbu.exportRulesBackup,'function');
   assert.ok(settings.has('DBU-MRR-OLD.rules093Migration'));

@@ -1,3 +1,4 @@
+import { qualityFits, qualitySlots, qualitySpecial } from "../../data/equipment-qualities.mjs";
 import { uses093 } from '../../rules/v093.mjs';
 import { inCombat093 } from '../../rules/actions-v093.mjs';
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -31,10 +32,6 @@ export function equipmentCraftDC(item, config = CONFIG.DBU) {
   if (key === "variable") return "Variable";
   if (key === "n/a") return "N/A";
   return "Não definido";
-}
-
-function qualitySlots(definition) {
-  return Array.isArray(definition?.slots) ? definition.slots : [definition?.slots || 1];
 }
 
 function qualityRoom(item, qualities) {
@@ -148,7 +145,7 @@ export const equipmentMethods = {
         bvMax: item ? this._calcBreakValueMax(item) : "",
         doffStatus: item ? (item.system.doffUsed ? "Used" : "Available") : "",
         gradeLabel: item ? this._getGradeLabel(item) : "",
-        qualitiesSummary: item ? (item.system.qualities || []).map(q => CONFIG.DBU.apparelQualities?.[q.qualityKey]?.name || q.qualityKey).join(", ") : "",
+        qualitiesSummary: item ? (item.system.qualities || []).map(q => (currentRules ? CONFIG.DBU.apparelQualities?.[q.qualityKey]?.rule?.name : null) || CONFIG.DBU.apparelQualities?.[q.qualityKey]?.name || q.qualityKey).join(", ") : "",
         isSelected: system.selectedWornLayer === l.key
       };
     });
@@ -172,19 +169,19 @@ export const equipmentMethods = {
         const config = CONFIG.DBU ?? {};
         const catEffect = config.apparelCategories?.[detailItem.system.apparelCategory] || {};
         const slotsMax = config.craftsmanshipGrades?.[detailItem.system.craftsmanshipGrade || 1]?.qualitySlots || 0;
-        const quals = (detailItem.system.qualities || []).map((q, idx) => {
+        const quals = (detailItem.system.qualities || []).map(q => {
           const qData = config.apparelQualities?.[q.qualityKey] || {};
           return {
-            name: qData.name || q.qualityKey,
+            name: (currentRules ? qData.rule?.name : null) || qData.name || q.qualityKey,
             notes: q.notes || "",
-            effect: qData.effect || qData.description || "",
-            slotsUsed: q.slotsUsed || (Array.isArray(qData.slots) ? qData.slots[0] : qData.slots || 1)
+            effect: currentRules ? qData.rule?.effect || qData.description || "" : qData.description || "",
+            slotsUsed: q.slotsUsed ?? qualitySlots(qData)[0]
           };
         });
         const slotsUsed = quals.reduce((sum, q) => sum + q.slotsUsed, 0);
         const availQualities = Object.values(config.apparelQualities || {})
-          .filter(q => (q.compatibility || []).includes(detailItem.system.apparelCategory) || (q.compatibility || []).includes("any"))
-          .filter(q => !(detailItem.system.qualities || []).some(eq => eq.qualityKey === q.id));
+          .filter(q => qualityFits(q, detailItem, currentRules) && (!currentRules || qualitySlots(q)[0] <= slotsMax - slotsUsed))
+          .map(q => ({ id: q.id, name: (currentRules ? q.rule?.name : null) || q.name, slots: qualitySlots(q).join("–") }));
         context.battleUniformDetail = {
           itemId: detailItem._id,
           name: detailItem.name,
@@ -199,7 +196,7 @@ export const equipmentMethods = {
           doffStatus: detailItem.system.doffUsed ? "Used" : "Available",
           slotsUsed, slotsMax,
           qualities: quals,
-          canAddQuality: slotsUsed < slotsMax,
+          canAddQuality: slotsUsed < slotsMax && availQualities.length > 0,
           availableQualities: availQualities
         };
       }
@@ -252,6 +249,9 @@ export const equipmentMethods = {
       ? (CONFIG.DBU?.apparelQualities || {})
       : (CONFIG.DBU?.weaponQualities || {});
     const sys = this.actor.system;
+    const currentRules = uses093(sys);
+    const grantedId = !isApparel && currentRules ? CONFIG.DBU?.weaponCategories?.[item.system.weaponCategory]?.freeQuality : null;
+    item.grantedQuality = catalog[grantedId]?.rule;
 
     item.qualitiesEnriched = (item.system.qualities || []).map((q, idx) => {
       const cat = catalog[q.qualityKey] || {};
@@ -259,10 +259,11 @@ export const equipmentMethods = {
         ...q,
         itemId: item._id,
         qIdx: idx,
-        catalogName: cat.name || q.qualityKey,
-        description: uses093(sys) ? cat.effect || cat.description || "" : cat.description || "",
-        slotChoices: uses093(sys) ? qualitySlots(cat).map(value => ({ value, selected: value === q.slotsUsed })) : [],
-        isSpecial: !!cat.isSpecial,
+        catalogName: (currentRules ? cat.rule?.name : null) || cat.name || q.qualityKey,
+        description: currentRules ? cat.rule?.effect || cat.description || "" : cat.description || "",
+        prerequisites: currentRules ? cat.rule?.prerequisites : "",
+        slotChoices: currentRules ? qualitySlots(cat).map(value => ({ value, selected: value === q.slotsUsed })) : [],
+        isSpecial: !!qualitySpecial(cat, currentRules),
         configFields: (cat.config || []).map(cfg => ({
           ...cfg,
           currentValue: q.config?.[cfg.key] ?? "",
@@ -274,19 +275,11 @@ export const equipmentMethods = {
     const { max, used } = qualityRoom(item, item.system.qualities || []);
     item.qualitySlotsMax = max;
     item.qualitySlotsUsed = used;
-    const available = q => !uses093(sys) || qualitySlots(q)[0] <= max - used;
-
-    const usedKeys = new Set((item.system.qualities || []).map(q => q.qualityKey));
-    const itemCatKey = isApparel ? item.system.apparelCategory : item.system.weaponType;
-    const isCompatible = (q) => {
-      if (!Array.isArray(q.compatibility)) return false;
-      if (q.compatibility.includes("any")) return true;
-      return q.compatibility.includes(itemCatKey);
-    };
-    item.availableStandard = Object.values(catalog)
-      .filter(q => !q.isSpecial && isCompatible(q) && available(q) && !usedKeys.has(q.id));
-    item.availableSpecial = Object.values(catalog)
-      .filter(q => q.isSpecial && (!uses093(sys) || isCompatible(q)) && available(q) && !usedKeys.has(q.id));
+    const available = Object.values(catalog)
+      .filter(q => q.id !== grantedId && qualityFits(q, item, currentRules) && (!currentRules || qualitySlots(q)[0] <= max - used))
+      .map(q => currentRules ? { ...q, name: q.rule.name } : q);
+    item.availableStandard = available.filter(q => !qualitySpecial(q, currentRules));
+    item.availableSpecial = available.filter(q => qualitySpecial(q, currentRules));
 
     item.expanded = this._expandedQualityCards?.has(item._id) || false;
   },
@@ -472,12 +465,16 @@ export const equipmentMethods = {
     if (!qualityKey || !itemId) return;
     const item = this.actor.items.get(itemId);
     if (!item) return;
-    const qData = CONFIG.DBU.apparelQualities?.[qualityKey] || {};
+    const qData = CONFIG.DBU.apparelQualities?.[qualityKey];
+    const currentRules = uses093(this.actor.system);
+    if (!qData || !qualityFits(qData, item, currentRules)) {
+      return ui.notifications.warn("Qualidade incompatível, repetida ou com pré-requisito ausente.");
+    }
     const slotsUsed = qualitySlots(qData)[0];
-    const quals = [...(item.system.qualities || []), { qualityKey, name: qData.name || qualityKey, notes: "", slotsUsed }];
+    const quals = [...(item.system.qualities || []), { qualityKey, name: (currentRules ? qData.rule?.name : null) || qData.name, notes: "", slotsUsed }];
     const { max, used } = qualityRoom(item, quals);
-    if (uses093(this.actor.system) && (used > max || quals.some((row, index) => index !== quals.length - 1 && row.qualityKey === qualityKey))) {
-      return ui.notifications.warn("Qualidade repetida ou sem espaços disponíveis.");
+    if (currentRules && used > max) {
+      return ui.notifications.warn("Sem espaços disponíveis para esta qualidade.");
     }
     await item.update({ "system.qualities": quals });
   },
@@ -538,18 +535,14 @@ export const equipmentMethods = {
     const cat = (isApparel ? CONFIG.DBU.apparelQualities : CONFIG.DBU.weaponQualities)[qualityKey];
     if (!cat) return;
     const currentRules = uses093(this.actor.system);
-    const newQ = { qualityKey, name: cat.name, notes: "", slotsUsed: currentRules ? qualitySlots(cat)[0] : 1, ranks: 1, config: {} };
-    const quals = [...(item.system.qualities || []), newQ];
-    if (currentRules) {
-      const type = isApparel ? item.system.apparelCategory : item.system.weaponType;
-      if (!cat.compatibility?.includes('any') && !cat.compatibility?.includes(type)) {
-        return ui.notifications.warn("Esta qualidade não se aplica a esse equipamento.");
-      }
-      const { max, used } = qualityRoom(item, quals);
-      if (used > max || quals.some((row, index) => index !== quals.length - 1 && row.qualityKey === qualityKey)) {
-        return ui.notifications.warn("Qualidade repetida ou sem espaços disponíveis.");
-      }
+    const grantedId = !isApparel && currentRules ? CONFIG.DBU.weaponCategories?.[item.system.weaponCategory]?.freeQuality : null;
+    if (qualityKey === grantedId || !qualityFits(cat, item, currentRules)) {
+      return ui.notifications.warn("Qualidade incompatível, repetida ou com pré-requisito ausente.");
     }
+    const newQ = { qualityKey, name: (currentRules ? cat.rule?.name : null) || cat.name, notes: "", slotsUsed: currentRules ? qualitySlots(cat)[0] : 1, ranks: 1, config: {} };
+    const quals = [...(item.system.qualities || []), newQ];
+    const { max, used } = qualityRoom(item, quals);
+    if (currentRules && used > max) return ui.notifications.warn("Sem espaços disponíveis para esta qualidade.");
     await item.update({ "system.qualities": quals });
   },
 

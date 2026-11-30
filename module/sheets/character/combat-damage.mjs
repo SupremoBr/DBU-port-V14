@@ -528,7 +528,8 @@ export const combatDamageMethods = {
       const topLayerId = system.wornApparelSlots?.topLayer;
       if (topLayerId) {
         const topItem = this.actor.items.get(topLayerId);
-        if (topItem && (topItem.system.breakValueCurrent ?? 0) > 0) {
+        const unbreakable = uses093(system) && topItem?.system.qualities?.some(q => q.qualityKey === "unbreakable");
+        if (!unbreakable && topItem && (topItem.system.breakValueCurrent ?? 0) > 0) {
           const oldBV = topItem.system.breakValueCurrent;
           const newBV = Math.max(0, oldBV - thresholdsCrossed);
           breakReduction = oldBV - newBV;

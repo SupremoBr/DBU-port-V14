@@ -3498,6 +3498,8 @@ export class DBUActor extends Actor {
       const item = this.items.get(itemId);
       if (!item || item.system.apparelCategory !== "weights" || (uses093(system) && item.system.breakValueCurrent === 0)) continue;
       const quals = item.system.qualities || [];
+      if (uses093(system) && system.tracking?.holdingBackStacks > 0
+        && system.skills?.concealment?.rank >= 2 && quals.some(q => q.qualityKey === "training_support")) continue;
       if (!quals.some(q => q.qualityKey === "focal")) {
         penalty += this._calcApparelBonus(item);
       }

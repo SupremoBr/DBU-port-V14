@@ -30,6 +30,22 @@ test('ending an active combat resets every participant and recovers player chara
   };
   const pc = makeActor(true);
   const npc = makeActor(false);
+  pc.system.rulesVersion = '0.9.3';
+  const makeWeapon = (weaponLPDamage, regenerating) => ({
+    type: 'equipment',
+    system: { equipmentType: 'weapon', weaponLPDamage, qualities: regenerating ? [{ qualityKey: 'regenerating' }] : [] },
+    updates: 0,
+    async update(data) {
+      this.system.weaponLPDamage = data['system.weaponLPDamage'];
+      this.updates++;
+    }
+  });
+  const damaged = makeWeapon(12, true);
+  const broken = makeWeapon(32, true);
+  const ordinary = makeWeapon(12, false);
+  const legacy = makeWeapon(12, true);
+  pc.items = [damaged, broken, ordinary];
+  npc.items = [legacy];
   const combat = { id: 'combat', round: 3, combatants: [{ actor: pc }, { actor: npc }, { actor: pc }] };
   initializeGmPanelAutomation();
   await Promise.all([hooks.get('deleteCombat')(combat), hooks.get('deleteCombat')(combat)]);
@@ -48,4 +64,9 @@ test('ending an active combat resets every participant and recovers player chara
   await hooks.get('deleteCombat')(combat);
   assert.equal(pc.system.kiPool.value, 40);
   assert.equal(cards.length, 2);
+  for (const weapon of [damaged, broken]) {
+    assert.equal(weapon.system.weaponLPDamage, 0);
+    assert.equal(weapon.updates, 1);
+  }
+  for (const weapon of [ordinary, legacy]) assert.equal(weapon.system.weaponLPDamage, 12);
 });
