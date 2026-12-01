@@ -271,7 +271,7 @@ async function dbuRollDefend(
   );
 
   const parryBonus = isParry
-    ? cyberParry + fierceCounter + duelistParryBonus093(defender) + parryingArmorBonus093(defender)
+    ? cyberParry + fierceCounter + duelistParryBonus093(defender) + parryingArmorBonus093(defender) + (defender.system.aspectEffects?.mindfulParryBonus || 0)
     : 0;
 
   if (parryBonus) {

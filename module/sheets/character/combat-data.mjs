@@ -1,3 +1,5 @@
+import { perfectKiControlTier093 } from "../../rules/transformation-aspects-v093.mjs";
+import { defendKiCost093 } from "../../rules/defenses-v093.mjs";
 import { attackWeapon093 } from "../../helpers/weapon-state.mjs";
 import { martialEnergyCharges } from "../../rules/path-to-power-v093.mjs";
 import { attackKiWithBuffs, greaterDiceCategoryBonus, customBuffState, linkedCatalogBuffs } from "../../helpers/custom-buffs.mjs";
@@ -407,7 +409,7 @@ export const combatDataMethods = {
         // finalKP×tier plus the "Ki Point Cost Attacks" buff deltas and Deep
         // Control's all-maneuver reduction (previously dead aptitudes)
         kiCost: attackKiWithBuffs((tech.finalKP || 0) * trackerTier,
-          uses093(system) ? (tech.profileBaseKP || 0) * trackerTier / 2 : 0, system.aptitudes),
+          uses093(system) ? (tech.profileBaseKP || 0) * trackerTier / 2 : 0, system.aptitudes, perfectKiControlTier093(system)),
         strikeFormula: tech.strikeFormula || "",
         targetingBonus: tech.targetingBonus || 0,
         weaponCategory: item?.system.weaponCategory,
@@ -531,8 +533,8 @@ export const combatDataMethods = {
           const opt = defendCatalog.find(d => d.key === a.defendOption);
           if (opt) {
             const dTier = system.tier || 1;
-            let dKiCost = opt.costT * dTier;
-            if (opt.key === "guard") {
+            let dKiCost = uses093(system) ? defendKiCost093(system, opt.key, a.defendEC) : opt.costT * dTier;
+            if (!uses093(system) && opt.key === "guard") {
               const ec = Math.min(Math.max(0, Number(a.defendEC) || 0), 4);
               dKiCost = (8 + ec) * dTier;
               if (this.actor._isConditionActive?.(system, "guardDown")) dKiCost = Math.ceil(dKiCost * 1.5);

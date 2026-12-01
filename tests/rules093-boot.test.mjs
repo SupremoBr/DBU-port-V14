@@ -114,6 +114,70 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.equal(canChooseSurgencyAttribute093(system), false);
     assert.deepEqual(prepare(), force);
   });
+  await t.test('catalog aspects enter and leave the normal actor calculation', async () => {
+    const { defendKiCost093 } = await import('../module/rules/defenses-v093.mjs');
+    const { attackReferenceKiCost093 } = await import('../module/rules/techniques-v093.mjs');
+    const ssj = CONFIG.DBU.transformationsCatalog.r093_super_saiyan_super_saiyan_1;
+    const form = { id: 1, active: false, catalogKey: ssj.id, attrBonuses: ssj.attrBonuses,
+      aspects: ['Light Dependent'], tierRequirement: ssj.tierRequirement };
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      level: 1, race: 'saiyan', rulesVersion: '0.9.3', transformations: [form]
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), { system, items: [] });
+    const prepare = () => {
+      system.status.currentSize = 'medium';
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return {
+        ki: system.kiPool.max, cap: system.capacity.max, dice: system.dicePools.topApplyCount.global,
+        save: system.savingThrows.impulsive.bonus, ct: system.savingThrows.impulsive.ct,
+        dodge: system.aptitudes.dodgeBuffTotal, wound: system.aptitudes.woundBuffTotal,
+        guard: defendKiCost093(system, 'guard'), speed: system.status.normalSpeed,
+        shot: attackReferenceKiCost093({ foundation: 'Energy', profile: 'Beam' }, system)
+      };
+    };
+    const baseline = prepare();
+    form.active = true;
+    const transformed = prepare();
+    assert.equal(transformed.ki, baseline.ki + Math.floor(baseline.ki / 4));
+    assert.equal(transformed.cap, baseline.cap + Math.floor(baseline.cap / 4));
+    assert.equal(transformed.dice, baseline.dice + 1);
+    assert.equal(transformed.save, baseline.save + 1);
+    assert.equal(transformed.ct, baseline.ct);
+    assert.equal(transformed.guard, baseline.guard + 1);
+    form.mastered = true;
+    assert.equal(prepare().guard, baseline.guard);
+    form.active = false;
+    assert.deepEqual(prepare(), baseline);
+    assert.deepEqual(form.aspects, ['Light Dependent']);
+
+    const custom = { active: true, id: 2, attrBonuses: { ag: '+3(T)' },
+      aspects: ['High Speed', 'Perfect Ki Control', 'Growth (LV2)', 'God Ki', 'Bulky', 'Armored', 'Mindful', 'Raging'] };
+    system.transformations = [custom];
+    system.combatStates = { mindful: true, raging: true };
+    const active = prepare();
+    assert.equal(system.aspectEffects.highSpeedBonus, 3);
+    assert.equal(active.shot, baseline.shot - 1);
+    assert.equal(system.status.currentSize, 'enormous');
+    assert.equal(system.godKi.active, true);
+    assert.equal(system.divineKiPoints.max, Math.floor(system.kiPool.max / 2));
+    assert.equal(system.aspectEffects.bulkyCount, 1);
+    assert.equal(system.aspectEffects.armoredActive, true);
+    assert.equal(system.aspectEffects.mindfulParryBonus, 1);
+    assert.equal(system.aptitudes.ragingExtraDiceCatBonus, 0);
+    assert.equal(system.aptitudes.criticalExtraDiceCatBonus, 0);
+    custom.aspects = custom.aspects.filter(aspect => !['Mindful', 'Raging'].includes(aspect));
+    const withoutStateAspects = prepare();
+    assert.equal(active.dodge, withoutStateAspects.dodge + 1);
+    assert.equal(active.wound, withoutStateAspects.wound + 2);
+    system.combatStates = {};
+    custom.mastered = true;
+    custom.ignoreBulky = true;
+    prepare();
+    assert.equal(system.status.superStacks, 0);
+    custom.active = false;
+    assert.deepEqual(prepare(), baseline);
+  });
   await t.test('adversary bonuses reach the maxima before calculating health thresholds', () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
       level: 5, race: 'earthling', rulesVersion: '0.9.3'

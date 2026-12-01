@@ -1,3 +1,4 @@
+import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
 import { bindRuleSharing, ruleShareButton } from "../helpers/rule-share.mjs";
 import { adversaryRound093, isAdversary093 } from "./adversaries-v093.mjs";
 import { sendRequest, listenRequests } from "../automation/scripts/core/authorized-request.js";
@@ -360,9 +361,15 @@ export function installRulesSheet093(Sheet) {
     const trans = this.actor.system.transformations?.[Number(event.currentTarget.dataset.transIndex)];
     const entry = CATALOGS_093.transformations[trans?.catalogKey];
     if (!entry) return original(event);
-    const groups = entry.traitGroups.map(group => `
+    const masteryLimit = masteryLimit093(trans);
+    const masteryLevel = masteryLevel093(trans);
+    const automated = transformationAspects(this.actor.system, trans).filter(aspect => entry.referenceAspects.includes(aspect));
+    const groups = entry.traitGroups.map(group => {
+      const needed = group.kind === 'mastery' ? Number(/\((\d+)\)$/.exec(group.name)?.[1] || 1) : 0;
+      const masteryStatus = masteryLimit > 1 && needed ? ` · ${needed <= masteryLevel ? 'Liberada' : `Requer maestria ${needed}`}` : '';
+      return `
       <section class="tf-trait-group-detail" data-dbu-share-scope data-dbu-share-source="${escape(entry.source)}">
-        <h3 class="tf-trait-group-header">${escape(group.name)} ${ruleShareButton(entry.name + " · " + group.name)}</h3>
+        <h3 class="tf-trait-group-header">${escape(group.name)}${escape(masteryStatus)} ${ruleShareButton(entry.name + " · " + group.name)}</h3>
         ${group.effects.map(effect => `
           <div class="tf-trait-effect-row">
             <div class="tf-reference-label" data-dbu-share-text>
@@ -378,13 +385,15 @@ export function installRulesSheet093(Sheet) {
                 `).join('')}
               </dl>` : ''}
           </div>`).join('')}
-      </section>`).join('');
+      </section>`;
+    }).join('');
     const content = `
       <div class="tf-traits-detail">
         <div class="tf-detail-header-info">
           <a href="${escape(entry.source)}" target="_blank" rel="noopener noreferrer">Regra completa no site</a>
         </div>
-        <div class="tf-detail-aspects"><strong>Aspectos manuais</strong> ${escape(entry.referenceAspects.join(', ') || 'Nenhum listado')}</div>
+        ${automated.length ? `<div class="tf-detail-aspects"><strong>Aspectos automáticos</strong> ${escape(automated.join(', '))}</div>` : ''}
+        <div class="tf-detail-aspects"><strong>Aspectos de referência</strong> ${escape(entry.referenceAspects.filter(aspect => !automated.includes(aspect)).join(', ') || 'Nenhum listado')}</div>
         <div class="tf-detail-prereqs"><strong>Pré-requisitos</strong> ${escape(entry.prerequisites || 'Nenhum listado')}</div>
         ${groups}
       </div>`;

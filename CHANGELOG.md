@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.66] — Aspectos e níveis de maestria
+
+- Onze Aspectos do catálogo são aplicados ao ativar as formas. A ficha mantém os demais como referência e permite ajustes por transformação em TF Customize.
+- Transformações com Difficult mostram os níveis de maestria até o máximo permitido, indicam quando estão completamente dominadas e distinguem os traços liberados na janela de detalhes.
+
 ## [1.0.12-rules093-alpha.65] — Surgency de Majin
 
 - Personagens com Majin Regeneration podem escolher Force ou Magic para Surgency na aba Main.

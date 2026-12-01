@@ -1,3 +1,5 @@
+import { uses093 } from "../../rules/v093.mjs";
+import { masteryLevel093, masteryLimit093, transformationAspects } from "../../rules/transformation-aspects-v093.mjs";
 
 
 /** Character sheet domain: transformation-data. Methods run with the sheet as this. */
@@ -36,7 +38,7 @@ export const transformationDataMethods = {
       const _staleMeta = ["limited_suppression", "partial_suppression", "true_form"].includes(t.catalogKey)
         && Array.isArray(t.aspects) && t.aspects.length === 2
         && t.aspects.includes("Natural") && t.aspects.includes("Dedicated");
-      let aspects = (t.aspects && t.aspects.length > 0 && !_staleMeta) ? [...t.aspects] : [...(catEntry?.aspects || [])];
+      let aspects = transformationAspects(system, _staleMeta ? { ...t, aspects: [] } : t, catEntry?.aspects);
       if (t.mastered && t.catalogKey) {
         const _mCat = (CONFIG.DBU?.masteryEffectsCatalog ?? {})[t.catalogKey];
         if (_mCat?.aspectsToRemove?.length) {
@@ -49,8 +51,17 @@ export const transformationDataMethods = {
           }
         }
       }
+      const masteryLimit = uses093(system) ? masteryLimit093(t) : 1;
+      const masteryLevel = uses093(system) ? masteryLevel093(t) : Number(!!t.mastered);
+      const masteryChoices = masteryLimit > 1 ? Array.from({ length: masteryLimit + 1 }, (_, value) => ({
+        value, selected: value === masteryLevel,
+        label: value === 0 ? "Sem maestria" : value === masteryLimit ? `${value}/${masteryLimit} · Completa` : `${value}/${masteryLimit}`
+      })) : [];
       const entry = {
         ...t,
+        masteryChoices,
+        peaked: masteryLimit === 0,
+        canIgnoreBulky: uses093(system) && (masteryLevel > 0 || masteryLimit === 0) && aspects.includes("Bulky"),
         transIndex: i,
         hasCatalog: !!catEntry,
         catEntry,
@@ -358,7 +369,7 @@ export const transformationDataMethods = {
 
     transformations.forEach((t, i) => {
       const catEntry = t.catalogKey ? catalog[t.catalogKey] : null;
-      const aspects = (t.aspects && t.aspects.length > 0) ? t.aspects : (catEntry?.aspects || []);
+      const aspects = transformationAspects(system, t, catEntry?.aspects);
       const bonuses = t.attrBonuses || {};
       const isEnhancement = (t.transformationType || "").startsWith("enhancement");
       const isTranscendent = (catEntry?.aspects || []).some(a =>
@@ -520,6 +531,9 @@ export const transformationDataMethods = {
     }
 
     trans[idx].aspects = trans[idx].aspects.filter(a => a !== aspectToRemove);
+    if (uses093(this.actor.system)) {
+      trans[idx].excludedAspects = [...new Set([...(trans[idx].excludedAspects || []), aspectToRemove])];
+    }
     await this.actor.update({ "system.transformations": trans });
   },
 
@@ -543,7 +557,10 @@ export const transformationDataMethods = {
       trans[idx].aspects = catEntry?.aspects ? [...catEntry.aspects] : [];
     }
 
-    trans[idx].aspects.push(newAspect);
+    if (uses093(this.actor.system)) {
+      trans[idx].excludedAspects = (trans[idx].excludedAspects || []).filter(aspect => aspect !== newAspect);
+    }
+    if (!trans[idx].aspects.includes(newAspect)) trans[idx].aspects.push(newAspect);
     await this.actor.update({ "system.transformations": trans });
   },
 

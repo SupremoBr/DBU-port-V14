@@ -85,6 +85,32 @@ test('the racial factor picker shows race and general options and adds the selec
   }
 });
 
+test('Difficult tracks individual mastery levels and displays the unlocked traits', async () => {
+  const entry = Object.values(CATALOGS_093.transformations).find(form => form.name === 'Power Boost');
+  const row = { id: 1, name: entry.name, catalogKey: entry.id, mastered: true, aspects: [] };
+  const actor = new ActorStub({ rulesVersion: '0.9.3', transformations: [row] });
+  const sheet = new DBUCharacterSheet(actor);
+  const change = value => sheet._onTransformationFieldChange({
+    currentTarget: { value, closest: () => null, dataset: { transIndex: '0', field: 'masteryLevel' } }
+  });
+  const view = () => {
+    sheet._onViewTransformationTraits({ preventDefault() {}, currentTarget: { dataset: { transIndex: '0' } } });
+    return DialogStub.lastRendered.data.content;
+  };
+  assert.match(view(), /Initial Power \(1\) · Liberada/);
+  assert.match(view(), /High Power \(2\) · Requer maestria 2/);
+  await change('2');
+  assert.equal(actor.system.transformations[0].masteryLevel, 2);
+  assert.match(view(), /High Power \(2\) · Liberada/);
+  assert.match(view(), /Maximum Power \(3\) · Requer maestria 3/);
+  await change('4');
+  assert.equal(actor.system.transformations[0].masteryLevel, 2);
+  await change('3');
+  assert.match(view(), /Maximum Power \(3\) · Liberada/);
+  await change('0');
+  assert.equal(actor.system.transformations[0].mastered, false);
+});
+
 test('transformation details show current summaries and named options for previously saved forms', () => {
   const entry = Object.values(CATALOGS_093.transformations).find(form => form.name === 'Super Saiyan 1');
   const actor = new ActorStub({

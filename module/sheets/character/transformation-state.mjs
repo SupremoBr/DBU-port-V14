@@ -1,3 +1,5 @@
+import { uses093 } from "../../rules/v093.mjs";
+import { masteryLimit093 } from "../../rules/transformation-aspects-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
 /** Character sheet domain: transformation-state. Methods run with the sheet as this. */
@@ -60,12 +62,18 @@ export const transformationStateMethods = {
     const el = event.currentTarget;
     const transIndex = Number(el.dataset.transIndex);
     const field = el.dataset.field;
-    if (isNaN(transIndex) || !field) return;
+    if (!Number.isInteger(transIndex) || transIndex < 0 || !field) return;
     const trans = foundry.utils.deepClone(this.actor.system.transformations || []);
     if (transIndex >= trans.length) return;
 
     // Handle nested attrBonuses fields (e.g. "attrBonuses.ag")
-    if (field.startsWith("attrBonuses.")) {
+    if (field === "masteryLevel") {
+      const limit = masteryLimit093(trans[transIndex]);
+      const level = Number(el.value);
+      if (!uses093(this.actor.system) || limit < 2 || !Number.isInteger(level) || level < 0 || level > limit) return;
+      trans[transIndex].masteryLevel = level;
+      trans[transIndex].mastered = level > 0;
+    } else if (field.startsWith("attrBonuses.")) {
       const attrKey = field.split(".")[1];
       if (!trans[transIndex].attrBonuses) trans[transIndex].attrBonuses = {};
       trans[transIndex].attrBonuses[attrKey] = el.value;
@@ -165,7 +173,7 @@ export const transformationStateMethods = {
 
       // --- Power High: popup warning on activation ---
       const activated = trans[transIndex];
-      const phMatch = (activated.aspects || []).find(a => /Power\s+High/i.test(a));
+      const phMatch = !uses093(this.actor.system) && (activated.aspects || []).find(a => /Power\s+High/i.test(a));
       if (phMatch) {
         Dialog.prompt({
           title: "Power High",

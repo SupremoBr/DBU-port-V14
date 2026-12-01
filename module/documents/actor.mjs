@@ -1,3 +1,4 @@
+import { ignoresBulky093, transformationAspects } from "../rules/transformation-aspects-v093.mjs";
 import { applyHunger093 } from "../rules/adventure-v093.mjs";
 import { uniqueCombatPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { stateLevel } from "../rules/states-v093.mjs";
@@ -349,7 +350,7 @@ export class DBUActor extends Actor {
     };
     // ToP Extra Dice — number of times the ToP dice apply (default 1 for global)
     system.dicePools.topApplyCount = {
-      global: 1 + this._getBuffTotal(system, "ToP Extra Dice (All)"),
+      global: 1 + this._getBuffTotal(system, "ToP Extra Dice (All)") + Number(!!system.transformationRules?.superSaiyanForm),
       strike: this._getBuffTotal(system, "ToP Extra Dice (Strike)"),
       wound:  this._getBuffTotal(system, "ToP Extra Dice (Wound)"),
       dodge:  this._getBuffTotal(system, "ToP Extra Dice (Dodge)")
@@ -1172,6 +1173,12 @@ export class DBUActor extends Actor {
     if (meta.kiMultOverride === "off" || meta.kiMultOverride === "0" || limitedMartialPower(system)) kiMultActive = false;
 
     // Store base KP max before Ki Multiplier (for DKP calculation)
+    const superSaiyanForm = uses093(system) && allActiveTransForRules.some(trans =>
+      trans.active && transformationAspects(system, trans).includes("Super Saiyan Form"));
+    if (superSaiyanForm) {
+      system.kiPool.max += Math.floor(system.kiPool.max / 4);
+      system.capacity.max += Math.floor(system.capacity.max / 4);
+    }
     const baseKiMax = system.kiPool.max;
 
     if (kiMultActive) {
@@ -1219,6 +1226,7 @@ export class DBUActor extends Actor {
     // Store computed transformation rules for sheet display
     system.transformationRules = {
       kiMultiplierActive: kiMultActive,
+      superSaiyanForm,
       turbulentPowerActive,
       stepByStepReduction,
       combinedStressTest,
@@ -1233,7 +1241,7 @@ export class DBUActor extends Actor {
     let godKiAccess = system.godKi?.permanent || false;
     let godKiActive = system.godKi?.permanent || false;
     for (const trans of [...(system.transformations || []), ...(system._gainedActiveTransformations || [])]) {
-      if ((trans.aspects || []).some(_isGodKiAspect)) {
+      if (transformationAspects(system, trans, catalog[trans.catalogKey]?.aspects).some(_isGodKiAspect)) {
         godKiAccess = true;
         if (trans.active) godKiActive = true;
       }
@@ -1244,7 +1252,7 @@ export class DBUActor extends Actor {
     // DKP max = 6 × Power Level per god-ki.txt:20 ("starts each Combat Encounter
     // with their maximum amount of DKP – 6x, x = Power Level"). Characters with
     // no God Ki access have no DKP pool at all (max 0 also hides the UI).
-    system.divineKiPoints.max = godKiAccess ? 6 * level : 0;
+    system.divineKiPoints.max = godKiAccess ? (uses093(system) ? Math.floor(baseKiMax / 2) : 6 * level) : 0;
     if (system.divineKiPoints.value == null && godKiActive) {
       system.divineKiPoints.value = system.divineKiPoints.max;
     }
@@ -1539,7 +1547,7 @@ export class DBUActor extends Actor {
       for (const t of growthTrans) {
         if (!t?.active) continue;
         const _tGrade = parseInt(String(t.gradeOrStacks || "").match(/(\d+)/)?.[1] || "0");
-        for (const asp of (t.aspects || [])) {
+        for (const asp of transformationAspects(system, t)) {
           // Accept "Growth", "Growth (LV2)", "Growth (Level 2)" and the Graded
           // forms' "Growth (Level G)" / "Growth (LVG)" — G = the row's Grade
           // (previously fell back to level 1 regardless of Grade).
@@ -1547,7 +1555,7 @@ export class DBUActor extends Actor {
           if (m) {
             const lv = m[1] === undefined ? 1
               : (/^g$/i.test(m[1]) ? Math.max(1, _tGrade) : parseInt(m[1]));
-            growthLevel = Math.max(growthLevel, Math.min(3, lv));
+            growthLevel = uses093(system) ? Math.min(3, growthLevel + lv) : Math.max(growthLevel, Math.min(3, lv));
           }
         }
       }
@@ -1650,11 +1658,9 @@ export class DBUActor extends Actor {
     let superStacks = Math.min(3, Math.max(0, Math.floor((foScoreForStacks - agScoreForStacks) / 5)));
     // Bulky transformation aspect: "Gain 1 Super Stack while in this Transformation" (own + gained)
     for (const trans of [...(system.transformations || []), ...(system._gainedActiveTransformations || [])]) {
-      if (trans.active && trans.aspects) {
-        for (const asp of trans.aspects) {
-          if (typeof asp === "string" && asp.trim() === "Bulky") superStacks += 1;
-        }
-      }
+      if (!trans.active) continue;
+      const ignoreBulky = ignoresBulky093(system, trans);
+      if (!ignoreBulky && transformationAspects(system, trans).includes("Bulky")) superStacks += 1;
     }
     // Custom buff Super Stacks
     superStacks += this._getBuffTotal(system, "Super Stacks");
@@ -2109,7 +2115,7 @@ export class DBUActor extends Actor {
     totalDR += system.talentBonuses?.totals?.dr || 0;
     // God Ki: "+2(T) Damage Reduction against Attacking Maneuvers" (god-ki.txt)
     const godKiActive = system.godKi?.active;
-    if (godKiActive) totalDR += 2 * tier;
+    if (godKiActive && !uses093(system)) totalDR += 2 * tier;
     // Custom buff "Damage Reduction" (unified: flat + bT×baseTier + T×tier)
     totalDR += this._getBuffTotal(system, "Damage Reduction");
     // Transformation DR aspects (aspects are strings like "Damage Reduction (LV2)") — own + gained
@@ -2643,6 +2649,8 @@ export class DBUActor extends Actor {
    */
   _applyTransformationAspects(system, tier, baseTier) {
     let highSpeedLevel = 0;
+    let highSpeed093 = 0;
+    const currentRules = uses093(system);
     const enhancedSaves = new Set();
     let bulkyCount = 0;
     let armoredActive = false;
@@ -2669,8 +2677,7 @@ export class DBUActor extends Actor {
     const allTransForAspects = [...(system.transformations || []), ...(system._gainedActiveTransformations || [])];
     for (const trans of allTransForAspects) {
       if (!trans.active) continue;
-      // Same stored-else-catalog fallback the sheet display uses (cloned so
-      // the mastery filter below can't mutate the shared catalog array).
+      // Resolve catalog and saved aspects without mutating the transformation row.
       // Stale-data migration: Metamorphosis stage rows created before the
       // catalog fix stored ["Natural","Dedicated"] (the old wrong aspects for
       // limited/partial/true_form) — treat those as stale and re-read the
@@ -2679,9 +2686,7 @@ export class DBUActor extends Actor {
       const _staleMetaAspects = ["limited_suppression", "partial_suppression", "true_form"].includes(trans.catalogKey)
         && Array.isArray(trans.aspects) && trans.aspects.length === 2
         && trans.aspects.includes("Natural") && trans.aspects.includes("Dedicated");
-      const aspects = (trans.aspects && trans.aspects.length > 0 && !_staleMetaAspects)
-        ? trans.aspects
-        : [...(_catForAspects?.aspects || [])];
+      const aspects = transformationAspects(system, _staleMetaAspects ? { ...trans, aspects: [] } : trans, _catForAspects?.aspects);
       // Prelude rule: "you do not benefit from ... the Strainless Aspect while in this Transformation"
       const preludeBlocksStrainless = trans.preludeActive && aspects.some(a => String(a).trim() === "Prelude");
 
@@ -2732,7 +2737,12 @@ export class DBUActor extends Actor {
 
         // --- High Speed [LV~3] ---
         const hsMatch = clean.match(/High[\s-]?Speed\s*\(([^)]+)\)/i);
-        if (hsMatch) {
+        if (currentRules && /^High[\s-]?Speed\b/i.test(clean)) {
+          let bonus = DBUActor.parseAttrBonus(trans.attrBonuses?.ag, tier, baseTier, grade);
+          if (trans.preludeActive && aspects.includes("Prelude") && bonus > 0) bonus = Math.max(tier, bonus - tier);
+          bonus += (system._scalingByTransId?.[String(trans.id)] || 0) * tier;
+          highSpeed093 = Math.max(highSpeed093, bonus);
+        } else if (!currentRules && hsMatch) {
           const lv = DBUActor._parseAspectLevel(hsMatch[1], grade);
           if (lv !== null) highSpeedLevel = Math.max(highSpeedLevel, Math.min(lv, 3));
         }
@@ -2754,7 +2764,7 @@ export class DBUActor extends Actor {
         }
 
         // --- Bulky ---
-        if (clean === 'Bulky') bulkyCount++;
+        if (clean === 'Bulky' && !ignoresBulky093(system, trans)) bulkyCount++;
 
         // --- Armored ---
         if (clean === 'Armored') armoredActive = true;
@@ -2777,11 +2787,9 @@ export class DBUActor extends Actor {
 
         // --- Power High [LV~3] ---
         const phMatch = clean.match(/Power\s+High\s*\(([^)]+)\)/i);
-        if (phMatch) {
-          const lv = DBUActor._parseAspectLevel(phMatch[1], grade);
-          if (lv !== null) powerHighLevel = Math.max(powerHighLevel, Math.min(lv, 3));
-        } else if (/^Power\s+High\b/i.test(clean)) {
-          powerHighLevel = Math.max(powerHighLevel, 1);
+        if (/^Power\s+High\b/i.test(clean)) {
+          const lv = phMatch ? DBUActor._parseAspectLevel(phMatch[1], grade) ?? 0 : 1;
+          powerHighLevel = Math.min(3, currentRules ? powerHighLevel + lv : Math.max(powerHighLevel, lv));
         }
 
         // --- Rampaging [LV~2] ---
@@ -2823,7 +2831,7 @@ export class DBUActor extends Actor {
         // (only takes effect while combatStates.mindful is on; we accumulate the level here)
         const mfMatch = clean.match(/^Mindful\s*\(([^)]+)\)/i) || (clean === 'Mindful' ? [null, '1'] : null);
         if (mfMatch) {
-          const lv = DBUActor._parseAspectLevel(mfMatch[1], grade);
+          const lv = currentRules ? 1 : DBUActor._parseAspectLevel(mfMatch[1], grade);
           if (lv !== null) mindfulAspectLevel = Math.max(mindfulAspectLevel, Math.min(lv, 3));
         }
 
@@ -2831,7 +2839,7 @@ export class DBUActor extends Actor {
         // (only takes effect while combatStates.raging is on)
         const rgMatch = clean.match(/^Raging\s*\(([^)]+)\)/i) || (clean === 'Raging' ? [null, '1'] : null);
         if (rgMatch) {
-          const lv = DBUActor._parseAspectLevel(rgMatch[1], grade);
+          const lv = currentRules ? 1 : DBUActor._parseAspectLevel(rgMatch[1], grade);
           if (lv !== null) ragingAspectLevel = Math.max(ragingAspectLevel, Math.min(lv, 3));
         }
       }
@@ -2878,16 +2886,15 @@ export class DBUActor extends Actor {
       }
     }
 
-    // Apply High Speed: +1(T) Speed per level
-    if (highSpeedLevel > 0) {
-      const bonus = highSpeedLevel * tier;
-      system.status.normalSpeed = Math.max(0, (system.status.normalSpeed || 0) + bonus);
-      system.status.boostedSpeed = Math.max(0, (system.status.boostedSpeed || 0) + bonus);
+    const highSpeedBonus = currentRules ? highSpeed093 : highSpeedLevel * tier;
+    if (highSpeedBonus > 0) {
+      system.status.normalSpeed = Math.max(0, (system.status.normalSpeed || 0) + highSpeedBonus);
+      system.status.boostedSpeed = Math.max(0, (system.status.boostedSpeed || 0) + highSpeedBonus);
     }
 
     // Apply Light Dependent: -5(bT) Max Capacity when no Power stacks
     // "While you have no stacks of Power, reduce your Max Capacity by 5(bT)." (transformation-aspects.txt)
-    if (lightDependentActive) {
+    if (!currentRules && lightDependentActive) {
       const powerStacks = system.tracking?.powerStacks || 0;
       if (powerStacks === 0) {
         system.capacity.max = Math.max(0, system.capacity.max - 5 * baseTier);
@@ -2899,8 +2906,8 @@ export class DBUActor extends Actor {
       for (const saveKey of enhancedSaves) {
         if (system.savingThrows[saveKey]) {
           system.savingThrows[saveKey].bonus += tier;
-          // Recalculate CT: Enhanced Save reduces CT by 1 (minimum 5)
-          system.savingThrows[saveKey].ct = Math.max(5, system.savingThrows[saveKey].ct - 1);
+          // The legacy Enhanced Save rule also reduced CT.
+          if (!currentRules) system.savingThrows[saveKey].ct = Math.max(5, system.savingThrows[saveKey].ct - 1);
         }
       }
     }
@@ -2970,7 +2977,7 @@ export class DBUActor extends Actor {
     // Store aspect effects on system for sheet display and reference
     system.aspectEffects = {
       highSpeedLevel,
-      highSpeedBonus: highSpeedLevel * tier,
+      highSpeedBonus,
       enhancedSaves: [...enhancedSaves],
       bulkyCount,
       armoredActive,
@@ -2993,18 +3000,24 @@ export class DBUActor extends Actor {
       noLpRegen,
       masteryConditionals,
       mindfulAspectLevel,
+      mindfulParryBonus: currentRules && system.combatStates?.mindful && mindfulAspectLevel > 0 ? tier : 0,
       ragingAspectLevel,
       strainlessActive,
       perfectKiControlActive: hasPerfectKiControl
     };
 
+    if (currentRules) {
+      system.aptitudes.dodgeBuffTotal += system.aspectEffects.mindfulParryBonus;
+      if (system.combatStates?.raging && ragingAspectLevel > 0) system.aptitudes.woundBuffTotal += 2 * tier;
+    }
+
     // Apply Mindful aspect: only effective while in Mindful Combat State.
     // "Increase the Dice Category of the Extra Dice gained through a Critical Result by 1 per LV"
-    system.aptitudes.criticalExtraDiceCatBonus = (system.combatStates?.mindful && mindfulAspectLevel > 0)
+    system.aptitudes.criticalExtraDiceCatBonus = (!currentRules && system.combatStates?.mindful && mindfulAspectLevel > 0)
       ? mindfulAspectLevel : 0;
     // Apply Raging aspect: only effective while in Raging Combat State.
     // "Increase the Dice Category of Extra Dice gained through Raging State effects by 1 per LV"
-    system.aptitudes.ragingExtraDiceCatBonus = (system.combatStates?.raging && ragingAspectLevel > 0)
+    system.aptitudes.ragingExtraDiceCatBonus = (!currentRules && system.combatStates?.raging && ragingAspectLevel > 0)
       ? ragingAspectLevel : 0;
   }
 

@@ -176,7 +176,7 @@
           <th class="tf-th-check">Active</th>
           <th class="tf-th-small">Grade</th>
           <th class="tf-th-small">Tier</th>
-          <th class="tf-th-check">Mast.</th>
+          <th class="tf-th-check">Maestria</th>
           <th class="tf-th-small">Stress</th>
           <th class="tf-th-type">Type</th>
           <th class="tf-th-attr">AG</th>
@@ -214,7 +214,20 @@
           <td class="tf-cell-check"><input type="checkbox" class="tf-check" data-trans-index="{{transIndex}}" {{#if gainedKey}}data-gained-key="{{gainedKey}}"{{/if}} data-field="active" {{#if active}}checked{{/if}} /></td>
           <td><input type="text" class="tf-input tf-small" data-trans-index="{{transIndex}}" data-field="gradeOrStacks" value="{{gradeOrStacks}}" /></td>
           <td><input type="text" class="tf-input tf-small" data-trans-index="{{transIndex}}" data-field="tierRequirement" value="{{tierRequirement}}" /></td>
-          <td class="tf-cell-check"><input type="checkbox" class="tf-check" data-trans-index="{{transIndex}}" data-field="mastered" {{#if mastered}}checked{{/if}} /></td>
+          <td class="tf-cell-check">
+            {{#if masteryChoices.length}}
+              <select class="tf-input tf-mastery-select" data-trans-index="{{transIndex}}" data-field="masteryLevel" aria-label="Maestria de {{name}}" {{#unless ../editable}}disabled{{/unless}}>
+                {{#each masteryChoices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+              </select>
+            {{else if peaked}}
+              <span title="Já conta como dominada para efeitos e pré-requisitos">Peaked</span>
+            {{else}}
+              <input type="checkbox" class="tf-check" data-trans-index="{{transIndex}}" data-field="mastered" aria-label="Maestria de {{name}}" {{#if mastered}}checked{{/if}} />
+            {{/if}}
+            {{#if canIgnoreBulky}}
+              <label><input type="checkbox" class="tf-check" data-trans-index="{{transIndex}}" data-field="ignoreBulky" {{#if ignoreBulky}}checked{{/if}} {{#if active}}disabled{{else}}{{#unless ../editable}}disabled{{/unless}}{{/if}} /> Ignorar Bulky</label>
+            {{/if}}
+          </td>
           <td><input type="number" class="tf-input tf-small" data-trans-index="{{transIndex}}" data-field="stressTest" value="{{stressTest}}" /></td>
           <td>
             <select class="tf-input" data-trans-index="{{transIndex}}" data-field="transformationType">

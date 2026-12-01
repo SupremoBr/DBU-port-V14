@@ -3562,6 +3562,9 @@
 .dbu-old.sheet .tf-cell-check {
   text-align: center;
 }
+.dbu-old.sheet .tf-row select.tf-mastery-select {
+  min-inline-size: 7rem;
+}
 .dbu-old.sheet .tf-cell-check input[type="checkbox"] {
   width: 15px;
   height: 15px;

@@ -1113,7 +1113,7 @@ export const combatTrackerMethods = {
       if (wager > 0) formula += `+${wager}`;
       // Robotic Limb, Fierce Counter and equipment contribute to Parry only.
       const parryBonus = isParry
-        ? (Number(this.actor.system._cyberParryStrike) || 0) + (Number(this.actor.system.aptitudes?.fierceCounterStrike) || 0) + duelistParryBonus093(this.actor) + parryingArmorBonus093(this.actor)
+        ? (Number(this.actor.system._cyberParryStrike) || 0) + (Number(this.actor.system.aptitudes?.fierceCounterStrike) || 0) + duelistParryBonus093(this.actor) + parryingArmorBonus093(this.actor) + (this.actor.system.aspectEffects?.mindfulParryBonus || 0)
         : 0;
       if (parryBonus > 0) formula += `+${parryBonus}`;
       const kiCost = uses093(this.actor.system) ? defendKiCost093(this.actor.system, opt.key, action.defendEC) : opt.costT * tier;

@@ -1,3 +1,4 @@
+import { perfectKiControlTier093 } from "./transformation-aspects-v093.mjs";
 import { adversaryRound093 } from "./adversaries-v093.mjs";
 import { attackWeapon093 } from '../helpers/weapon-state.mjs';
 import { SUPER_PROFILES_093, superProfileKiUnits093 } from "./super-profiles-v093.mjs";
@@ -28,7 +29,7 @@ export function attackReferenceKiCost093(attack, system, aura, weapon) {
   const legacyFist = (system.talents || []).includes('supreme_fist') && attack.foundation === 'Physical' && !weapon;
   const weaponDiscount = weapon?.system.weaponCategory === 'efficient' || (attack.foundation === 'Magic' && system._magicStaff093) ? 2 * tier : 0;
   const base = legacyFist ? Math.max(0, profileCost - 2 * tier) : profileCost;
-  return attackKiWithBuffs(base - weaponDiscount + (tiring - 4 * efficiency) * tier, profileCost / 2, system.aptitudes);
+  return attackKiWithBuffs(base - weaponDiscount + (tiring - 4 * efficiency) * tier, profileCost / 2, system.aptitudes, perfectKiControlTier093(system));
 }
 export function martialTechnique(technique, system) {
   return limitedMartialPower(system) ? { ...technique, type: 'Super Signature' } : technique;

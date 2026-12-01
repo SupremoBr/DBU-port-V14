@@ -1,3 +1,4 @@
+import { uses093 } from "../../rules/v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
 /** Character sheet domain: combat-rounds. Methods run with the sheet as this. */
@@ -222,7 +223,7 @@ export const combatRoundsMethods = {
 
     // Power High (transformation-aspects.txt:167): roll 1d10 at start of turn.
     // ≤5 → must use Direct Hit vs the next attack OR gain Slowed; then LV −1.
-    if (aspectEffects.powerHighLevel > 0) {
+    if (!uses093(this.actor.system) && aspectEffects.powerHighLevel > 0) {
       const roll = new Roll("1d10");
       await roll.evaluate();
       const triggered = roll.total <= 5;

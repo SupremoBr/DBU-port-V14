@@ -1,3 +1,4 @@
+import { defendKiCost093 } from "../../rules/defenses-v093.mjs";
 import { spendNarrativeStamina093 } from "../../rules/adversaries-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -22,6 +23,7 @@ export const combatDamageMethods = {
    * (actions-combat.txt: Defend Maneuver / Guard; damage-conditions.txt: Guard Down)
    */
   _calcGuardKiCost(system) {
+    if (uses093(system)) return defendKiCost093(system, "guard", system.damageCalc?.incomingEC);
     const tier = system.tier || 1;
     const ecSurcharge = Math.min(Math.max(0, Number(system.damageCalc?.incomingEC) || 0), 4);
     let cost = (8 + ecSurcharge) * tier;
