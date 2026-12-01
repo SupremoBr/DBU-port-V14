@@ -1,4 +1,4 @@
-import { environmentNames, weatherNames } from "../../rules/region-environment-v093.mjs";
+import { battleWeatherEffects, environmentNames, weatherNames, weatherSource } from "../../rules/region-environment-v093.mjs";
 import { calculateMovement } from "./standard-actions/movement.js";
 import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
@@ -414,6 +414,8 @@ function hudContent(actor, token) {
     max: number(actor.system?.kiPool?.max, 0)
   };
   const capacity = getCapacity(actor);
+  const weather = actor.system._battleRegion;
+  const weatherLabel = weatherNames[weather?.weather];
   const { normal, boosted } = calculateMovement(actor.system);
   const tier = number(actor.system?.tier, 1);
   const baseTier = number(actor.system?.baseTier, tier);
@@ -491,7 +493,8 @@ function hudContent(actor, token) {
       </div>` : ""}
       <div class="dbua-v2-vital-tags">
         ${pendingSteadfast ? `<span title="Resolva em Combat na ficha"><i class="fas fa-dice-d10" aria-hidden="true"></i>Steadfast pendente</span>` : ""}
-        ${actor.system._battleRegion?.weather ? `<span title="Battle Weather"><i class="fas fa-cloud" aria-hidden="true"></i>${esc(weatherNames[actor.system._battleRegion.weather])} · Tier ${esc(actor.system._battleRegion.effectiveTier)}</span>` : ""}
+        ${weatherLabel ? `<button type="button" class="dbua-v2-weather-tag" data-dbu-hud-action="weather-details" aria-haspopup="dialog"
+          title="Ver efeitos de ${esc(weatherLabel)}"><i class="fas fa-cloud" aria-hidden="true"></i>${esc(weatherLabel)} · Tier ${esc(weather.effectiveTier)}</button>` : ""}
         ${actor.system._battleRegion?.environment ? `<span title="Battle Environment${actor.system._battleRegion.hardness == null ? "" : ` · Hardness ${esc(actor.system._battleRegion.hardness)}`}"><i class="fas fa-mountain" aria-hidden="true"></i>${esc(environmentNames[actor.system._battleRegion.environment])}</span>` : ""}
         ${actor.system._battleRegion?.temporaryBroken ? `<span title="Até o início do próximo turno">Broken · ${esc(actor.system._battleRegion.temporaryBroken)}</span>` : ""}
         ${actor.system._battleRegion?.lightningImpediment ? '<span title="Até o fim da rodada">Impediment · Raio</span>' : ""}
@@ -586,6 +589,23 @@ function clearHudElement() {
   document.getElementById(HUD_ID)?.remove();
 }
 
+function openBattleWeatherDetails(actor) {
+  const { weather, weatherTier, effectiveTier } = actor.system._battleRegion ?? {};
+  if (!Object.hasOwn(weatherNames, weather)) return;
+  const effects = battleWeatherEffects(weather, effectiveTier, actor.system.baseTier || 1);
+  const protection = effectiveTier < weatherTier ? `<p>A proteção do personagem reduziu o clima do Tier ${esc(weatherTier)} para o Tier ${esc(effectiveTier)}.</p>` : "";
+  return Dialog.wait({
+    title: `${weatherNames[weather]} · Tier ${effectiveTier}`,
+    content: `<div class="dbua-system-dialog-content">${protection}
+      ${effects.length ? `<ul>${effects.map(effect => `<li>${esc(effect)}</li>`).join("")}</ul>` : "<p>O clima não afeta este personagem.</p>"}
+      <p><a href="${weatherSource}" target="_blank" rel="noopener noreferrer">Regra oficial de Battle Weather</a></p>
+    </div>`,
+    buttons: { close: { label: "Fechar" } },
+    default: "close",
+    close: () => null
+  }, { width: 400 });
+}
+
 async function dispatchHudAction(button, actor, token) {
   const action = button.dataset.dbuHudAction;
   const api = globalThis.DBUAutomation;
@@ -629,6 +649,7 @@ async function dispatchHudAction(button, actor, token) {
     return;
   }
   if (action === "hud-clash")return rollHudClash(actor,token);
+  if (action === "weather-details") return openBattleWeatherDetails(actor);
   if (action === "hud-pressure-attack") return promptPressureCheck093(actor, "attack");
   if (action === "hud-pressure-defense") return promptPressureCheck093(actor, "defense");
   if (action === "hud-allies-detach" || action === "hud-allies-attach") {

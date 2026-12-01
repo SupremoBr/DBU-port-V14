@@ -53,6 +53,41 @@ test('clicking skip turn from the HUD advances exactly once while a click is pen
   assert.equal(button.disabled, false);
 });
 
+test('clicking the weather badge shows the character’s effective weather tier', async t => {
+  const { attachHudListeners } = await import('../module/automation/scripts/combat-hud.js');
+  const previousDialog = globalThis.Dialog;
+  t.after(() => { globalThis.Dialog = previousDialog; });
+  const dialogs = [];
+  globalThis.Dialog = { wait: async data => { dialogs.push(data); } };
+  const actor = { system: { baseTier: 2, _battleRegion: { weather: 'tornado', weatherTier: 3, effectiveTier: 3 } } };
+  let click;
+  const button = {
+    dataset: { dbuHudAction: 'weather-details' },
+    isConnected: true,
+    addEventListener(_event, handler) { click = handler; }
+  };
+  attachHudListeners({ querySelectorAll: () => [button], querySelector: () => null }, actor, null);
+  const event = { preventDefault() {}, stopPropagation() {} };
+
+  await click(event);
+  assert.equal(dialogs[0].title, 'Tornado / Furacão · Tier 3');
+  assert.match(dialogs[0].content, /−6 em Normal Speed, Boosted Speed e Defense Value/);
+  assert.match(dialogs[0].content, /Haste reduzido à metade/);
+  assert.match(dialogs[0].content, /3 quadrados em direção ao epicentro/);
+  assert.match(dialogs[0].content, /https:\/\/dbu-rpg\.com\/battle-weather\//);
+  actor.system._battleRegion.effectiveTier = 1;
+  await click(event);
+  assert.match(dialogs[1].content, /reduziu o clima do Tier 3 para o Tier 1/);
+  assert.match(dialogs[1].content, /−2 em Normal Speed/);
+  assert.doesNotMatch(dialogs[1].content, /Haste|epicentro/);
+
+  actor.system._battleRegion.effectiveTier = 0;
+  await click(event);
+  assert.match(dialogs[2].content, /O clima não afeta este personagem/);
+  assert.doesNotMatch(dialogs[2].content, /<li>/);
+  assert.equal(button.disabled, false);
+});
+
 test('Clash rápido usa os bônus da ficha e encaminha especialidades à rolagem de perícia', async () => {
   const { rollHudClash } = await import('../module/automation/scripts/hud-clash.js');
   const rolls = [], cards = [], skills = [];

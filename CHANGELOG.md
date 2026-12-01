@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.70] — descrição de clima no HUD
+
+- Clicar no indicador de Battle Weather abre os efeitos do Tier efetivo do personagem e a regra oficial.
+
 ## [1.0.12-rules093-alpha.69] — abas visíveis do HUD
 
 - A engrenagem do HUD permite escolher as abas exibidas neste cliente. Especiais vem oculta por padrão.

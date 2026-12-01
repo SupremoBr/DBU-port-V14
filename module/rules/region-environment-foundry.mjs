@@ -1,7 +1,6 @@
 import { uses093 } from './v093.mjs';
-import { environmentNames, regionContext, regionRules, REGION_RULES_SCOPE as scope, weatherNames } from './region-environment-v093.mjs';
+import { environmentNames, regionContext, regionRules, REGION_RULES_SCOPE as scope, weatherNames, weatherSource } from './region-environment-v093.mjs';
 
-const weatherSource = 'https://dbu-rpg.com/battle-weather/';
 const environmentSource = 'https://dbu-rpg.com/battle-environments/';
 const busyCombats = new WeakMap();
 

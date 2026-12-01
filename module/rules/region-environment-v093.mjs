@@ -2,10 +2,48 @@ import { uses093 } from './v093.mjs';
 import { setSurgency093 } from './adventure-v093.mjs';
 
 export const REGION_RULES_SCOPE = 'DBU-MRR-OLD';
+export const weatherSource = 'https://dbu-rpg.com/battle-weather/';
 export const weatherNames = {
   hot: 'Calor', cold: 'Frio', tornado: 'Tornado / Furacão',
   storm: 'Tempestade', earthquake: 'Terremoto', vile: 'Clima tóxico'
 };
+const weatherEffects = {
+  hot: (wt, bt) => [
+    `−${wt} nos Steadfast Checks.`,
+    'Soak reduzido à metade.',
+    `Perca ${10 * bt} LP no início de cada rodada.`
+  ],
+  cold: (wt, bt) => [
+    `−${wt} nos Saving Throws.`,
+    'Surgency reduzida à metade.',
+    `Perca ${10 * bt} KP no início de cada rodada.`
+  ],
+  tornado: wt => [
+    `−${2 * wt} em Normal Speed, Boosted Speed e Defense Value.`,
+    'Haste reduzido à metade.',
+    'No início de cada rodada, mova-se 3 quadrados em direção ao epicentro. A mesa resolve o deslocamento e as colisões.'
+  ],
+  storm: wt => [
+    `No início de cada rodada, role 1d10. Com ${wt} ou menos, um raio faz você perder ${6 * wt} LP.`,
+    'Awareness reduzida à metade.',
+    'Se o raio atingir você, fica com Impediment até o fim da rodada.'
+  ],
+  earthquake: wt => [
+    `Fora de um High Environment, −${wt} em Might.`,
+    'Fora de um High Environment, Defense Value reduzido à metade.',
+    'No início de cada rodada, fique Prone se estiver fora de um High Environment.'
+  ],
+  vile: (wt, bt) => [
+    `Resultado natural de ${2 * wt} ou menos é Botch nas rolagens de combate.`,
+    `−${wt} nos Stress Tests.`,
+    `−${bt} nas rolagens de combate.`
+  ]
+};
+
+export function battleWeatherEffects(weather, tier, baseTier) {
+  return Object.hasOwn(weatherEffects, weather) ? weatherEffects[weather](tier, baseTier).slice(0, tier) : [];
+}
+
 export const environmentNames = {
   standard: 'Padrão', soft: 'Solo macio', bog: 'Pântano', lava: 'Lava',
   underwater: 'Submerso', magma: 'Magma', lowSky: 'Céu baixo',
