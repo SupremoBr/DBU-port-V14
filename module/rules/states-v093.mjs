@@ -1,3 +1,4 @@
+import { weatherBotchThreshold } from "./region-environment-v093.mjs";
 import { martialEnergyCharges } from "./path-to-power-v093.mjs";
 import { PROFILES_093 } from "./profiles-v093.mjs";
 export function stateLevel(system, key) {
@@ -5,7 +6,7 @@ export function stateLevel(system, key) {
   return system.rulesVersion === '0.9.3' ? Math.min(3, Math.max(1, Number(system.combatStates[key + 'Level']) || 1)) : 1;
 }
 export function ragingBotch(system) {
-  return 1 + (system.rulesVersion === '0.9.3' ? stateLevel(system, 'raging') : 0);
+  return weatherBotchThreshold(system, 1 + (system.rulesVersion === '0.9.3' ? stateLevel(system, 'raging') : 0));
 }
 
 export function surgingTargetsAllowed093(system, targetKeys, area) {

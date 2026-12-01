@@ -1,3 +1,4 @@
+import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { defenseAdjustments } from "./combat/defense-adjustments.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -1040,7 +1041,7 @@ async function startReflect(message, reflectorId) {
   const strikeInfo = await reflectStrikeFormula(reflector, attack);
   const strike = await rollWithCrit(reflector, strikeInfo.formula, {
     ct: strikeInfo.ct,
-    botchThreshold: 1,
+    botchThreshold: weatherBotchThreshold(reflector.system),
     label: "Reflect Strike"
   });
 

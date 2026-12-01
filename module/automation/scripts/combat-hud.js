@@ -1,3 +1,4 @@
+import { environmentNames, weatherNames } from "../../rules/region-environment-v093.mjs";
 import { calculateMovement } from "./standard-actions/movement.js";
 import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
@@ -484,6 +485,10 @@ function hudContent(actor, token) {
       </div>` : ""}
       <div class="dbua-v2-vital-tags">
         ${pendingSteadfast ? `<span title="Resolva em Combat na ficha"><i class="fas fa-dice-d10" aria-hidden="true"></i>Steadfast pendente</span>` : ""}
+        ${actor.system._battleRegion?.weather ? `<span title="Battle Weather"><i class="fas fa-cloud" aria-hidden="true"></i>${esc(weatherNames[actor.system._battleRegion.weather])} · Tier ${esc(actor.system._battleRegion.effectiveTier)}</span>` : ""}
+        ${actor.system._battleRegion?.environment ? `<span title="Battle Environment${actor.system._battleRegion.hardness == null ? "" : ` · Hardness ${esc(actor.system._battleRegion.hardness)}`}"><i class="fas fa-mountain" aria-hidden="true"></i>${esc(environmentNames[actor.system._battleRegion.environment])}</span>` : ""}
+        ${actor.system._battleRegion?.temporaryBroken ? `<span title="Até o início do próximo turno">Broken · ${esc(actor.system._battleRegion.temporaryBroken)}</span>` : ""}
+        ${actor.system._battleRegion?.lightningImpediment ? '<span title="Até o fim da rodada">Impediment · Raio</span>' : ""}
         <span title="Transformation"><i class="fas fa-dragon"></i>${esc(activeForm)}</span>
         ${uses093(actor.system) ? "" : `<span title="Signature Aura"><i class="fas fa-sun"></i>${esc(aura)}</span>`}
         ${charge?`<span title="Energy Charge"><i class="fas fa-bolt"></i>${esc(number(charge.gatheredCharges,0))} EC</span>`:""}
@@ -1137,6 +1142,7 @@ export function initializeCombatHudAutomation() {
         scheduleHudRender(30);
       }
     }),
+    dbuBattleRegionChanged: Hooks.on("dbuBattleRegionChanged", () => scheduleHudRender()),
     updateActor: Hooks.on("updateActor", actor => {
       if (tokenIdentity(actor)) {
         if (state.relevantActorKeys.has(actorIdentity(actor))) scheduleHudRender(80);

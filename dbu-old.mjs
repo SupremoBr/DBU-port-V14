@@ -1,3 +1,4 @@
+import { registerBattleRegions } from "./module/rules/region-environment-foundry.mjs";
 import { openRoll, registerPrivateRolls } from "./module/automation/scripts/core/private-rolls.js";
 import { registerRacialRequests, installRulesSheet093 } from "./module/rules/sheet-v093.mjs";
 import { installRules093 } from "./module/rules/config-v093.mjs";
@@ -74,6 +75,7 @@ Hooks.once("init", async () => {
 
   // Register system configuration
   registerConfig();
+  registerBattleRegions();
 
   // Attach data catalogs to CONFIG
   CONFIG.DBU.racialTraitsCatalog = ALL_RACIAL_TRAITS;

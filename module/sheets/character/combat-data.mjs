@@ -1,3 +1,4 @@
+import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { perfectKiControlTier093 } from "../../rules/transformation-aspects-v093.mjs";
 import { defendKiCost093 } from "../../rules/defenses-v093.mjs";
 import { attackWeapon093 } from "../../helpers/weapon-state.mjs";
@@ -798,7 +799,6 @@ export const combatDataMethods = {
     const dp = system.dicePools || {};
     const topCat = dp.topCatBonus || {};
     const grApply = dp.greaterApplyCount || {};
-    const combatStates = system.combatStates || {};
 
     const resolveTop = (rollType) => {
       const catBonus = (topCat.global || 0) + (topCat[rollType] || 0);
@@ -807,7 +807,7 @@ export const combatDataMethods = {
     const isImpediment = (system.conditions || []).some(c => c.id === "impediment" && c.active);
     const resolveGreater = (rollType) => {
       if (isImpediment) return "";
-      const hasGreater = combatStates.superior || (grApply.global || 0) > 0 || (grApply[rollType] || 0) > 0;
+      const hasGreater = superiorDiceAvailable(system) || (grApply.global || 0) > 0 || (grApply[rollType] || 0) > 0;
       if (!hasGreater) return "";
       const catBonus = greaterDiceCategoryBonus(system, rollType);
       return this._resolveExtraDice(tier, 1, catBonus);

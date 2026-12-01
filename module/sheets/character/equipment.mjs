@@ -1,3 +1,4 @@
+import { weatherNames } from "../../rules/region-environment-v093.mjs";
 import { qualityFits, qualitySlots, qualitySpecial } from "../../data/equipment-qualities.mjs";
 import { uses093 } from '../../rules/v093.mjs';
 import { inCombat093 } from '../../rules/actions-v093.mjs';
@@ -266,7 +267,8 @@ export const equipmentMethods = {
         isSpecial: !!qualitySpecial(cat, currentRules),
         configFields: (cat.config || []).map(cfg => ({
           ...cfg,
-          currentValue: q.config?.[cfg.key] ?? "",
+          currentValue: currentRules && cfg.key === "weatherType" && q.config?.weatherType === "toxic"
+            ? "vile" : q.config?.[cfg.key] ?? "",
           resolvedOptions: this._resolveQualityConfigOptions(cfg, sys)
         }))
       };
@@ -289,6 +291,9 @@ export const equipmentMethods = {
    * Supports: choice, text (returns []), skill, weaponCategory, alignment.
    */
   _resolveQualityConfigOptions(cfg, system) {
+    if (cfg.key === "weatherType" && uses093(system)) {
+      return [{ value: "", label: "—" }, ...Object.entries(weatherNames).map(([value, label]) => ({ value, label }))];
+    }
     if (cfg.type === "choice") return cfg.options || [];
     if (cfg.type === "alignment") {
       return [

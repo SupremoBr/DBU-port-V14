@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.68] — clima e terreno por região
+
+- Em uma região da cena, configure Battle Weather, Weather Tier e Battle Environment no painel DBU. A posição e a elevação do token determinam os efeitos.
+- O HUD mostra o clima e o ambiente atuais. A ficha aplica os modificadores dos seis climas, pântano e submersão. O combate aplica efeitos por rodada e o terreno Aflame de lava e magma.
+- Puxão de tornado é assistido pelo chat. Respiração, colisões e regras de alcance entre níveis aéreos são resolvidas pela mesa.
+
 ## [1.0.12-rules093-alpha.67] — manobras especiais no HUD
 
 - A aba Especiais lista as 32 manobras especiais da 0.9.3 e compartilha custo, efeito e fonte oficial no chat.

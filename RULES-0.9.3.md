@@ -25,6 +25,12 @@ A autoria do sistema original, MRR / ArdillaTactica, e a autoria de DBU Automati
 
 As tabelas já corretas da implementação anterior, como o limite de 25/30/40/50 TP por bT e a base do Stress Test, foram mantidas. Não são apresentadas como mudanças de regra.
 
+## Clima e ambiente por região
+
+Crie ou edite uma Região no Foundry e use **DBU · Campo de batalha → Salvar clima e ambiente**. Um mesmo espaço pode ter clima e ambiente; entre climas sobrepostos vence o maior Tier, ou o configurado mais recentemente se empatar. Use os limites de elevação da região para separar chão, água e céu. Céu alto e espaço excluem o clima. Use tokens desvinculados para cópias do mesmo personagem que precisem de efeitos diferentes.
+
+O puxão de Tornado/Furacão Tier 3 aparece no chat a cada rodada elegível. O mestre indica o epicentro e resolve o percurso e as colisões. O mestre também resolve respiração, quedas e regras de alcance e áreas entre níveis de céu e de espaço. [Battle Weather](https://dbu-rpg.com/battle-weather/) · [Battle Environments](https://dbu-rpg.com/battle-environments/)
+
 ## O que continua manual
 
 - A maioria dos efeitos raciais/talentos, os traços e aspectos específicos das transformações, maestrias, pré-requisitos narrativos e escolhas dependentes de outros personagens. Os links das escolhas e o painel de revisão estão na ficha.

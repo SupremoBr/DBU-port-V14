@@ -1,3 +1,4 @@
+import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { warriorOfTwoWorldsWound093 } from "../../rules/runtime-v093.mjs";
 import { isAdversary093 } from "../../rules/adversaries-v093.mjs";
 import { stateLevel } from "../../rules/states-v093.mjs";
@@ -435,7 +436,6 @@ export const techniquesMethods = {
       totalMod -= eqPenalty;
     }
 
-    const combatStates = system.combatStates || {};
     const isImpediment = (system.conditions || []).some(c => c.id === "impediment" && c.active);
     const dp = system.dicePools || {};
     const topCat = dp.topCatBonus || {};
@@ -444,7 +444,7 @@ export const techniquesMethods = {
     const sig = dp.signature;
     const topDice = this._applyTopCount(system, "strike", this._resolveExtraDice(tier, 0, topCatBonus),
       (sig?.topAll || 0) + (sig?.topStrike || 0));
-    const hasGreater = !isImpediment && (combatStates.superior || (grApply.global || 0) > 0 || (grApply.strike || 0) > 0);
+    const hasGreater = !isImpediment && (superiorDiceAvailable(system) || (grApply.global || 0) > 0 || (grApply.strike || 0) > 0);
     const grCatBonus = greaterDiceCategoryBonus(system, "strike");
     const greaterDice = hasGreater ? this._resolveExtraDice(tier, 1, grCatBonus) : "";
     if (uses093(system) && (tech.advantages || []).some(row => row.name === "Last Legs")) {
@@ -535,7 +535,7 @@ export const techniquesMethods = {
     const sig = dp.signature;
     const topDice = this._applyTopCount(system, "wound", this._resolveExtraDice(tier, 0, topCatBonus),
       (sig?.topAll || 0) + (sig?.topWound || 0));
-    const hasGreater = !isImpediment && (combatStates.superior || (grApply.global || 0) > 0 || (grApply.wound || 0) > 0);
+    const hasGreater = !isImpediment && (superiorDiceAvailable(system) || (grApply.global || 0) > 0 || (grApply.wound || 0) > 0);
     const grCatBonus = greaterDiceCategoryBonus(system, "wound");
     const greaterDice = hasGreater ? this._resolveExtraDice(tier, 1, grCatBonus) : "";
     // Sig Techs use d8 for energy charges: "1d8(T) if that Attacking Maneuver is a

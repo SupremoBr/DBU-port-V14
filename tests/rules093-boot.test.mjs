@@ -178,6 +178,29 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     custom.active = false;
     assert.deepEqual(prepare(), baseline);
   });
+  await t.test('a prepared token actor gains and loses Tornado penalties without persisting them', () => {
+    const region = { id: 'storm', getFlag: () => ({ weather: 'tornado', tier: 2 }) };
+    let inside = false;
+    const token = { parent: { regions: [region] }, testInsideRegion: () => inside };
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      level: 1, race: 'earthling', rulesVersion: '0.9.3'
+    });
+    system.attributes.ag.progression = 12;
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), { system, token, items: [] });
+    const snapshot = () => {
+      system.prepareDerivedData();
+      system.attributes.ag.score = 12;
+      actor._prepareCharacterData(system);
+      return [system.status.normalSpeed, system.status.boostedSpeed, system.aptitudes.defenseValue, system.aptitudes.haste];
+    };
+    const original = snapshot();
+    inside = true;
+    const affected = snapshot();
+    assert.deepEqual(affected, [...original.slice(0, 3).map(value => value - 4), Math.floor(original[3] / 2)]);
+    assert.deepEqual(snapshot(), affected);
+    inside = false;
+    assert.deepEqual(snapshot(), original);
+  });
   await t.test('adversary bonuses reach the maxima before calculating health thresholds', () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
       level: 5, race: 'earthling', rulesVersion: '0.9.3'

@@ -1,3 +1,4 @@
+import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
 import { bindRuleSharing, ruleShareButton } from "../helpers/rule-share.mjs";
 import { adversaryRound093, isAdversary093 } from "./adversaries-v093.mjs";
@@ -25,7 +26,7 @@ const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;'
 async function resolveSteadfast(actor, key, pending, choice) {
   const system = actor.system;
   const bonus = (system.aptitudes?.steadfastBonus || 0)
-    + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0);
+    + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);
   const roll = choice === 'roll' ? await new Roll('1d10 + @bonus', { bonus }).evaluate() : null;
   const passed = roll ? roll.total >= 6 : choice === 'success';
   const updates = {

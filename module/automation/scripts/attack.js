@@ -1,3 +1,4 @@
+import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { sizeLead } from "../../rules/size-v093.mjs";
 import { surgingCharge093, surgingTargetsAllowed093, ragingBotch } from "../../rules/states-v093.mjs";
@@ -1547,8 +1548,8 @@ const defaultWoundCT = Number(source.woundCT || 10);
 const strikeCT = Math.max(1, defaultStrikeCT + Number(selection.strikeCTMod || 0));
 const woundCT = Math.max(1, defaultWoundCT + Number(selection.woundCTMod || 0));
 
-const strikeBotchThreshold = dbuClampInt(selection.strikeBotch, 0, 10);
-const woundBotchThreshold = dbuClampInt(selection.woundBotch, 0, 10);
+const strikeBotchThreshold = weatherBotchThreshold(actor.system, dbuClampInt(selection.strikeBotch, 0, 10));
+const woundBotchThreshold = weatherBotchThreshold(actor.system, dbuClampInt(selection.woundBotch, 0, 10));
 
 const profileRoll = uses093(actor.system) ? profileRoll093(source.profile, { strikeNatural: strikeNat, faces: strikeRoll.dice[0]?.faces || 10, targetingBonus: source.targetingBonus || 0, strikeCT, strikeBotchThreshold, damageCat: chosenDamageCategory }) : null;
 if (profileRoll) chosenDamageCategory = profileRoll.damageCat;

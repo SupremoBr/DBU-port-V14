@@ -1,3 +1,4 @@
+import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { sendRequest } from "../automation/scripts/core/authorized-request.js";
 import { inCombat093, isOwnTurn093 } from './actions-v093.mjs';
 import { racialEffectEnabled093 } from './runtime-v093.mjs';
@@ -246,7 +247,7 @@ export async function rollPhantomSteadfast093(actor) {
   if (!has(system, 'Fallen Idol', 3)) return;
   const { steadfast } = racialResourceBonuses093(system, system.tier || 1);
   const bonus = (system.aptitudes?.steadfastBonus ?? steadfast)
-    + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0);
+    + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);
   const roll = await new Roll('1d10 + @bonus', { bonus }).evaluate();
   return roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }),
     flavor: `Steadfast · Fallen Idol +${steadfast} · alvo 6+` });

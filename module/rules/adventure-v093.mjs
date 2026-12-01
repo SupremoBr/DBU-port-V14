@@ -15,13 +15,17 @@ export function applyHunger093(system, baseTier) {
   if (!uses093(system) || !system.hungerStage) return;
   const { status, aptitudes } = system;
   const { penalty, surgency } = hungerEffects093(system.hungerStage, baseTier, status.surgency || 0);
-  const delta = surgency - (status.surgency || 0);
-  status.surgency = surgency;
   status.soak = Math.max(0, (status.soak || 0) - penalty);
   for (const roll of ["strike", "dodge", "wound"]) {
     const key = `${roll}BuffTotal`;
     aptitudes[key] = (aptitudes[key] || 0) - penalty;
   }
+  setSurgency093(system, surgency);
+}
+
+export function setSurgency093({ status }, surgency) {
+  const delta = surgency - (status.surgency || 0);
+  status.surgency = surgency;
   if (delta) {
     const term = delta > 0 ? `+${delta}` : String(delta);
     status.healingSurge += term;

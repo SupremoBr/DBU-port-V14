@@ -1,3 +1,4 @@
+import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
 import { stateLevel } from "../../rules/states-v093.mjs";
 import { attackWeapon093, weaponRollModifiers093, wieldingStrikePenalty093 } from "../../helpers/weapon-state.mjs";
@@ -167,7 +168,7 @@ export const combatMathMethods = {
 
     const getGreaterDice = (rollType) => {
       if (isImpediment) return "";
-      const hasGreater = combatStates.superior || (grApply.global || 0) > 0 || (grApply[rollType] || 0) > 0;
+      const hasGreater = superiorDiceAvailable(system) || (grApply.global || 0) > 0 || (grApply[rollType] || 0) > 0;
       if (!hasGreater) return "";
       const catBonus = greaterDiceCategoryBonus(system, rollType);
       return this._resolveExtraDice(tier, 1, catBonus);
@@ -567,7 +568,8 @@ export const combatMathMethods = {
   _applyTopCount(system, rollType, topDice, signatureBonus = 0) {
     const ta = system.dicePools?.topApplyCount || {};
     const applies = Math.max(0, Math.trunc((ta.global ?? 1) + (ta[rollType] || 0) + signatureBonus));
-    return topDice && applies > 0 ? Array(applies).fill(topDice).join("+") : "";
+    const impediment = system._battleRegion?.lightningImpediment && !system.combatStates?.superior ? 1 : 0;
+    return topDice && applies > impediment ? Array(applies - impediment).fill(topDice).join("+") : "";
   },
 
   _buildFormula(topDice, greaterDice, mod, extra = "") {

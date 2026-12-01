@@ -1,3 +1,5 @@
+import { actorRegionContext, applyRegionCombatStats } from "../rules/region-environment-v093.mjs";
+import { currentRegionEffects } from "../rules/region-environment-foundry.mjs";
 import { ignoresBulky093, transformationAspects } from "../rules/transformation-aspects-v093.mjs";
 import { applyHunger093 } from "../rules/adventure-v093.mjs";
 import { uniqueCombatPassives093 } from "../rules/unique-abilities-v093.mjs";
@@ -279,6 +281,7 @@ export class DBUActor extends Actor {
       skillsObj[key] = { rank: Math.max(existing, count) };
     }
     system.skills = skillsObj;
+    system._battleRegion = uses093(system) ? { ...actorRegionContext(this, system), ...currentRegionEffects(this) } : {};
 
     // Rebuild the demon's Steadfast total before racial and transformation effects.
     if (uses093(system) && system.race === "demon") system.aptitudes.steadfastBonus = 0;
@@ -582,6 +585,7 @@ export class DBUActor extends Actor {
     applyConditionalCustomBuffs(system, [...(system.customBuffs || []), ...system._linkedCustomBuffs]);
 
     applyHunger093(system, baseTier);
+    if (uses093(system)) applyRegionCombatStats(system, system._battleRegion);
 
     if (uses093(system) && system.status.effectiveBrokenStacks) {
       const penalty = 2 * baseTier * system.status.effectiveBrokenStacks;
@@ -1741,7 +1745,7 @@ export class DBUActor extends Actor {
     // number of Stacks of the Broken Combat Condition equal to the Ranks",
     // auras.txt — disadvantage, applies even with Infusion). Capped at the
     // condition's 3-stack maximum; stored for the damage-calc consumer.
-    let brokenStacks = this._getConditionStacks(system, "broken");
+    let brokenStacks = this._getConditionStacks(system, "broken") + (system._battleRegion?.temporaryBroken || 0);
     if (auraAny) {
       for (const dis of (auraAny.disadvantages || [])) {
         if (dis.name === "Vulnerable Aura") brokenStacks += (dis.ranks || 1);

@@ -1,3 +1,4 @@
+import { weatherBotchThreshold } from "../../../rules/region-environment-v093.mjs";
 import { defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
 import { duelistParryBonus093, parryingArmorBonus093 } from "../../../helpers/weapon-state.mjs";
 import { sizeLead } from "../../../rules/size-v093.mjs";
@@ -300,7 +301,7 @@ async function dbuRollDefend(
   );
 
   const critical = natural >= rollCT;
-  const botch = natural <= (isParry ? ragingBotch(defender.system) : 1);
+  const botch = natural <= (isParry ? ragingBotch(defender.system) : weatherBotchThreshold(defender.system));
 
   let critRoll = null;
 

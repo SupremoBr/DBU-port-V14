@@ -1,3 +1,4 @@
+import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { applyDimensionBladeWear093, duelistParryBonus093, parryingArmorBonus093 } from "../../helpers/weapon-state.mjs";
 import { energyChargeDie } from "../../helpers/custom-buffs.mjs";
 import { getAreaSpec } from "../../automation/scripts/area-attack.js";
@@ -466,7 +467,7 @@ export const combatTrackerMethods = {
     const strikeBotch = profileRoll ? profileRoll.botch : strikeNat === 1;
     if (profileRoll) sd = { ...sd, damageCat: profileRoll.damageCat };
     const woundCrit = woundNat !== "?" && woundNat >= woundCT;
-    const woundBotch = woundNat === 1;
+    const woundBotch = woundNat <= weatherBotchThreshold(this.actor.system);
 
     let strikeCritRoll = null, woundCritRoll = null;
     if (strikeCrit) { strikeCritRoll = new Roll(critFormula); await strikeCritRoll.evaluate(); }
@@ -1123,7 +1124,7 @@ export const combatTrackerMethods = {
       await roll.evaluate();
       const nat = roll.dice[0]?.results?.[0]?.result ?? "?";
       const isCrit = nat !== "?" && nat >= rollCT;
-      const isBotch = nat <= (isParry ? ragingBotch(this.actor.system) : 1);
+      const isBotch = nat <= (isParry ? ragingBotch(this.actor.system) : weatherBotchThreshold(this.actor.system));
       let critRoll = null;
       if (isCrit) { critRoll = new Roll(this._critExtraFormula(tier)); await critRoll.evaluate(); }
       const botchPenalty = 2 * baseTier;
