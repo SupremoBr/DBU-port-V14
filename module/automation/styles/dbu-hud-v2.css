@@ -102,7 +102,9 @@
 .dbua-hud-v2 .dbua-v2-allies-floating .dbu-hud-ally img{width:32px;height:32px}
 .dbua-hud-v2 .dbua-v2-allies-floating .dbu-hud-ally-copy strong{font-size:9px}
 
-.dbua-v2-villain-panel .dbua-v2-action-choice b { white-space: normal; overflow-wrap: anywhere; }
+.dbua-v2-reference-panel .dbua-v2-action-choice b,
+.dbua-v2-reference-panel .dbua-v2-action-choice small { white-space: normal; overflow-wrap: anywhere; }
+.dbua-v2-reference-panel :is(.dbua-v2-action-choice, .dbu-share-rule):focus-visible { outline: 2px solid #ffc273; outline-offset: -2px; }
 
 .dbua-v2-rules-body {
   display: grid;
@@ -142,7 +144,7 @@
   overflow-wrap: anywhere;
   font: 400 12px/1.45 'Segoe UI', sans-serif;
 }
-.dbua-hud-v2 :is(.dbua-v2-rule-entry, .dbua-v2-villain-panel) .dbu-share-rule {
+.dbua-hud-v2 :is(.dbua-v2-rule-entry, .dbua-v2-reference-panel) .dbu-share-rule {
   width: 30px;
   min-height: 30px;
   padding: 0;
@@ -150,7 +152,7 @@
   background: #1a2837;
   color: #ffb56a;
 }
-.dbua-v2-villain-panel .dbu-share-rule { margin-inline-start: auto; flex: 0 0 30px; }
+.dbua-v2-reference-panel .dbu-share-rule { margin-inline-start: auto; flex: 0 0 30px; }
 @media (max-width: 480px) {
   .dbua-v2-rules-body { grid-template-columns: minmax(0, 1fr); }
 }

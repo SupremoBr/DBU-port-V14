@@ -1,3 +1,4 @@
+import { specialManeuvers093, specialManeuversSource093 } from "../../rules/special-maneuvers-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
 import { applyCatalogDescriptions } from "../../rules/catalog-descriptions.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -10,6 +11,7 @@ export const HUD_V2_TABS=[
   {id:"favorites",label:"FAVORITOS",icon:"fas fa-star"},
   {id:"rules",label:"TRAÇOS E TALENTOS",icon:"fas fa-book-open"}
 ];
+const specialTab = { id: "special", label: "ESPECIAIS", icon: "fas fa-bookmark" };
 const villainTab = { id: "villain", label: "VILÃS", icon: "fas fa-skull-crossbones" };
 const villainActions = [
   ["solo-duel", "1-on-1 Duel", "Instant · 1/encontro", "Convide um personagem jogador para um duelo. Se aceitar, suspenda Narrative Stamina e One-Man Army até a derrota dele ou a intervenção de terceiros, com a exceção de Spectator. Se vencer, recupere ¼ do LP e Ki máximos (arredonde para cima) e restaure o uso."],
@@ -21,11 +23,17 @@ const villainActions = [
   ["get-up", "Get Up!", "Standard · 1 ação · 1/rodada", "Um oponente derrotado volta com 1/10 do LP máximo. Conta para Will to Survive. Você só pode voltar a atacá-lo após o fim do próximo turno dele."],
   ["full-power", "Face Me at Full Power", "Out-of-Sequence · início da rodada · 1/encontro", "Use Transformation. Depois, remova suas condições de combate, exceto Pinned e Suffocating."],
   ["stop-wasting-time", "Stop Wasting My Time", "Out-of-Sequence · início do turno do oponente · 1/encontro", "O oponente pode usar Transformation fora de sequência. Se ele aceitar, você pode aplicar Legend Realized."]
-].map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: villainTab.icon, mode: "consulta" }));
+];
+const referencePanels = {
+  villain: { name: "Manobras Vilanescas", rows: villainActions, source: "https://dbu-rpg.com/adversaries/", icon: villainTab.icon },
+  special: { name: "Manobras Especiais", rows: specialManeuvers093, source: specialManeuversSource093, icon: specialTab.icon }
+};
 
 export function hudTabsForActor(system) {
-  return system?.rulesVersion === "0.9.3" && system.adversary?.enabled && system.adversary.category !== "mook"
-    ? [...HUD_V2_TABS, villainTab] : HUD_V2_TABS;
+  if (!uses093(system)) return HUD_V2_TABS;
+  const tabs = [...HUD_V2_TABS, specialTab];
+  if (system.adversary?.enabled && system.adversary.category !== "mook") tabs.push(villainTab);
+  return tabs;
 }
 export const HUD_V2_ACTIONS=[
   {id:"attack",tab:"standard",label:"Ataque",icon:"fas fa-crosshairs",cost:"1 Action · Ki variável",mode:"automática",method:"attack",detail:"Attack Core existente. Escolha ataque e alvo; o Ki e a Capacity são resolvidos pela automação."},
@@ -101,11 +109,13 @@ function hudRulePanel(actor) {
 export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false}={}){
   if(!tab)return "";
   if(tab==="rules")return actor ? hudRulePanel(actor) : "";
-  const readOnly = tab === villainTab.id;
-  if (readOnly && !showVillain) return "";
-  const actions = readOnly ? villainActions : hudV2Actions(tab, favorites).filter(available);
+  if ((tab === "villain" && !showVillain) || (tab === "special" && !uses093(actor?.system))) return "";
+  const reference = Object.hasOwn(referencePanels, tab) ? referencePanels[tab] : null;
+  const actions = reference
+    ? reference.rows.map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: reference.icon, mode: "consulta" }))
+    : hudV2Actions(tab, favorites).filter(available);
   const active=actions.find(x=>x.id===selected)||actions[0]||null;
-  const name = readOnly ? "Manobras Vilanescas" : HUD_V2_TABS.find(x => x.id === tab)?.label || "";
+  const name = reference?.name ?? (HUD_V2_TABS.find(x => x.id === tab)?.label || "");
   const items=actions.map(a=>{
     const current=active?.id===a.id;
     const favorite=favorites.includes(a.id);
@@ -113,21 +123,21 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
       <button type="button" class="dbua-v2-action-choice" data-dbu-hud-action="hud-select" data-hud-id="${esc(a.id)}" aria-pressed="${current}">
         <i class="${esc(a.icon)}"></i><span><b>${esc(a.label)}</b><small>${esc(a.cost)}</small></span>
       </button>
-      ${readOnly ? "" : `<button type="button" class="dbua-v2-star${favorite?" on":""}" data-dbu-hud-action="hud-favorite" data-hud-id="${esc(a.id)}"
+      ${reference ? "" : `<button type="button" class="dbua-v2-star${favorite?" on":""}" data-dbu-hud-action="hud-favorite" data-hud-id="${esc(a.id)}"
        aria-label="${favorite?"Remover dos":"Adicionar aos"} favoritos">${favorite?"★":"☆"}</button>`}
     </div>`;
   }).join("");
-  return `<section class="dbua-v2-panel${readOnly ? " dbua-v2-villain-panel" : ""}" aria-label="${esc(name)}" id="dbua-v2-action-panel">
-    <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} opções${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
+  return `<section class="dbua-v2-panel${reference ? " dbua-v2-reference-panel" : ""}" aria-label="${esc(name)}" id="dbua-v2-action-panel">
+    <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu"><i class="fas fa-times"></i></button></div>
     <div class="dbua-v2-panel-body">
       <div class="dbua-v2-list">${items||'<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>'}</div>
-      <aside class="dbua-v2-detail"${readOnly ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
+      <aside class="dbua-v2-detail"${reference ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
         <div class="dbua-v2-detail-heading"><i class="${esc(active.icon)}"></i><div><b>${esc(active.label)}</b>
-        <small>${esc(active.mode)} · <span${readOnly ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
-        ${readOnly ? ruleShareButton(active.label) : ""}</div>
-        <p${readOnly ? " data-dbu-share-text" : ""}>${esc(active.detail)}</p>
-        ${readOnly ? '<a data-dbu-share-source href="https://dbu-rpg.com/adversaries/" target="_blank" rel="noopener noreferrer">Regra completa</a>' : `<button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="${esc(active.id)}">
+        <small>${esc(active.mode)} · <span${reference ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
+        ${reference ? ruleShareButton(active.label) : ""}</div>
+        <p${reference ? " data-dbu-share-text" : ""}>${esc(active.detail)}</p>
+        ${reference ? `<a data-dbu-share-source href="${esc(reference.source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : `<button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="${esc(active.id)}">
         <i class="fas fa-play"></i> ${active.mode==="assistida"?"ABRIR RESOLUÇÃO":"EXECUTAR / ABRIR"}</button>`}`:
         '<p>Selecione uma ação para ver a descrição.</p>'}</aside>
     </div>
@@ -135,6 +145,6 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
 }
 export function hudV2Tabs(activeTab,pending=0,tabs=HUD_V2_TABS){
   return tabs.map(t=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="counter"&&pending?" attention":""}"
-    data-dbu-hud-action="hud-tab" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.label}">
+    data-dbu-hud-action="hud-tab" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
     <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.label}</span>${t.id==="counter"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
 }

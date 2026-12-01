@@ -19,3 +19,23 @@ test('current adversaries get nine read-only maneuver cards in the combat HUD', 
   assert.doesNotMatch(render, /data-dbu-hud-action="hud-(run|favorite)"/);
   assert.equal(hudV2Action('act-again'), null);
 });
+
+
+test('special maneuvers offer all 32 official entries as chat references', () => {
+  const actor = { system: { rulesVersion: '0.9.3' } };
+  assert.match(hudV2Tabs('special', 0, hudTabsForActor(actor.system)), /data-hud-tab="special" aria-expanded="true"/);
+  assert.doesNotMatch(hudV2Tabs(null, 0, hudTabsForActor({ rulesVersion: '0.9.2' })), /data-hud-tab="special"/);
+  assert.equal(hudV2Panel({ tab: 'special' }), '');
+
+  globalThis.foundry = { utils: { escapeHTML: String } };
+  const render = hudV2Panel({ tab: 'special', actor, selected: 'internal-attack' });
+  assert.equal((render.match(/data-dbu-hud-action="hud-select"/g) || []).length, 32);
+  assert.match(render, /data-hud-id="internal-attack" aria-pressed="true"/);
+  assert.match(render, /data-dbu-share-rule="Internal Attack"/);
+  assert.match(render, /<span data-dbu-share-text>Standard · 2 ações · 6\(T\) KP · 1\/rodada/);
+  assert.match(render, /<p data-dbu-share-text>Contra um oponente em alcance corpo a corpo/);
+  assert.match(render, /data-dbu-share-source href="https:\/\/dbu-rpg\.com\/special-maneuvers\/"/);
+  assert.doesNotMatch(render, /data-dbu-hud-action="hud-(run|favorite)"/);
+  assert.equal(hudV2Action('internal-attack'), null);
+  assert.match(hudV2Panel({ tab: 'special', actor, selected: 'unify' }), /data-dbu-share-rule="Unify"/);
+});

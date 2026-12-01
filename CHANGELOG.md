@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.67] — manobras especiais no HUD
+
+- A aba Especiais lista as 32 manobras especiais da 0.9.3 e compartilha custo, efeito e fonte oficial no chat.
+
 ## [1.0.12-rules093-alpha.66] — Aspectos e níveis de maestria
 
 - Onze Aspectos do catálogo são aplicados ao ativar as formas. A ficha mantém os demais como referência e permite ajustes por transformação em TF Customize.

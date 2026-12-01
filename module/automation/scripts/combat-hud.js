@@ -594,8 +594,16 @@ async function dispatchHudAction(button, actor, token) {
   }
   if (action === "hud-select") {
     state.hudSelected = String(button.dataset.hudId || "");
+    const list = button.closest(".dbua-v2-reference-panel .dbua-v2-list");
+    const scrollTop = list?.scrollTop;
     const hud = await renderCombatHud();
-    if (state.hudTab === "villain") hud?.querySelector('.dbua-v2-villain-panel [aria-pressed="true"]')?.focus();
+    if (list) {
+      const newList = hud?.querySelector(".dbua-v2-reference-panel .dbua-v2-list");
+      if (newList) {
+        newList.scrollTop = scrollTop;
+        newList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
+    }
     return hud;
   }
   if (action === "hud-favorite")return toggleHudFavorite(actor,token,button.dataset.hudId);
