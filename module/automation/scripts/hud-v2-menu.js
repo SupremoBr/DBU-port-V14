@@ -13,6 +13,12 @@ export const HUD_V2_TABS=[
 ];
 const specialTab = { id: "special", label: "ESPECIAIS", icon: "fas fa-bookmark" };
 const villainTab = { id: "villain", label: "VILÃS", icon: "fas fa-skull-crossbones" };
+export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, specialTab, villainTab];
+export const DEFAULT_HIDDEN_HUD_TABS = { special: true };
+
+export function hudTabHidden(id, hiddenTabs) {
+  return hiddenTabs?.[id] ?? DEFAULT_HIDDEN_HUD_TABS[id] ?? false;
+}
 const villainActions = [
   ["solo-duel", "1-on-1 Duel", "Instant · 1/encontro", "Convide um personagem jogador para um duelo. Se aceitar, suspenda Narrative Stamina e One-Man Army até a derrota dele ou a intervenção de terceiros, com a exceção de Spectator. Se vencer, recupere ¼ do LP e Ki máximos (arredonde para cima) e restaure o uso."],
   ["insta-kill", "Insta-Kill", "Standard · 2 ações · 1/encontro", "Elimine um Buddy ou Minion. Special Minions são imunes, exceto Duplicate Minions. Oponentes adjacentes podem usar Exploit. Se o Exploit causar dano, a manobra falha."],
@@ -29,11 +35,13 @@ const referencePanels = {
   special: { name: "Manobras Especiais", rows: specialManeuvers093, source: specialManeuversSource093, icon: specialTab.icon }
 };
 
-export function hudTabsForActor(system) {
-  if (!uses093(system)) return HUD_V2_TABS;
-  const tabs = [...HUD_V2_TABS, specialTab];
-  if (system.adversary?.enabled && system.adversary.category !== "mook") tabs.push(villainTab);
-  return tabs;
+export function hudTabsForActor(system, hiddenTabs) {
+  const tabs = [...HUD_V2_TABS];
+  if (uses093(system)) {
+    tabs.push(specialTab);
+    if (system.adversary?.enabled && system.adversary.category !== "mook") tabs.push(villainTab);
+  }
+  return tabs.filter(tab => !hudTabHidden(tab.id, hiddenTabs));
 }
 export const HUD_V2_ACTIONS=[
   {id:"attack",tab:"standard",label:"Ataque",icon:"fas fa-crosshairs",cost:"1 Action · Ki variável",mode:"automática",method:"attack",detail:"Attack Core existente. Escolha ataque e alvo; o Ki e a Capacity são resolvidos pela automação."},

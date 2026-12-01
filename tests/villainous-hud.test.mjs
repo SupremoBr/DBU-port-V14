@@ -23,8 +23,9 @@ test('current adversaries get nine read-only maneuver cards in the combat HUD', 
 
 test('special maneuvers offer all 32 official entries as chat references', () => {
   const actor = { system: { rulesVersion: '0.9.3' } };
-  assert.match(hudV2Tabs('special', 0, hudTabsForActor(actor.system)), /data-hud-tab="special" aria-expanded="true"/);
-  assert.doesNotMatch(hudV2Tabs(null, 0, hudTabsForActor({ rulesVersion: '0.9.2' })), /data-hud-tab="special"/);
+  assert.doesNotMatch(hudV2Tabs(null, 0, hudTabsForActor(actor.system)), /data-hud-tab="special"/);
+  assert.match(hudV2Tabs('special', 0, hudTabsForActor(actor.system, { special: false })), /data-hud-tab="special" aria-expanded="true"/);
+  assert.doesNotMatch(hudV2Tabs(null, 0, hudTabsForActor({ rulesVersion: '0.9.2' }, { special: false })), /data-hud-tab="special"/);
   assert.equal(hudV2Panel({ tab: 'special' }), '');
 
   globalThis.foundry = { utils: { escapeHTML: String } };

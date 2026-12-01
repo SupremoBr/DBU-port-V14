@@ -14,7 +14,7 @@ import { listenRequests, sendRequest } from "./core/authorized-request.js";
 // ============================================================
 
 import { getPendingActions } from "./combat-panel.js";
-import { hudV2Panel, hudV2Tabs, hudV2Action, hudTabsForActor, HUD_V2_ACTIONS } from "./hud-v2-menu.js";
+import { hudV2Panel, hudV2Tabs, hudV2Action, hudTabsForActor, hudTabHidden, HUD_TAB_OPTIONS, DEFAULT_HIDDEN_HUD_TABS } from "./hud-v2-menu.js";
 import { getTerrainLiftState } from "./maneuvers.js";
 import { getStandardFavorites, resolveManeuverAction, StandardActions, openManeuverCategoryPreview } from "./standard-actions.js";
 import { areAllies as areTeamAllies, combatantForActor, getCombatantTeam } from "./combat-teams.js";
@@ -23,6 +23,7 @@ import { promptPressureCheck093, racialResourceView093 } from "../../rules/racia
 import { actorIdentity, combatantForIdentity, resolveSceneToken, sameToken, tokenForActor, tokenIdentity, tokenSceneId } from "./core/token-identity.js";
 
 const VERSION = "1.9.18 DEV";
+const HUD_TABS_SETTING = "combatHudHiddenTabs";
 const HUD_ID = "dbu-combat-hud";
 const LAUNCHER_ID = "dbu-combat-hud-launcher";
 
@@ -399,7 +400,11 @@ async function advanceTurn(request, sender) {
 }
 
 function hudContent(actor, token) {
-  const tabs = hudTabsForActor(actor.system);
+  const tabs = hudTabsForActor(actor.system, setting(HUD_TABS_SETTING));
+  if (state.hudTab && !tabs.some(tab => tab.id === state.hudTab)) {
+    state.hudTab = null;
+    state.hudSelected = null;
+  }
   const lp = {
     value: number(actor.system?.lifePoints?.value, 0),
     max: number(actor.system?.lifePoints?.max, 0)
@@ -427,6 +432,7 @@ function hudContent(actor, token) {
     { visible: pressure.hasDefenseCheck, source: "defense", label: "Pressure Defesa", icon: "shield-alt",
       available: pressure.canDefend, title: `Ao ser alvo de um ataque · ${pressure.defenseChecks}/2 nesta rodada` }
   ].filter(action => action.visible);
+  const dockActions = tabs.length + pressureActions.length;
   const pendingActions = safeCall(() => getPendingActions(actor), [], "pending actions");
   const pending = pendingActions.length;
   const targets = game.user?.targets?.size || 0;
@@ -535,13 +541,13 @@ function hudContent(actor, token) {
           movement: def.movement, attacking: def.attacking, allowPinnedEscape: def.allowPinnedEscape,
           limitBonus: def.modifiers?.actionLimitBonus || 0, notify: false }).ok;
       }}):""}
-      <div class="dbua-v2-dock-row" role="navigation" aria-label="Menu de combate DBU">
-        <div class="dbua-v2-dock-tabs" style="--dbua-dock-actions:${tabs.length + pressureActions.length}">
+      <div class="dbua-v2-dock-row${dockActions ? "" : " dbua-v2-dock-row-tools-only"}" role="navigation" aria-label="Menu de combate DBU">
+        ${dockActions ? `<div class="dbua-v2-dock-tabs" style="--dbua-dock-actions:${dockActions}">
           ${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}
           ${pressureActions.map(action => `<button type="button" class="dbua-v2-tab" data-dbu-hud-action="hud-pressure-${action.source}"
             title="${action.title}" ${action.available ? "" : "disabled"}><i class="fas fa-${action.icon}" aria-hidden="true"></i>
             <span>${action.label}</span></button>`).join("")}
-        </div>
+        </div>` : ""}
         <div class="dbua-v2-dock-tools">
         ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
         <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
@@ -587,7 +593,7 @@ async function dispatchHudAction(button, actor, token) {
 
   if (action === "hud-tab") {
     const tab=String(button.dataset.hudTab||"");
-    if (!hudTabsForActor(actor.system).some(entry => entry.id === tab)) return;
+    if (!hudTabsForActor(actor.system, setting(HUD_TABS_SETTING)).some(entry => entry.id === tab)) return;
     state.hudTab=state.hudTab===tab?null:tab;
     state.hudSelected=null;
     return renderCombatHud();
@@ -936,6 +942,7 @@ function registerSettingsNow() {
     });
   };
   registerClientHidden("combatHudV2Favorites", Object, {});
+  registerClientHidden(HUD_TABS_SETTING, Object, DEFAULT_HIDDEN_HUD_TABS);
   registerClientHidden("combatHudVitalsAnchor", String, "top-left");
   registerClientHidden("combatHudVitalsX", Number, 72);
   registerClientHidden("combatHudVitalsY", Number, 82);
@@ -958,6 +965,7 @@ export function registerCombatHudSettings() {
 }
 
 export async function openCombatHudPreferences() {
+  const hiddenTabs = setting(HUD_TABS_SETTING);
   const vitals = hudPlacement("combatHudVitals", { anchor: "top-left", x: 72, y: 82 });
   const allies = hudPlacement("combatHudAllies", { anchor: "top-right", x: 24, y: 82 });
   const vitalsScale = clampSetting(setting("combatHudVitalsScale", 100), 50, 150, 100);
@@ -978,6 +986,10 @@ export async function openCombatHudPreferences() {
         <div class="form-group"><label><input id="dbu-hud-pref-enabled" type="checkbox" ${setting("combatHudEnabled", true) ? "checked" : ""}> Ativar HUD de Combate</label></div>
         <div class="form-group"><label><input id="dbu-hud-pref-auto" type="checkbox" ${setting("combatHudAutoOpen", false) ? "checked" : ""}> Abrir ao selecionar meu token</label></div>
         <div class="form-group"><label><input id="dbu-hud-pref-hotbar" type="checkbox" ${setting("combatHudHideHotbar", false) ? "checked" : ""}> Ocultar hotbar padrão enquanto o HUD estiver aberto</label></div>
+      </div></div>
+
+      <div class="dbu-auto-section"><div class="dbu-auto-section-title"><span>Abas visíveis</span></div><div class="dbu-auto-section-body dbu-hud-pref-offsets">
+        ${HUD_TAB_OPTIONS.map(tab => `<div class="form-group"><label><input id="dbu-hud-pref-tab-${tab.id}" type="checkbox" ${hudTabHidden(tab.id, hiddenTabs) ? "" : "checked"}> ${tab.label}</label></div>`).join("")}
       </div></div>
 
       <div class="dbu-auto-section"><div class="dbu-auto-section-title"><span>HP, Ki e Capacidade</span></div><div class="dbu-auto-section-body">
@@ -1016,7 +1028,7 @@ export async function openCombatHudPreferences() {
         icon: '<i class="fas fa-undo"></i>',
         label: "Padrão",
         callback: () => ({
-          enabled: true, autoOpen: false, hideHotbar: false,
+          enabled: true, autoOpen: false, hideHotbar: false, hiddenTabs: DEFAULT_HIDDEN_HUD_TABS,
           vitalsAnchor: "top-left", vitalsX: 72, vitalsY: 82, vitalsScale: 100, vitalsOpacity: 100,
           showAllies: true, alliesIndependent: false, alliesAnchor: "top-right", alliesX: 24, alliesY: 82, alliesScale: 100, alliesOpacity: 100
         })
@@ -1028,6 +1040,9 @@ export async function openCombatHudPreferences() {
           enabled: !!html.find("#dbu-hud-pref-enabled").prop("checked"),
           autoOpen: !!html.find("#dbu-hud-pref-auto").prop("checked"),
           hideHotbar: !!html.find("#dbu-hud-pref-hotbar").prop("checked"),
+          hiddenTabs: Object.fromEntries(HUD_TAB_OPTIONS.map(tab => [
+            tab.id, !html.find(`#dbu-hud-pref-tab-${tab.id}`).prop("checked")
+          ])),
           vitalsAnchor: String(html.find("#dbu-hud-pref-vitals-anchor").val() || "top-left"),
           vitalsX: clampSetting(html.find("#dbu-hud-pref-vitals-x").val(), 0, 2000, 72),
           vitalsY: clampSetting(html.find("#dbu-hud-pref-vitals-y").val(), 0, 2000, 82),
@@ -1051,6 +1066,7 @@ export async function openCombatHudPreferences() {
   if (!result) return null;
   await game.settings.set(MODULE_ID, "combatHudAutoOpen", result.autoOpen);
   await game.settings.set(MODULE_ID, "combatHudHideHotbar", result.hideHotbar);
+  await game.settings.set(MODULE_ID, HUD_TABS_SETTING, result.hiddenTabs);
   await game.settings.set(MODULE_ID, "combatHudVitalsAnchor", result.vitalsAnchor);
   await game.settings.set(MODULE_ID, "combatHudVitalsX", result.vitalsX);
   await game.settings.set(MODULE_ID, "combatHudVitalsY", result.vitalsY);

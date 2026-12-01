@@ -87,3 +87,53 @@ test('Clash rápido usa os bônus da ficha e encaminha especialidades à rolagem
   assert.deepEqual(skills[0].currentTarget.dataset, { skill: 'crafting', specialty: 'Weapons' });
   assert.equal(skills[0].clashExtra, 2);
 });
+
+
+test('HUD preferences save visible tabs per client and restore the defaults', async t => {
+  const { openCombatHudPreferences, registerCombatHudSettings } = await import('../module/automation/scripts/combat-hud.js');
+  const settings = new Map();
+  const values = new Map();
+  const previous = { game: globalThis.game, document: globalThis.document, Dialog: globalThis.Dialog };
+  t.after(() => Object.assign(globalThis, previous));
+  globalThis.game = {
+    settings: {
+      settings,
+      register(scope, key, config) { settings.set(`${scope}.${key}`, config); },
+      get(scope, key) { return values.get(`${scope}.${key}`) ?? settings.get(`${scope}.${key}`)?.default; },
+      async set(scope, key, value) { values.set(`${scope}.${key}`, value); }
+    }
+  };
+  const launcher = { classList: { toggle() {} }, hidden: false };
+  globalThis.document = {
+    body: { classList: { toggle() {} } },
+    getElementById: id => id === 'dbu-combat-hud-launcher' ? launcher : null
+  };
+
+  registerCombatHudSettings();
+  const key = [...settings.keys()].find(key => key.endsWith('.combatHudHiddenTabs'));
+  assert.equal(settings.get(key).scope, 'client');
+  assert.deepEqual(settings.get(key).default, { special: true });
+
+  const system = { rulesVersion: '0.9.3', adversary: { enabled: true, category: 'standard' } };
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /dbu-hud-pref-tab-standard" type="checkbox" checked/);
+    assert.doesNotMatch(dialog.content, /dbu-hud-pref-tab-special" type="checkbox" checked/);
+    return dialog.buttons.save.callback({ find: selector => ({
+      prop: () => ['#dbu-hud-pref-enabled', '#dbu-hud-pref-tab-special'].includes(selector),
+      val: () => undefined
+    }) });
+  } };
+  await openCombatHudPreferences();
+  assert.deepEqual(hudTabsForActor(system, values.get(key)).map(tab => tab.id), ['special']);
+  assert.deepEqual(hudTabsForActor({ rulesVersion: '0.9.2' }, values.get(key)), []);
+  assert.deepEqual(hudTabsForActor(system, { ...values.get(key), special: true }), []);
+
+  globalThis.Dialog.wait = async dialog => {
+    assert.match(dialog.content, /dbu-hud-pref-tab-special" type="checkbox" checked/);
+    return dialog.buttons.reset.callback();
+  };
+  await openCombatHudPreferences();
+  assert.deepEqual(values.get(key), { special: true });
+  assert.deepEqual(hudTabsForActor(system, values.get(key)).map(tab => tab.id),
+    ['standard', 'counter', 'instant', 'favorites', 'rules', 'villain']);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.69] — abas visíveis do HUD
+
+- A engrenagem do HUD permite escolher as abas exibidas neste cliente. Especiais vem oculta por padrão.
+
 ## [1.0.12-rules093-alpha.68] — clima e terreno por região
 
 - Em uma região da cena, configure Battle Weather, Weather Tier e Battle Environment no painel DBU. A posição e a elevação do token determinam os efeitos.

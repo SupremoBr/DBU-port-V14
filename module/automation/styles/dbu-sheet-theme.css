@@ -327,6 +327,11 @@
   gap: 8px;
 }
 
+.dbua-hud-v2 .dbua-v2-dock-row.dbua-v2-dock-row-tools-only {
+  grid-template-columns: auto;
+  justify-content: center;
+}
+
 .dbua-hud-v2 .dbua-v2-dock-tabs,
 .dbua-hud-v2 .dbua-v2-dock-tools {
   display: grid;
