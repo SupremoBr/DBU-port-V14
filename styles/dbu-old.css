@@ -1979,6 +1979,11 @@
   cursor: pointer;
 }
 
+.dbu-old.sheet .trait-option-previews dt,
+.dbu-old.sheet .trait-option-previews dd {
+  color: var(--text-primary);
+}
+
 .dbu-old.sheet .trait-option-previews dd {
   margin: 2px 0 8px 12px;
 }

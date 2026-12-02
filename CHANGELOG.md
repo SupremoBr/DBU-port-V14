@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.71] — contraste nas opções de traços
+
+- Melhora a legibilidade dos nomes e das descrições em “Ver efeitos das opções” na aba Traits.
+
 ## [1.0.12-rules093-alpha.70] — descrição de clima no HUD
 
 - Clicar no indicador de Battle Weather abre os efeitos do Tier efetivo do personagem e a regra oficial.
