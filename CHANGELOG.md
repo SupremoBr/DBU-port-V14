@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.73] — ajuste de TP por Habilidade Única
+
+- A ficha permite somar ou descontar TP por habilidade, respeitando o custo mínimo e recalculando o saldo.
+
 ## [1.0.12-rules093-alpha.72] — Versatile Demon
 
 - Versatile Demon libera uma segunda escolha de Denizen of the Demon Realm Lv.3 e permite configurar Favored Element quando Elemental Demon ocupa qualquer uma das escolhas.

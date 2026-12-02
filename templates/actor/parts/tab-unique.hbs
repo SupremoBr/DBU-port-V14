@@ -92,6 +92,16 @@
             <label>Base TP</label>
             <span class="unique-auto-field">{{data.tpCost}}</span>
           </div>
+          {{#if @root.editable}}
+          {{#unless isGained}}
+          {{#unless free}}
+          <label class="unique-field">
+            <span>Ajuste de TP</span>
+            <input type="number" step="1" value="{{tpAdjustment}}" placeholder="0" data-unique-tp-adjustment="{{ability.id}}">
+          </label>
+          {{/unless}}
+          {{/unless}}
+          {{/if}}
           {{#if data.minions}}
           <div class="unique-field">
             <label>Minions</label>

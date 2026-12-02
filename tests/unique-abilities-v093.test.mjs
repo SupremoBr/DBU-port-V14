@@ -61,6 +61,23 @@ test('a free Unique Ability still charges for paid advancements', () => {
   assert.equal(sheet._calcUniqueTPCost({ ...free, free: false }, catalog.binding), 20);
 });
 
+test('a manual TP adjustment is per ability and respects the minimum and free base cost', () => {
+  const sheet = { ...uniquePowersMethods, actor: { _getActiveAura: () => null } };
+  const binding = {
+    abilityKey: 'binding', abilityType: 'Magical', tpAdjustment: -3,
+    advancements: [{ advancementId: 'psychic_grip' }]
+  };
+  const system = { rulesVersion: '0.9.3', tier: 2, baseTier: 2, uniqueAbilities: [binding] };
+  const context = {};
+  sheet._prepareUniqueData(context, system);
+  assert.equal(context.characterUniques[0].tpCost, 22);
+  assert.equal(context.characterUniques[0].kpEffective, 20);
+  assert.equal(sheet._calcUniqueTotalTP(system), 22);
+  assert.equal(sheet._calcUniqueTPCost({ ...binding, tpAdjustment: 3 }, catalog.binding), 28);
+  assert.equal(sheet._calcUniqueTPCost({ ...binding, tpAdjustment: -50 }, catalog.binding), 10);
+  assert.equal(sheet._calcUniqueTPCost({ ...binding, free: true }, catalog.binding), 5);
+});
+
 test('Shapeshift uses base Tier for activation and recovery, and current Tier for the Diploma discount', () => {
   const system = { rulesVersion: '0.9.3', tier: 3, baseTier: 2,
     uniqueAbilities: [{ abilityKey: 'shapeshift', advancements: [] }] };

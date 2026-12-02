@@ -235,6 +235,19 @@ export function installRulesSheet093(Sheet) {
       row.abilityType = value;
       await this.actor.update({ 'system.uniqueAbilities': rows });
     });
+    html.on('change', '[data-unique-tp-adjustment]', async event => {
+      const input = event.currentTarget;
+      const rows = structuredClone(this.actor.system.uniqueAbilities || []);
+      const row = rows.find(ability => String(ability.id) === input.dataset.uniqueTpAdjustment);
+      if (!row || row.free) return;
+      const adjustment = Number(input.value);
+      if (!Number.isSafeInteger(adjustment) || input.validity?.badInput) {
+        input.value = row.tpAdjustment ?? 0;
+        return warn('O ajuste de TP deve ser um número inteiro.');
+      }
+      row.tpAdjustment = adjustment;
+      await this.actor.update({ 'system.uniqueAbilities': rows });
+    });
     html.on('click', '[data-dbu-edit-attack-visual]', async event => {
       event.preventDefault();
       await game.dbu?.automation?.editAttackVisual?.(this.actor, event.currentTarget.dataset.dbuEditAttackVisual);

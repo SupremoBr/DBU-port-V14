@@ -119,6 +119,7 @@ function uniqueAbilityField() {
     id: new NumberField({ required: true, nullable: false, integer: true }),
     abilityKey: new StringField({ required: true, blank: false }),
     abilityType: new StringField({ initial: "", blank: true, choices: ["", "Technical", "Magical"] }),
+    tpAdjustment: new NumberField({ initial: 0, nullable: false, integer: true }),
     free: new BooleanField({ initial: false }),
     advancements: new ArrayField(new SchemaField({
       advancementId: new StringField({ required: true, blank: false }),

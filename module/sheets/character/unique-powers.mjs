@@ -377,6 +377,7 @@ export const uniquePowersMethods = {
     }
 
     if (!ua.free) {
+      if (Number.isSafeInteger(ua.tpAdjustment)) tp += ua.tpAdjustment;
       for (const sel of (ua.restrictions || [])) {
         const resData = (data.restrictions || []).find(r => r.id === sel.restrictionId);
         if (resData) tp += (resData.tpCost || 0); // negative values
