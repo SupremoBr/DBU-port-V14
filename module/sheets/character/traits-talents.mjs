@@ -1,3 +1,4 @@
+import { hasVersatileDemonChoice093 } from "../../rules/racial-tracker-v093.mjs";
 import { roundPools093 } from "../../rules/actions-v093.mjs";
 import { prepareCharacterTraits, prepareCharacterTalents } from "../character-data.mjs";
 import { getCatalogById, getRacialCatalogIndex } from "../../helpers/catalog-index.mjs";
@@ -701,7 +702,7 @@ export const traitsTalentsMethods = {
   },
 
   async _onTraitOptionSelect(event) {
-    const { dataset: { traitId, effectLevel, elementalProfile }, value } = event.currentTarget;
+    const { dataset: { traitId, effectLevel, elementalProfile, versatileDemon }, value } = event.currentTarget;
     if (!traitId || !effectLevel) return;
     const system = this.actor.system;
     const trait = getRacialCatalogIndex(CONFIG.DBU?.racialTraitsCatalog).byId.get(traitId);
@@ -711,15 +712,23 @@ export const traitsTalentsMethods = {
       const path = `system.racialOptionSelections.${traitId}`;
       const saved = system.racialOptionSelections?.[traitId];
       const options = effect.options.filter(opt => !opt.requiredRace || opt.requiredRace === system.race);
+      const primary = saved?.[effectLevel];
+      const versatile = hasVersatileDemonChoice093(system, traitId, effectLevel);
+      const extra = versatile ? saved?.versatileDemon : undefined;
+      const isElemental = (name) => options.some(opt => opt.selectElement && opt.name === name);
       if (elementalProfile) {
-        if (options.some(opt => opt.selectElement && opt.name === saved?.[effectLevel]) && ELEMENTAL_PROFILES_093.includes(value)) {
+        if ((isElemental(primary) || isElemental(extra)) && ELEMENTAL_PROFILES_093.includes(value)) {
           await this.actor.update({ [`${path}.elementalProfiles.${effectLevel}`]: value });
         }
         return;
       }
-      if (!options.some(opt => opt.name === value)) return;
-      const update = { [`${path}.${effectLevel}`]: value };
-      if (value !== saved?.[effectLevel] && saved?.elementalProfiles?.[effectLevel]) {
+      if (versatileDemon && !versatile) return;
+      if (!(versatileDemon && value === "") && !options.some(opt => opt.name === value)) return;
+      if (value && value === (versatileDemon ? primary : extra)) return;
+      const update = { [`${path}.${versatileDemon ? "versatileDemon" : effectLevel}`]: value };
+      const hadElement = isElemental(primary) || isElemental(extra);
+      const keepsElement = isElemental(value) || isElemental(versatileDemon ? primary : extra);
+      if (hadElement && !keepsElement && saved?.elementalProfiles?.[effectLevel]) {
         update[`${path}.elementalProfiles.-=${effectLevel}`] = null;
       }
       await this.actor.update(update);

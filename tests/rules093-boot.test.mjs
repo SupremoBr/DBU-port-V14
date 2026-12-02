@@ -279,6 +279,53 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.deepEqual(stats(), baseline);
   });
 
+  await t.test('Versatile Demon unlocks one distinct Denizen choice and supports its Favored Element', async () => {
+    const { prepareCharacterTraits } = await import('../module/sheets/character-data.mjs');
+    const { traitsTalentsMethods } = await import('../module/sheets/character/traits-talents.mjs');
+    const traitId = 'r093_demons_denizen_of_the_demon_realm';
+    const system = {
+      race: 'demon', subrace: 'demonPerson', racialTraits: [traitId], talents: [],
+      racialOptionSelections: { [traitId]: { 3: 'Demon Mage' } }
+    };
+    const effect = () => prepareCharacterTraits(system)[0].effects.find(entry => entry.level === 3);
+    const selections = system.racialOptionSelections[traitId];
+    const updates = [];
+    const sheet = { isEditable: true, actor: { system, update: async patch => updates.push(patch) } };
+    const select = (value, dataset = {}) => traitsTalentsMethods._onTraitOptionSelect.call(sheet, {
+      currentTarget: { value, dataset: { traitId, effectLevel: '3', ...dataset } }
+    });
+    assert.equal(effect().versatileOptions, undefined);
+    await select('Elemental Demon', { versatileDemon: 'true' });
+    assert.equal(updates.length, 0);
+    system.talents = ['r093_versatile_demon'];
+    assert.ok(effect().versatileOptions.find(option => option.name === 'Demon Mage').disabled);
+    await select('Demon Mage', { versatileDemon: 'true' });
+    assert.equal(updates.length, 0);
+    await select('Elemental Demon', { versatileDemon: 'true' });
+    const path = `system.racialOptionSelections.${traitId}`;
+    assert.deepEqual(updates.pop(), { [`${path}.versatileDemon`]: 'Elemental Demon' });
+    selections.versatileDemon = 'Elemental Demon';
+    const prepared = effect();
+    const elemental = prepared.options.find(option => option.name === 'Elemental Demon');
+    assert.equal(elemental.selected, true);
+    assert.equal(prepared.options.find(option => option.name === 'Demon Mage').primarySelected, true);
+    const profile = elemental.elementalProfiles[0].name;
+    await select(profile, { elementalProfile: 'true' });
+    assert.deepEqual(updates.pop(), { [`${path}.elementalProfiles.3`]: profile });
+    selections.elementalProfiles = { 3: profile };
+    await select('Demon Face');
+    assert.deepEqual(updates.pop(), { [`${path}.3`]: 'Demon Face' });
+    await select('Elemental Demon');
+    assert.equal(updates.length, 0);
+    await select('', { versatileDemon: 'true' });
+    assert.deepEqual(updates.pop(), { [`${path}.versatileDemon`]: '', [`${path}.elementalProfiles.-=3`]: null });
+    system.subrace = 'makyan';
+    assert.equal(effect().versatileOptions, undefined);
+    system.subrace = 'demonPerson';
+    system.talents = [];
+    assert.deepEqual(effect().options.filter(option => option.selected).map(option => option.name), ['Demon Mage']);
+  });
+
   await t.test('Unique Ability combat passives reach derived stats without changing Agility', () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
       level: 5, rulesVersion: '0.9.3'

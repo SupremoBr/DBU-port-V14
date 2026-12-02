@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.72] — Versatile Demon
+
+- Versatile Demon libera uma segunda escolha de Denizen of the Demon Realm Lv.3 e permite configurar Favored Element quando Elemental Demon ocupa qualquer uma das escolhas.
+
 ## [1.0.12-rules093-alpha.71] — contraste nas opções de traços
 
 - Melhora a legibilidade dos nomes e das descrições em “Ver efeitos das opções” na aba Traits.

@@ -93,9 +93,20 @@
                   <option value="" disabled {{#unless hasSelection}}selected{{/unless}}>Escolha uma opção</option>
                   {{/if}}
                   {{#each options}}
-                  <option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+                  <option value="{{name}}" {{#if ../versatileOptions}}{{#if primarySelected}}selected{{/if}} {{#if primaryDisabled}}disabled{{/if}}{{else}}{{#if selected}}selected{{/if}}{{/if}}>{{name}}</option>
                   {{/each}}
                 </select>
+                {{#if versatileOptions}}
+                <label class="option-selector">
+                  Versatile Demon
+                  <select class="option-select" data-trait-id="{{../id}}" data-effect-level="{{level}}" data-versatile-demon="true" {{#unless @root.editable}}disabled{{/unless}}>
+                    <option value="" {{#unless hasVersatileSelection}}selected{{/unless}}>Escolha uma opção adicional</option>
+                    {{#each versatileOptions}}
+                    <option value="{{name}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{name}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+                {{/if}}
                 {{!-- Show selected option text --}}
                 {{#each options}}
                   {{#if selected}}

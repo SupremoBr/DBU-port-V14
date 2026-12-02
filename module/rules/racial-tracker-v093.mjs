@@ -30,6 +30,12 @@ export function matchesRacialSubrace093(system, race, id, allowLegacySelection =
   return traits.length === 1 && traits[0].id === id;
 }
 
+export function hasVersatileDemonChoice093(system, traitId, level) {
+  return traitId === 'r093_demons_denizen_of_the_demon_realm' && String(level) === '3'
+    && system.race === 'demon' && system.talents?.includes('r093_versatile_demon')
+    && matchesRacialSubrace093(system, 'demon', traitId, true);
+}
+
 function combatEffect(effect) {
   const keyword = effect.keyword || '';
   return !/Downtime|Adventuring|Character Creation/i.test(keyword)

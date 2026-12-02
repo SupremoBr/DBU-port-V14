@@ -1,3 +1,4 @@
+import { hasVersatileDemonChoice093 } from "../rules/racial-tracker-v093.mjs";
 import { getCatalogById, getRacialCatalogIndex } from "../helpers/catalog-index.mjs";
 import { ELEMENTAL_PROFILES_093 } from "../rules/profiles-v093.mjs";
 import { uniqueAbilityUsage } from "../rules/unique-abilities-v093.mjs";
@@ -23,10 +24,17 @@ export function prepareCharacterTraits(system) {
         const sourceId = choiceSource?.traitId || id;
         const sourceLevel = choiceSource?.level ?? effect.level;
         const saved = selectedIds.includes(sourceId) ? optionSelections[sourceId]?.[sourceLevel] : undefined;
-        const chosen = Array.isArray(saved) ? saved : [saved];
+        const chosen = Array.isArray(saved) ? [...saved] : [saved];
+        const versatile = hasVersatileDemonChoice093(system, id, effect.level);
+        const extra = versatile && traitSelections.versatileDemon;
+        if (extra && extra !== saved) chosen.push(extra);
         effect.options = effect.options.filter(opt => !opt.requiredRace || opt.requiredRace === system.race);
         for (const opt of effect.options) {
           opt.selected = chosen.includes(opt.name);
+          if (versatile) {
+            opt.primarySelected = opt.name === saved;
+            opt.primaryDisabled = opt.name === extra && !opt.primarySelected;
+          }
           if (opt.selected && opt.selectElement) {
             const profile = traitSelections.elementalProfiles?.[effect.level];
             opt.elementalProfiles = ELEMENTAL_PROFILES_093.map(name => ({ name, selected: name === profile }));
@@ -35,6 +43,13 @@ export function prepareCharacterTraits(system) {
         }
         const count = effect.options.filter(opt => opt.selected).length;
         effect.hasSelection = count > 0;
+        if (versatile) {
+          effect.hasSelection = effect.options.some(opt => opt.primarySelected);
+          effect.versatileOptions = effect.options.map(opt => ({
+            name: opt.name, disabled: opt.primarySelected, selected: opt.primaryDisabled,
+          }));
+          effect.hasVersatileSelection = effect.versatileOptions.some(opt => opt.selected);
+        }
         if (effect.activationType === "multi-option") {
           effect.selectedCount = count;
           for (const opt of effect.options) opt.disabled = !opt.selected && count >= effect.optionCount;
