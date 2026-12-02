@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.74] — cálculo no resultado de defesa
+
+- Os cards de Dodge, Parry e Power Flare mostram os dados e modificadores que compõem o total da defesa depois da revelação.
+
 ## [1.0.12-rules093-alpha.73] — ajuste de TP por Habilidade Única
 
 - A ficha permite somar ou descontar TP por habilidade, respeitando o custo mínimo e recalculando o saldo.

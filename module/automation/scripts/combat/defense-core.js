@@ -13,6 +13,33 @@ import { prepareTerrainShield, resolveTerrainShield } from "../maneuvers.js";
 
 
 
+export function defenseRollBreakdown(rolls, total) {
+  if (!Number.isFinite(total)) return "";
+  const parts = [];
+  let accounted = 0;
+  const addModifier = modifier => {
+    if (modifier) parts.push(`${modifier < 0 ? "−" : "+"} ${Math.abs(modifier)}`);
+  };
+  for (const roll of rolls) {
+    if (!Number.isFinite(roll.total)) return "";
+    let diceTotal = 0;
+    for (const die of roll.dice || []) {
+      for (const result of die.results || []) {
+        if (result.active === false || result.discarded) continue;
+        const value = result.count ?? result.result;
+        if (!Number.isFinite(result.result) || !Number.isFinite(value) || !Number.isInteger(die.faces)) continue;
+        parts.push(`${parts.length ? "+ " : ""}D${die.faces} = ${result.result}${value !== result.result ? ` (conta ${value})` : ""}`);
+        diceTotal += value;
+      }
+    }
+    addModifier(roll.total - diceTotal);
+    accounted += roll.total;
+  }
+  if (!parts.length) return "";
+  addModifier(total - accounted);
+  return `${parts.join(" ")} → ${total}`;
+}
+
 export function createDefenseCore(deps = {}) {
   const {
     dbuEsc, dbuPrepareSheet, dbuGetDefenseGif, dbuDefenseGifHTML,
@@ -170,6 +197,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0 } = {}) {
   return {
     total,
     rollData: [roll, critRoll].filter(Boolean).map(die => die.toJSON()),
+    breakdown: defenseRollBreakdown([roll, critRoll].filter(Boolean), total),
     natural,
     critical,
     botch
@@ -366,6 +394,7 @@ async function dbuRollDefend(
   return {
     total,
     rollData: [roll, critRoll].filter(Boolean).map(die => die.toJSON()),
+    breakdown: defenseRollBreakdown([roll, critRoll].filter(Boolean), total),
     counterNum,
     penaltyRanks
   };
@@ -543,7 +572,8 @@ async function dbuDefenseResult(
   target,
   success,
   extra = "",
-  rolls = []
+  rolls = [],
+  breakdown = defenseRollBreakdown(rolls, total)
 ) {
   const defenseGif = dbuGetDefenseGif(
     defender,
@@ -616,6 +646,8 @@ async function dbuDefenseResult(
               `
               : ""
           }
+
+          ${breakdown ? `<div class="dbu-defend-guide">${dbuEsc(breakdown)}</div>` : ""}
 
           <div class="dbu-attack-buffs">
             <strong>
@@ -718,7 +750,10 @@ async function rollDefense(
         roll.total,
         "Strike",
         strike,
-        success
+        success,
+        "",
+        [],
+        roll.breakdown
       );
 
       if (!success) {
@@ -733,7 +768,7 @@ async function rollDefense(
         : `❌ Dodge — ${roll.total} vs ${strike}`,
       hiddenOutcome: deferReveal ? {
         incomingDamage,
-        defenseType: "dodge", rollData: roll.rollData, name: "Dodge", total: roll.total,
+        defenseType: "dodge", rollData: roll.rollData, breakdown: roll.breakdown, name: "Dodge", total: roll.total,
         targetLabel: "Strike", target: strike, success, extra: "",
         damageDefense: success ? null : "none"
       } : null
@@ -760,7 +795,10 @@ async function rollDefense(
         roll.total,
         "Strike",
         strike,
-        success
+        success,
+        "",
+        [],
+        roll.breakdown
       );
 
       if (!success) {
@@ -775,7 +813,7 @@ async function rollDefense(
         : `❌ Parry — ${roll.total} vs ${strike}`,
       hiddenOutcome: deferReveal ? {
         incomingDamage,
-        defenseType: "parry", rollData: roll.rollData, name: "Parry", total: roll.total,
+        defenseType: "parry", rollData: roll.rollData, breakdown: roll.breakdown, name: "Parry", total: roll.total,
         targetLabel: "Strike", target: strike, success, extra: "",
         damageDefense: success ? null : "none"
       } : null
@@ -858,7 +896,9 @@ async function rollDefense(
         "Wound",
         wound,
         success,
-        `Cost ${cost} KP / Capacity`
+        `Cost ${cost} KP / Capacity`,
+        [],
+        roll.breakdown
       );
 
       if (!success) {
@@ -873,7 +913,7 @@ async function rollDefense(
         : `❌ Power Flare — ${roll.total} vs ${wound}`,
       hiddenOutcome: deferReveal ? {
         incomingDamage,
-        defenseType: "powerFlare", rollData: roll.rollData, name: "Power Flare", total: roll.total,
+        defenseType: "powerFlare", rollData: roll.rollData, breakdown: roll.breakdown, name: "Power Flare", total: roll.total,
         targetLabel: "Wound", target: wound, success,
         extra: `Cost ${cost} KP / Capacity`,
         damageDefense: success ? null : "none"

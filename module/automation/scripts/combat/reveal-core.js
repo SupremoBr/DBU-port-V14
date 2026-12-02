@@ -1,3 +1,4 @@
+import { defenseRollBreakdown } from "./defense-core.js";
 import { attackForCombinationTarget, rollCombination } from "./combination.js";
 import { resolveUrgentWound } from "../intervene.js";
 import { sendRequest, listenRequests } from "../core/authorized-request.js";
@@ -254,6 +255,8 @@ async function dbuShowAttackDice(reveal) {
 async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage = true } = {}) {
   if (!outcome) return { damagePending: false };
 
+  const rolls = (outcome.rollData || []).map(data => Roll.fromData(typeof data === "string" ? JSON.parse(data) : data));
+  const breakdown = outcome.breakdown || defenseRollBreakdown(rolls, outcome.total);
   await dbuDefenseResult(
     defender,
     outcome.defenseType,
@@ -263,7 +266,8 @@ async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage
     outcome.target,
     !!outcome.success,
     outcome.extra || "",
-    (outcome.rollData || []).map(data => Roll.fromData(typeof data === "string" ? JSON.parse(data) : data))
+    rolls,
+    breakdown
   );
 
   const damagePending = !!outcome.damageDefense;
@@ -276,7 +280,7 @@ async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage
     await dbuApplyDamage(defender, attack, outcome.damageDefense, outcome.incomingDamage);
   }
 
-  return { damagePending };
+  return { damagePending, breakdown };
 }
 
 async function dbuGMRevealCombatResults(messageId) {
@@ -359,6 +363,7 @@ async function dbuGMRevealCombatResults(messageId) {
       }
 
       const damagePending = !!finalizeInfo?.damagePending;
+      if (finalizeInfo?.breakdown) state.text += ` · ${finalizeInfo.breakdown}`;
 
       states[actorId] = {
         ...state,
