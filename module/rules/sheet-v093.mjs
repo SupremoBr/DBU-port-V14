@@ -1,3 +1,4 @@
+import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
 import { bindRuleSharing, ruleShareButton } from "../helpers/rule-share.mjs";
@@ -120,6 +121,9 @@ export function registerRacialRequests() {
 }
 
 export function transformationCanActivate093(actor, rows) {
+  if (rows.some(t => t.active && isNullStage093(t)) && !hasChaoticMajin093(actor.system)) {
+    return { ok: false, reason: 'Internalized Chaos exige o Racial Factor Chaotic Majin.' };
+  }
   if (rows.some(t => t.active && requiresTransformationReview093(t))) return { ok: false, reason: 'AMB variável: preencha os valores da tabela oficial antes de ativar.' };
   const stacking = validateTransformationStack(rows);
   if (!stacking.ok) return { ok: false, reason: '0.9.3: limite de uma Form e um Enhancement. Enhancement Transcendente ocupa a vaga de Form.' };
@@ -361,6 +365,7 @@ export function installRulesSheet093(Sheet) {
   wrap('_addTransformationFromCatalog', async function(original, key) {
     const entry = CATALOGS_093.transformations[key];
     if (!entry) return;
+    if (entry.stage === 0 && !hasChaoticMajin093(this.actor.system)) return warn("Internalized Chaos exige o Racial Factor Chaotic Majin.");
     const proposed = [...(this.actor.system.transformations || []), { ...entry, transformationType: entry.category, active: entry.category === 'manifested_power' && !entry.requiresReview }];
     const validation = transformationCanActivate093(this.actor, proposed);
     if (!validation.ok) return warn(validation.reason);
@@ -375,6 +380,7 @@ export function installRulesSheet093(Sheet) {
     const trans = this.actor.system.transformations?.[Number(event.currentTarget.dataset.transIndex)];
     const entry = CATALOGS_093.transformations[trans?.catalogKey];
     if (!entry) return original(event);
+    const traitOptions = pureFormTraitOptions093(this.actor.system, trans);
     const masteryLimit = masteryLimit093(trans);
     const masteryLevel = masteryLevel093(trans);
     const automated = transformationAspects(this.actor.system, trans).filter(aspect => entry.referenceAspects.includes(aspect));
@@ -409,11 +415,32 @@ export function installRulesSheet093(Sheet) {
         ${automated.length ? `<div class="tf-detail-aspects"><strong>Aspectos automáticos</strong> ${escape(automated.join(', '))}</div>` : ''}
         <div class="tf-detail-aspects"><strong>Aspectos de referência</strong> ${escape(entry.referenceAspects.filter(aspect => !automated.includes(aspect)).join(', ') || 'Nenhum listado')}</div>
         <div class="tf-detail-prereqs"><strong>Pré-requisitos</strong> ${escape(entry.prerequisites || 'Nenhum listado')}</div>
+        ${traitOptions.length ? `
+          <label class="tf-detail-aspects">Erratic Majin Lv.3 · Traço secundário
+            <select data-pure-form-trait ${this.isEditable ? "" : "disabled"}>
+              <option value="">Escolha um traço</option>
+              ${traitOptions.map(trait => `<option value="${escape(trait.id)}" ${trait.id === trans.pureFormTraitId ? "selected" : ""}>${escape(trait.name)}</option>`).join("")}
+            </select>
+          </label>` : ''}
         ${groups}
       </div>`;
     new Dialog({
       title: entry.name+' — 0.9.3', content, buttons: { close: { label: 'Fechar' } },
-      render: html => bindRuleSharing(html[0] || html, this.actor)
+      render: html => {
+        const root = html[0] || html;
+        bindRuleSharing(root, this.actor);
+        if (!this.isEditable) return;
+        const select = root.querySelector('[data-pure-form-trait]');
+        select?.addEventListener('change', async () => {
+          const rows = structuredClone(this.actor.system.transformations || []);
+          const current = rows.find(row => row.id === trans.id && row.catalogKey === trans.catalogKey);
+          if (!current) return;
+          const value = select.value;
+          if (value && !pureFormTraitOptions093(this.actor.system, current).some(trait => trait.id === value)) return;
+          await this.actor.update({ 'system.transformations': rows.map(row =>
+            row === current ? { ...row, pureFormTraitId: value } : row) });
+        });
+      }
     }, { width: 650, classes: ['dbu-old', 'tf-traits-window', 'dbu-transformation-reference'] }).render(true);
   });
   wrap('_onTransformationCheckChange', async function(original, event) {
@@ -445,7 +472,7 @@ export function installRulesSheet093(Sheet) {
     const result = original(index, action);
     const selected = this.actor.system.transformations?.[index];
     if (result && selected) {
-      const active = (this.actor.system.transformations || []).filter((t,i) => t.active && i !== index && t.transformationType !== 'manifested_power');
+      const active = (this.actor.system.transformations || []).filter((t,i) => t.active && i !== index && t.transformationType !== 'manifested_power' && !isNullStage093(t));
       result.required = stackedStressRequirement([selected.stressTest, ...active.filter(t => !result.replacedIndices?.includes(this.actor.system.transformations.indexOf(t))).map(t => t.stressTest)]);
     }
     return result;

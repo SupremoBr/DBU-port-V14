@@ -11,6 +11,7 @@ import { PROFILES_093 } from "../rules/profiles-v093.mjs";
 import { uses093 } from "../rules/v093.mjs";
 import { racialSaves093, racialLife093, applyRacial093, applyCatalogPassives093, applyRacialAttribute093, canChooseSurgencyAttribute093, ignoresSaiyanPenalties093 } from "../rules/runtime-v093.mjs";
 import { applyRacialResources093, applyResilienceSave093, racialResourceBonuses093 } from "../rules/racial-resources-v093.mjs";
+import { isNullStage093 } from "../rules/majin-transformations-v093.mjs";
 import { racialPassiveBonuses093 } from "../rules/racial-passives-v093.mjs";
 import { adversaryBenefits093, isAdversary093 } from "../rules/adversaries-v093.mjs";
 import { talentPassiveBonus093 } from "../rules/talent-passives-v093.mjs";
@@ -1158,7 +1159,7 @@ export class DBUActor extends Actor {
       t => _hasAspect(t, "Strainless") || _hasAspect(t, "Natural")
     );
     for (const trans of allActiveTransForRules) {
-      if (!trans.active) continue;
+      if (!trans.active || isNullStage093(trans)) continue;
       const tt = trans.transformationType || "";
       if (tt === "form_alternate" || tt === "form_legendary") {
         if (trans.catalogKey !== "full_suppression" && (!uses093(system) || meta.enteredViaManeuver093?.includes(trans.id))) kiMultActive = true;
@@ -1197,7 +1198,7 @@ export class DBUActor extends Actor {
     const activeStressTests = [];
     const scalingMap = system._scalingByTransId || {};
     (system.transformations || []).forEach((trans, idx) => {
-      if (!trans.active) return;
+      if (!trans.active || isNullStage093(trans)) return;
       let st = Number(trans.stressTest) || 0;
       const hasPreludeAspect = (trans.aspects || []).some(a => String(a).trim() === "Prelude");
       if (hasPreludeAspect && trans.preludeActive) st = Math.max(0, st - 5);
@@ -1208,7 +1209,7 @@ export class DBUActor extends Actor {
     });
     // Gained (OSF) active transformations don't get Scaling (host-owned); keep prior behavior.
     for (const trans of (system._gainedActiveTransformations || [])) {
-      if (!trans.active) continue;
+      if (!trans.active || isNullStage093(trans)) continue;
       let st = Number(trans.stressTest) || 0;
       const hasPreludeAspect = (trans.aspects || []).some(a => String(a).trim() === "Prelude");
       if (hasPreludeAspect && trans.preludeActive) st = Math.max(0, st - 5);

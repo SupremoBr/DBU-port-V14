@@ -43,7 +43,7 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.equal(talent.category, category);
     assert.ok(talentCategories[category].includes(talent.id));
   }
-  assert.equal(Object.keys(CONFIG.DBU.transformationsCatalog).length,464);
+  assert.equal(Object.keys(CONFIG.DBU.transformationsCatalog).length,465);
   assert.equal(CONFIG.DBU.profileKpCosts.Beam,8);
   assert.equal(CONFIG.DBU.racialSkillRanks.yardrat,3);
   assert.equal(CONFIG.Actor.documentClass.name,'DBUActor');
@@ -82,6 +82,26 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     if (Object.values(definition).every(field => field instanceof TestField)) return [key, initial(definition)];
     return [key, undefined];
   }));
+
+  await t.test('Internalized Chaos boosts Tenacity without a Ki Multiplier or ongoing Stress', () => {
+    const { id, category, tierRequirement, stressTest, attrBonuses, aspects } =
+      CONFIG.DBU.transformationsCatalog.r093_chaotic_majin_internalized_chaos;
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race: 'majin', rulesVersion: '0.9.3', level: 1,
+      racialTraits: ['r093_chaotic_majin_absolute_chaos']
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), { system, items: [] });
+    const prepare = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return [system.attributes.te.totalScore, system.kiPool.max, system.capacity.max];
+    };
+    const [tenacity, ki, capacity] = prepare();
+    system.transformations = [{ id: 27, active: true, catalogKey: id, transformationType: category, tierRequirement, stressTest, attrBonuses, aspects }];
+    system.transformationMeta.enteredViaManeuver093 = [27];
+    assert.deepEqual(prepare(), [tenacity + 1, ki, capacity]);
+    assert.equal(system.transformationRules.combinedStressTest, 0);
+  });
 
   await t.test('Majin Regeneration can use Magic Modifier for both surges', async () => {
     const trait = 'r093_majins_majin_regeneration';

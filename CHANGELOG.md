@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.79] — Chaotic Majin e Pure Form
+
+- Adiciona Internalized Chaos ao catálogo para Majins com Chaotic Majin. O estágio nulo ocupa a vaga de Form, com Tenacity +1(T) e sem bônus gerais de Form.
+- Pure Form salva a escolha de um traço secundário Majin em Erratic Majin Lv.3 e concede acesso enquanto a forma está ativa.
+
 ## [1.0.12-rules093-alpha.78] — descrições no menu de transformação
 
 - O menu do HUD mostra os resumos e as opções dos Traits da transformação, com a lista completa e o link oficial.

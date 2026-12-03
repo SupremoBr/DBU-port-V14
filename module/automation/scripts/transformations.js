@@ -1,3 +1,4 @@
+import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "../../rules/majin-transformations-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -584,6 +585,7 @@ function transformationEntryId(trans, index) {
 }
 
 function isNewLevelOfPowerEligible(trans) {
+  if (isNullStage093(trans)) return false;
   if (!trans?.name) return false;
   return !NLOP_BLOCKED_CATALOG_KEYS.has(String(trans?.catalogKey || ""));
 }
@@ -594,6 +596,7 @@ function isAlternateOrLegendary(trans) {
 }
 
 function legendRealizedEligible(trans) {
+  if (isNullStage093(trans)) return false;
   return !!trans?.name && isAlternateOrLegendary(trans) && String(trans?.catalogKey || "") !== "full_suppression";
 }
 
@@ -672,6 +675,7 @@ async function setLegendRealizedUsed(actor, trans, used) {
 }
 
 function kiMultiplierTypeKey(trans) {
+  if (isNullStage093(trans)) return null;
   const type = String(trans?.transformationType || "");
   return type === "form_alternate" || type === "form_legendary" ? type : null;
 }
@@ -872,6 +876,10 @@ async function activateTransformation(actor, transIndex, options = {}) {
   const { sheet, transformations } = await prepare(actor);
   const trans = transformations[transIndex];
   if (!trans) throw new Error("Transformação não encontrada.");
+  if (isNullStage093(trans) && !hasChaoticMajin093(actor.system)) {
+    ui.notifications.warn("Internalized Chaos exige o Racial Factor Chaotic Majin.");
+    return false;
+  }
   if (trans.active) {
     ui.notifications.info(`${trans.name}: já está ativa.`);
     return true;
@@ -884,7 +892,7 @@ async function activateTransformation(actor, transIndex, options = {}) {
     ui.notifications.warn(`${trans.name}: Tier of Power insuficiente para esta Transformation.`);
     return false;
   }
-  if (actorConditionActive(actor, "stressExhaustion")) {
+  if (actorConditionActive(actor, "stressExhaustion") && !isNullStage093(trans)) {
     ui.notifications.warn(`${actor.name}: Stress Exhaustion impede usar o Transformation Maneuver.`);
     return false;
   }
@@ -1081,6 +1089,8 @@ function detailHtml(actor, trans, sheet, action = {}) {
   const aspects = trans.aspects || [];
   const entry = CONFIG.DBU?.transformationsCatalog?.[trans.catalogKey];
   const traits = transformationTraitPreviews(trans, entry);
+  const pureFormOptions = pureFormTraitOptions093(actor.system, trans);
+  const pureFormTrait = pureFormOptions.find(trait => trait.id === trans.pureFormTraitId);
   const traitPreviews = traits.map(trait => `
     <div style="margin:0 0 6px;">
       <b>${esc(trait.group)}${trait.level !== "" ? ` L${esc(trait.level)}` : ""}</b> <em>${esc(trait.keyword)}</em>
@@ -1096,6 +1106,7 @@ function detailHtml(actor, trans, sheet, action = {}) {
         <span class="dbu-meta-chip">${esc(transformationTypeLabel(trans.transformationType))}</span>
         <span class="dbu-meta-chip">Tier Req ${esc(trans.tierRequirement || "—")}</span>
         <span class="dbu-meta-chip">Stress ${esc(trans.stressTest ?? 0)}</span>
+        ${isNullStage093(trans) ? `<span class="dbu-meta-chip">Pure Majin · Null Stage</span>` : ""}
         ${trans.mastered ? `<span class="dbu-meta-chip">Mastered</span>` : ""}
         ${trans.gradeOrStacks ? `<span class="dbu-meta-chip">Grade/Stacks ${esc(trans.gradeOrStacks)}</span>` : ""}
         ${trans.active ? `<span class="dbu-meta-chip">✅ ATIVA</span>` : ""}
@@ -1110,6 +1121,7 @@ function detailHtml(actor, trans, sheet, action = {}) {
 
       ${specials.length ? `<div style="margin-top:7px;"><b>Automação / custos relevantes</b><ul style="margin:4px 0 0 18px;">${specials.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
 
+      ${pureFormOptions.length ? `<div style="margin-top:7px;"><b>Erratic Majin Lv.3</b> · ${esc(pureFormTrait?.name || "Escolha o traço em Transformations → Traits na ficha.")}</div>` : ""}
       ${entry?.source ? `<div style="margin-top:7px;"><a href="${esc(entry.source)}" target="_blank" rel="noopener noreferrer">Regra completa no site</a></div>` : ""}
       ${traits.length ? `<details style="margin-top:7px;"><summary><b>Traits (${traits.length} efeitos)</b></summary><div style="max-height:180px;overflow:auto;margin-top:5px;">${traitPreviews}</div></details>` : ""}
     </div>`;
@@ -1128,7 +1140,8 @@ export async function transformation(context = {}) {
   }
 
   const prepared = await prepare(actor);
-  const list = prepared.transformations.filter(t => !isManifestedPower(t));
+  const list = prepared.transformations.filter(t =>
+    !isManifestedPower(t) && (t.active || !isNullStage093(t) || hasChaoticMajin093(actor.system)));
   if (!list.length) {
     ui.notifications.warn(`${actor.name}: nenhuma Transformation configurada na ficha.`);
     return null;

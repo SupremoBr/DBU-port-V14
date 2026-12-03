@@ -969,3 +969,42 @@ test('HUD transformation previews recover catalog summaries for saved placeholde
   const custom = transformationTraitPreviews({ structuredTraits: [{ name: 'Custom', effects: [{ level: 1, text: 'Custom effect' }] }] });
   assert.equal(custom[0].text, 'Custom effect');
 });
+
+test('Pure Form saves a secondary Majin trait and grants it only while active', async () => {
+  const { prepareCharacterTraits } = await import('../module/sheets/character-data.mjs');
+  const { racialPassiveBonuses093 } = await import('../module/rules/racial-passives-v093.mjs');
+  const traitId = 'r093_majins_elastic_tentacle';
+  const actor = new ActorStub({
+    race: 'majin', rulesVersion: '0.9.3', racialTraits: [],
+    transformations: [{ id: 1, catalogKey: 'r093_pure_form_pure_form', active: false }]
+  });
+  const sheet = new DBUCharacterSheet(actor);
+  sheet._onViewTransformationTraits({ preventDefault() {}, currentTarget: { dataset: { transIndex: '0' } } });
+  const dialog = DialogStub.lastRendered.data;
+  assert.match(dialog.content, /data-pure-form-trait/);
+  assert.match(dialog.content, /Elastic Tentacle/);
+  let change;
+  const select = { value: 'r093_majins_rubbery_body', addEventListener: (_, callback) => { change = callback; } };
+  dialog.render({ querySelector: () => select });
+  await change();
+  assert.equal(actor.system.transformations[0].pureFormTraitId, undefined);
+  select.value = traitId;
+  await change();
+  assert.equal(actor.system.transformations[0].pureFormTraitId, traitId);
+  assert.equal(prepareCharacterTraits(actor.system).length, 0);
+  actor.system.transformations[0].active = true;
+  assert.deepEqual(prepareCharacterTraits(actor.system).map(trait => trait.id), [traitId]);
+  assert.equal(racialPassiveBonuses093(actor.system, 2, 2).strikePhysical, 2);
+  assert.deepEqual(actor.system.racialTraits, []);
+  actor.system.transformations[0].active = false;
+  assert.equal(racialPassiveBonuses093(actor.system, 2, 2).strikePhysical, undefined);
+});
+
+test('Internalized Chaos requires the factor and occupies a Form slot', () => {
+  const actor = new ActorStub({ race: 'majin', rulesVersion: '0.9.3', racialTraits: [] });
+  const nullStage = { active: true, catalogKey: 'r093_chaotic_majin_internalized_chaos', transformationType: 'form_alternate' };
+  assert.match(transformationCanActivate093(actor, [nullStage]).reason, /Chaotic Majin/);
+  actor.system.racialTraits.push('r093_chaotic_majin_absolute_chaos');
+  assert.equal(transformationCanActivate093(actor, [nullStage]).ok, true);
+  assert.equal(transformationCanActivate093(actor, [nullStage, { active: true, transformationType: 'form_alternate' }]).ok, false);
+});

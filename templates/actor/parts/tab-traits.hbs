@@ -55,9 +55,13 @@
           </button>
           {{/if}}
           {{/if}}
+          {{#if fromPureForm}}
+          <span class="trait-race-tag">Pure Form</span>
+          {{else}}
           <button type="button" class="delete-btn item-delete" data-action="delete-trait" data-trait-id="{{id}}" title="Remove Trait">
             <i class="fas fa-trash"></i>
           </button>
+          {{/if}}
         </div>
           {{#if (eq id battleBornTraitId)}}
           <div class="bb-inline-display">

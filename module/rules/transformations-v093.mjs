@@ -1,5 +1,7 @@
 import { CATALOGS_093 } from './catalogs-v093.mjs';
+import { isNullStage093 } from "./majin-transformations-v093.mjs";
 export function legendRealizedKey093(transformation) {
+  if (isNullStage093(transformation)) return null;
   if (!['form_alternate','form_legendary'].includes(transformation?.transformationType)) return null;
   return transformation.transformationType + ':' + String(transformation.tierRequirement).trim();
 }
@@ -21,7 +23,7 @@ export async function applyLegendRealized093(actor, trans, { RollClass = globalT
 }
 export async function newLevelOfPower093(actor, trans) {
   const meta = actor.system.transformationMeta || {};
-  if (!trans?.active || trans.temporaryAwakening || actor.system.rules093State?.temporaryAwakenings?.includes(trans.id)) return { ok: false, reason: 'Exige transformação ativa permanente.' };
+  if (!trans?.active || isNullStage093(trans) || trans.temporaryAwakening || actor.system.rules093State?.temporaryAwakenings?.includes(trans.id)) return { ok: false, reason: 'Exige transformação ativa permanente.' };
   if (meta.newLevelOfPowerUsed?.includes(trans.name)) return { ok: false, reason: 'New Level of Power já usado para essa transformação na campanha.' };
   if ((meta.nlopActiveEncounter || []).some(name => actor.system.transformations?.some(t => t.active && t.name === name))) return { ok: false, reason: 'Somente um New Level of Power pode beneficiar o personagem de cada vez.' };
   const update = { 'system.transformationMeta.newLevelOfPowerUsed': [...(meta.newLevelOfPowerUsed || []), trans.name], 'system.transformationMeta.nlopActiveEncounter': [trans.name] };

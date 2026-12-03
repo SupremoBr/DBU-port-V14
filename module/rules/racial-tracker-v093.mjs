@@ -1,3 +1,4 @@
+import { racialTraitIdsWithPureForm093 } from "./majin-transformations-v093.mjs";
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 
 const subraceTraits = {
@@ -45,7 +46,7 @@ function combatEffect(effect) {
 
 export function racialTrackerTraits093(system, preparedTraits) {
   const race = system.fusion?._possessionRace || system.race;
-  const selected = new Set(system.racialTraits || []);
+  const selected = new Set(racialTraitIdsWithPureForm093(system));
   const listed = new Set();
   const result = [];
   for (const trait of preparedTraits || []) {

@@ -206,6 +206,7 @@ function transformationField() {
     gradeOrStacks: new StringField({ initial: "" }),
     tierRequirement: new StringField({ initial: "" }),
     mastered: new BooleanField({ initial: false }),
+    pureFormTraitId: new StringField({ initial: "", blank: true }),
     masteryLevel: new NumberField({ initial: null, nullable: true, integer: true, min: 0, max: 4 }),
     ignoreBulky: new BooleanField({ initial: false }),
     excludedAspects: new ArrayField(new StringField()),

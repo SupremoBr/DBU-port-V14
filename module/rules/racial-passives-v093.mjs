@@ -1,3 +1,4 @@
+import { racialTraitIdsWithPureForm093 } from "./majin-transformations-v093.mjs";
 import { getRacialCatalogIndex } from '../helpers/catalog-index.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093 } from './v093.mjs';
@@ -74,7 +75,7 @@ export function racialPassiveBonuses093(system, tier, baseTier) {
   const totals = {};
   if (!uses093(system)) return totals;
   const passives = system.effectTracking?.enabledPassives;
-  for (const id of new Set(system.racialTraits || [])) {
+  for (const id of new Set(racialTraitIdsWithPureForm093(system))) {
     if (!Object.hasOwn(RACIAL_PASSIVES_093, id)) continue;
     const trait = byId.get(id);
     const key = trait.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
