@@ -1009,7 +1009,7 @@ test('Internalized Chaos requires the factor and occupies a Form slot', () => {
   assert.equal(transformationCanActivate093(actor, [nullStage, { active: true, transformationType: 'form_alternate' }]).ok, false);
 });
 
-test('Chaos Die prompts the active owner once, applies all six outcomes and expires at turn change', async () => {
+test('Chaos Die keeps independent opening, extra and reroll limits with turn expiry', async () => {
   const { addChaosDieBonuses093, chaosDieView093, rollChaosDie093, updateChaosDieTurn093 } =
     await import('../module/rules/chaos-die-v093.mjs');
   const actor = new ActorStub({
@@ -1029,7 +1029,7 @@ test('Chaos Die prompts the active owner once, applies all six outcomes and expi
   };
   DialogStub.confirm = async () => { prompts++; return true; };
   const combatant = { actor, id: 'maj' };
-  const combat = { id: 'combat-chaos', round: 1, turn: 0, combatant, combatants: new Map([[combatant.id, combatant]]) };
+  const combat = { id: 'combat-chaos', round: 1, turn: 0, combatant, combatants: [combatant] };
   try {
     game.users = [gm, owner];
     game.user = gm;
@@ -1059,14 +1059,27 @@ test('Chaos Die prompts the active owner once, applies all six outcomes and expi
     addChaosDieBonuses093(mastered, actor, 3, 2, combat);
     assert.equal(mastered.soak, 6);
 
+    assert.equal(await rollChaosDie093(actor, combat, 'healing'), true);
+    assert.equal(await rollChaosDie093(actor, combat, 'healing'), false);
+    assert.equal(await rollChaosDie093(actor, combat, 'power'), true);
+    assert.equal(await rollChaosDie093(actor, combat, 'power'), false);
+    actor.system.racialTraits = ['r093_chaotic_majin_absolute_chaos'];
+    actor.system.transformations = [{ catalogKey: 'r093_chaotic_majin_internalized_chaos', active: true }];
+    assert.equal(await rollChaosDie093(actor, combat, 'reroll'), true);
+    assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
     combat.previous = { combatantId: combatant.id };
     combat.turn = 1;
     combat.combatant = { id: 'next', actor: { uuid: 'Actor.next', system: {} } };
     await updateChaosDieTurn093(combat);
-    assert.equal(actor.system.rules093State.chaosDie, null);
+    assert.equal(actor.system.rules093State.chaosDie.die, null);
     const expired = {};
     addChaosDieBonuses093(expired, actor, 3, 2, combat);
     assert.deepEqual(expired, {});
+    combat.round++;
+    combat.turn = 0;
+    combat.combatant = combatant;
+    await updateChaosDieTurn093(combat);
+    assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
   } finally {
     game.user = old.user;
     game.users = old.users;

@@ -19,11 +19,19 @@ function activePureForm(system) {
   return system.transformations?.find(form => form.active && form.catalogKey === PURE_FORM_093);
 }
 
-export function hasChaosDie093(system) {
-  return uses093(system) && system.race === 'majin' && Boolean(activePureForm(system)
-    || (hasChaoticMajin093(system) && system.transformations?.some(form =>
-      form.active && form.catalogKey === 'r093_chaotic_majin_internalized_chaos')));
+function activeInternalizedChaos(system) {
+  return hasChaoticMajin093(system) && system.transformations?.some(form =>
+    form.active && form.catalogKey === 'r093_chaotic_majin_internalized_chaos');
 }
+
+export function hasChaosDie093(system) {
+  return uses093(system) && system.race === 'majin' && Boolean(activePureForm(system) || activeInternalizedChaos(system));
+}
+
+const extraSources = {
+  healing: 'Healing Surge', power: 'Controlled Chaos · Power', ki: 'Legendary Chaos · Ki Surge',
+  other: 'Outro efeito autorizado pela mesa'
+};
 
 function chaosEffect(system, die, currentTier = system.tier, currentBaseTier = system.baseTier) {
   const multiplier = masteryLevel093(activePureForm(system) || {}) >= 3 ? 2 : 1;
@@ -40,16 +48,52 @@ function chaosEffect(system, die, currentTier = system.tier, currentBaseTier = s
   ][die];
 }
 
-function currentResult(actor, combat) {
+function encounterState(actor, combat) {
   const state = actor.system.rules093State?.chaosDie;
-  return state?.key && state.key === turnKey(combat) && isOwnTurn093(actor, combat) ? state : null;
+  return state?.combatId === combat?.id ? state : null;
+}
+
+function currentResult(actor, combat) {
+  const state = encounterState(actor, combat);
+  return state?.key && state.key === turnKey(combat) ? state : null;
 }
 
 export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   if (!hasChaosDie093(actor.system)) return null;
+  const key = turnKey(combat);
   const state = currentResult(actor, combat);
-  return { result: state?.die, effect: chaosEffect(actor.system, state?.die)?.label,
-    canRoll: !!turnKey(combat) && isOwnTurn093(actor, combat) && !state };
+  const uses = encounterState(actor, combat);
+  const mastery = masteryLevel093(activePureForm(actor.system) || {});
+  const participating = key && (isOwnTurn093(actor, combat)
+    || combat.combatants?.find?.(row => row.actor?.uuid === actor.uuid));
+  return {
+    result: state?.die, effect: chaosEffect(actor.system, state?.die)?.label,
+    canRoll: !!key && isOwnTurn093(actor, combat) && (uses?.openingKey ?? uses?.key) !== key,
+    canReroll: !!state && !!activeInternalizedChaos(actor.system) && !uses?.rerolled,
+    extras: Object.keys(extraSources).filter(source => participating && (
+      (source === 'healing' && activePureForm(actor.system) && uses?.healingRound !== combat.round)
+      || (source === 'power' && mastery >= 2 && uses?.powerRound !== combat.round)
+      || (source === 'ki' && mastery >= 4 && !uses?.kiUsed)
+      || source === 'other'
+    ))
+  };
+}
+
+export async function promptChaosDieExtra093(actor, combat = globalThis.game?.combat) {
+  const available = chaosDieView093(actor, combat)?.extras || [];
+  if (!available.length || !canResolve(actor)) return false;
+  const key = turnKey(combat);
+  let source;
+  try {
+    source = await Dialog.wait({
+      title: 'Chaos Die · Rolagem extra',
+      content: '<p>Escolha o efeito que permitiu esta rolagem.</p>',
+      buttons: Object.fromEntries(available.map(id => [id, { label: extraSources[id], callback: () => id }]))
+    }, { classes: ['dbua-system-dialog'] });
+  } catch {
+    return false;
+  }
+  return !!source && turnKey(combat) === key && rollChaosDie093(actor, combat, source);
 }
 
 export function addChaosDieBonuses093(bonuses, actor, tier, baseTier, combat = globalThis.game?.combat) {
@@ -59,22 +103,36 @@ export function addChaosDieBonuses093(bonuses, actor, tier, baseTier, combat = g
 }
 
 function canResolve(actor) {
-  return actor.isOwner && resolutionOwner(actor)?.id === globalThis.game?.user?.id;
+  const owner = resolutionOwner(actor);
+  return actor.isOwner && owner && owner.id === globalThis.game?.user?.id;
 }
 
-export async function rollChaosDie093(actor, combat = globalThis.game?.combat) {
+export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening') {
   const key = turnKey(combat);
-  if (!canResolve(actor) || !key || !chaosDieView093(actor, combat)?.canRoll || rolling.has(actor.uuid)) return false;
+  const available = () => {
+    const view = chaosDieView093(actor, combat);
+    return mode === 'opening' ? view?.canRoll : mode === 'reroll' ? view?.canReroll : view?.extras.includes(mode);
+  };
+  if (!canResolve(actor) || !key || !available() || rolling.has(actor.uuid)) return false;
   rolling.add(actor.uuid);
   try {
     const roll = await new Roll('1d6').evaluate();
-    if (key !== turnKey(combat) || !chaosDieView093(actor, combat)?.canRoll) return false;
+    if (key !== turnKey(combat) || !available()) return false;
     const effect = chaosEffect(actor.system, roll.total);
     if (!effect) return false;
-    await actor.update({ [path]: { key, combatId: combat.id, die: roll.total } });
+    const previous = currentResult(actor, combat)?.die;
+    const encounter = encounterState(actor, combat);
+    const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: roll.total };
+    if (mode === 'opening') state.openingKey = key;
+    if (mode === 'reroll') state.rerolled = true;
+    if (mode === 'healing') state.healingRound = combat.round;
+    if (mode === 'power') state.powerRound = combat.round;
+    if (mode === 'ki') state.kiUsed = true;
+    await actor.update({ [path]: state });
+    const title = mode === 'reroll' ? `Reroll de Internalized Chaos (${previous} → ${roll.total})` : extraSources[mode];
     await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor }),
-      flavor: `Chaos Die · ${effect.label} até o fim do turno${rollBreakdownHTML([roll], roll.total)}`
+      flavor: `Chaos Die${title ? ` · ${title}` : ''} · ${effect.label} até o fim do turno${rollBreakdownHTML([roll], roll.total)}`
     });
     return true;
   } finally {
@@ -82,21 +140,25 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat) {
   }
 }
 
+function combatActors(combat) {
+  return new Set(Array.from(combat.combatants || [], row => row.actor).filter(Boolean));
+}
+
 async function clearExpired(actor, combat, key) {
-  const state = actor?.system.rules093State?.chaosDie;
-  if (state?.combatId === combat.id && state.key !== key && canResolve(actor)) await actor.update({ [path]: null });
+  const state = encounterState(actor, combat);
+  if (state && canResolve(actor) && (!key || (state.key && state.key !== key))) {
+    await actor.update({ [path]: key ? { ...state, key: '', die: null } : null });
+  }
 }
 
 export async function clearChaosDieEncounter093(combat) {
-  const actors = new Set(Array.from(combat.combatants || [], row => row.actor));
-  await Promise.all(Array.from(actors, actor => clearExpired(actor, combat, '')));
+  await Promise.all(Array.from(combatActors(combat), actor => clearExpired(actor, combat, '')));
 }
 
 export async function updateChaosDieTurn093(combat) {
   const key = turnKey(combat);
   if (!key) return clearChaosDieEncounter093(combat);
-  const outgoing = combat.combatants?.get?.(combat.previous?.combatantId)?.actor;
-  await clearExpired(outgoing, combat, key);
+  await Promise.all(Array.from(combatActors(combat), actor => clearExpired(actor, combat, key)));
   if (turnKey(combat) !== key) return;
   const actor = combat.combatant?.actor;
   if (!actor || !canResolve(actor) || !chaosDieView093(actor, combat)?.canRoll || prompted.get(combat) === key) return;

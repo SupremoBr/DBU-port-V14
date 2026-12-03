@@ -34,9 +34,15 @@
   {{#if chaosDie093}}
   <div class="dbu-factor-toolbar">
     {{#if @root.editable}}
-    <button type="button" data-rules093-chaos-die {{#unless chaosDie093.canRoll}}disabled{{/unless}}>
+    <button type="button" data-rules093-chaos-die="opening" {{#unless chaosDie093.canRoll}}disabled{{/unless}}>
       <i class="fas fa-dice-d6" aria-hidden="true"></i> Rolar Chaos Die
     </button>
+    {{#if chaosDie093.extras.length}}
+    <button type="button" data-rules093-chaos-die="extra">Rolagem extra</button>
+    {{/if}}
+    {{#if chaosDie093.canReroll}}
+    <button type="button" data-rules093-chaos-die="reroll">Reroll · Internalized Chaos</button>
+    {{/if}}
     {{/if}}
     {{#if chaosDie093.result}}<span>Chaos Die {{chaosDie093.result}} · {{chaosDie093.effect}}</span>{{/if}}
   </div>

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.81] — rolagens extras de Chaos Die
+
+- Separa a rolagem inicial, as rolagens por outros efeitos e o reroll de Internalized Chaos. Cada fonte tem seu próprio limite.
+
 ## [1.0.12-rules093-alpha.80] — Chaos Die
 
 - Pure Form e Internalized Chaos oferecem Chaos Die ao dono da ficha no início do turno e pelo botão em Traits. Os efeitos do d6 entram nos cálculos do personagem até o fim do turno.

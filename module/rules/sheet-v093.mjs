@@ -1,4 +1,4 @@
-import { chaosDieView093, rollChaosDie093 } from "./chaos-die-v093.mjs";
+import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093 } from "./chaos-die-v093.mjs";
 import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
@@ -227,7 +227,9 @@ export function installRulesSheet093(Sheet) {
       const button = event.currentTarget;
       button.disabled = true;
       try {
-        if (!(await rollChaosDie093(this.actor))) warn('Chaos Die disponível uma vez no seu turno para o dono da ficha que resolve a rolagem.');
+        const mode = button.dataset.rules093ChaosDie;
+        if (mode === 'extra') await promptChaosDieExtra093(this.actor);
+        else if (!(await rollChaosDie093(this.actor, undefined, mode))) warn('Esta rolagem de Chaos Die não está disponível.');
       } finally { button.disabled = false; }
     });
     html.on('click', '[data-rules093-pressure]', async event => {
