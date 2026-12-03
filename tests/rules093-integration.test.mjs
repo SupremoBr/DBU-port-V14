@@ -952,3 +952,20 @@ test('Warrior of Two Worlds adds its own Wound bonus twice on Signatures and hon
   system.racialTraits.pop();
   assert.deepEqual(stats(), [1, 3, '1d10+1d4+3']);
 });
+
+test('HUD transformation previews recover catalog summaries for saved placeholder effects', async () => {
+  const { transformationTraitPreviews } = await import('../module/automation/scripts/transformations.js');
+  const pureForm = CATALOGS_093.transformations.r093_pure_form_pure_form;
+  const saved = structuredClone(pureForm.traitGroups);
+  for (const group of saved) for (const effect of group.effects) delete effect.summary;
+  const previews = transformationTraitPreviews({ structuredTraits: saved }, pureForm);
+  assert.ok(previews.length > 30);
+  assert.ok(previews.every(effect => effect.text && !effect.text.startsWith('Referência')));
+  assert.match(previews.find(effect => effect.group.includes('Directed Chaos') && effect.level === 2).text, /Superior State/);
+
+  const classUp = CATALOGS_093.transformations.r093_class_up_class_up;
+  const options = transformationTraitPreviews({}, classUp).flatMap(effect => effect.options);
+  assert.ok(options.length > 0 && options.every(option => option.summary));
+  const custom = transformationTraitPreviews({ structuredTraits: [{ name: 'Custom', effects: [{ level: 1, text: 'Custom effect' }] }] });
+  assert.equal(custom[0].text, 'Custom effect');
+});

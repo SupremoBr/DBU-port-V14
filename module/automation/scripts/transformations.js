@@ -193,19 +193,24 @@ function getAttrBonusLines(trans) {
     .filter(Boolean);
 }
 
-function getTraitEffects(trans) {
-  const out = [];
-  for (const group of (trans?.structuredTraits || [])) {
-    for (const effect of (group?.effects || [])) {
-      out.push({
-        group: group?.name || "Trait",
-        level: group?.level ?? effect?.level ?? "",
-        keyword: effect?.keyword || effect?.activationType || "",
-        text: effect?.text || ""
-      });
-    }
-  }
-  return out;
+export function transformationTraitPreviews(trans, entry) {
+  const catalogGroups = entry?.traitGroups || [];
+  const groups = trans.structuredTraits?.length ? trans.structuredTraits : catalogGroups;
+
+  return groups.flatMap(group => {
+    const catalogEffects = catalogGroups.find(row => row.name === group.name)?.effects || [];
+    return (group.effects || []).map(effect => {
+      const reference = catalogEffects.find(row => String(row.level) === String(effect.level));
+      const savedText = /^Referência 0\.9\.3:/i.test(String(effect.text ?? "").trim()) ? "" : effect.text;
+      return {
+        group: group.name || "Trait",
+        level: effect.level ?? group.level ?? "",
+        keyword: effect.keyword || effect.activationType || "",
+        text: effect.summary || savedText || reference?.summary || "",
+        options: effect.referenceOptions || reference?.referenceOptions || []
+      };
+    });
+  });
 }
 
 function getCatalogGradeInfo(trans) {
@@ -1074,7 +1079,14 @@ function detailHtml(actor, trans, sheet, action = {}) {
 
   const attrs = getAttrBonusLines(trans);
   const aspects = trans.aspects || [];
-  const traits = getTraitEffects(trans);
+  const entry = CONFIG.DBU?.transformationsCatalog?.[trans.catalogKey];
+  const traits = transformationTraitPreviews(trans, entry);
+  const traitPreviews = traits.map(trait => `
+    <div style="margin:0 0 6px;">
+      <b>${esc(trait.group)}${trait.level !== "" ? ` L${esc(trait.level)}` : ""}</b> <em>${esc(trait.keyword)}</em>
+      ${trait.text ? `<div>${esc(trait.text)}</div>` : ""}
+      ${trait.options.length ? `<ul>${trait.options.map(option => `<li><strong>${esc(option.name)}</strong> ${esc(option.summary)}</li>`).join("")}</ul>` : ""}
+    </div>`).join("");
   const specials = formatSpecialRules(actor, trans);
   const blocked = !trans.active && !canEnterByTier(actor, trans);
 
@@ -1098,7 +1110,8 @@ function detailHtml(actor, trans, sheet, action = {}) {
 
       ${specials.length ? `<div style="margin-top:7px;"><b>Automação / custos relevantes</b><ul style="margin:4px 0 0 18px;">${specials.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
 
-      ${traits.length ? `<details style="margin-top:7px;"><summary><b>Traits (${traits.length} efeitos)</b></summary><div style="max-height:180px;overflow:auto;margin-top:5px;">${traits.slice(0, 30).map(t => `<div style="margin:0 0 6px 0;"><b>${esc(t.group)}${t.level !== "" ? ` L${esc(t.level)}` : ""}</b> <em>${esc(t.keyword)}</em><br><span>${esc(t.text)}</span></div>`).join("")}${traits.length > 30 ? `<em>+${traits.length - 30} efeitos; veja a ficha para a lista completa.</em>` : ""}</div></details>` : ""}
+      ${entry?.source ? `<div style="margin-top:7px;"><a href="${esc(entry.source)}" target="_blank" rel="noopener noreferrer">Regra completa no site</a></div>` : ""}
+      ${traits.length ? `<details style="margin-top:7px;"><summary><b>Traits (${traits.length} efeitos)</b></summary><div style="max-height:180px;overflow:auto;margin-top:5px;">${traitPreviews}</div></details>` : ""}
     </div>`;
 }
 

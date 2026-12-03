@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.78] — descrições no menu de transformação
+
+- O menu do HUD mostra os resumos e as opções dos Traits da transformação, com a lista completa e o link oficial.
+
 ## [1.0.12-rules093-alpha.77] — cálculo nos cards de rolagem
 
 - Mostra os resultados individuais dos dados e os modificadores em Healing Surge, ataques, defesas, testes, clashes e recuperação. Os cards de ataque só exibem o cálculo após a revelação.
