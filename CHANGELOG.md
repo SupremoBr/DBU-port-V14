@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.76] — seletor de alinhamento
+
+- Corrige o corte vertical do texto de Alignment em Bio → Z-Soul.
+
 ## [1.0.12-rules093-alpha.75] — contraste no ajuste de TP
 
 - O campo Ajuste de TP em Habilidades Únicas ganhou fundo próprio, borda visível e foco de teclado.

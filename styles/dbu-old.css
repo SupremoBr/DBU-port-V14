@@ -6171,6 +6171,14 @@
   color: var(--text-primary);
 }
 
+.dbu-old.sheet .zsoul-item select {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 2.25rem;
+  padding-inline-end: 1.5rem;
+  line-height: normal;
+}
+
 .dbu-old.sheet .zsoul-quote,
 .dbu-old.sheet .biography textarea,
 .dbu-old.sheet .notes textarea {
