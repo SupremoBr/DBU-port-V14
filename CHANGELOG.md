@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.77] — cálculo nos cards de rolagem
+
+- Mostra os resultados individuais dos dados e os modificadores em Healing Surge, ataques, defesas, testes, clashes e recuperação. Os cards de ataque só exibem o cálculo após a revelação.
+
 ## [1.0.12-rules093-alpha.76] — seletor de alinhamento
 
 - Corrige o corte vertical do texto de Alignment em Bio → Z-Soul.

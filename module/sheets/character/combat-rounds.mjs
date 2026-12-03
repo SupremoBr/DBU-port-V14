@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
@@ -235,7 +236,7 @@ export const combatRoundsMethods = {
           <div class="dbu-card-body">
             <div class="dbu-roll-row">
               <span class="dbu-roll-label">Check</span>
-              <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10</code><span class="dbu-roll-sub">≤5 triggers</span></span>
+              <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10</code><span class="dbu-roll-sub">≤5 triggers</span>${rollBreakdownHTML([roll], roll.total)}</span>
               <span class="dbu-roll-total">${roll.total}</span>
             </div>
             <div class="dbu-defend-guide">${triggered
@@ -264,7 +265,7 @@ export const combatRoundsMethods = {
           <div class="dbu-card-body">
             <div class="dbu-roll-row">
               <span class="dbu-roll-label">Check</span>
-              <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10</code><span class="dbu-roll-sub">≤5 triggers</span></span>
+              <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10</code><span class="dbu-roll-sub">≤5 triggers</span>${rollBreakdownHTML([roll], roll.total)}</span>
               <span class="dbu-roll-total">${roll.total}</span>
             </div>
             <div class="dbu-defend-guide">${triggered

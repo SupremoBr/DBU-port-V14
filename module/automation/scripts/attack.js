@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { sizeLead } from "../../rules/size-v093.mjs";
@@ -595,6 +596,8 @@ function dbuPatchOriginalRevealHtml(originalHtml, data) {
         subEl.textContent = `Nat ${data.strikeNat}${data.targetingBonus ? ` · Targeting System +${data.targetingAdjustment ?? data.targetingBonus} natural` : ""} · CT ${data.strikeCT}+ · Botch ${data.strikeBotchThreshold === 0 ? "OFF" : `1-${data.strikeBotchThreshold}`}`;
       }
       if (totalEl) totalEl.textContent = String(data.strikeTotal);
+      main?.querySelector(".dbu-roll-breakdown")?.remove();
+      main?.insertAdjacentHTML("beforeend", rollBreakdownHTML([data.strikeRoll, data.strikeCritRoll, data.strikeBonus.roll], data.strikeTotal));
 
       main?.querySelectorAll(".dbu-crit,.dbu-botch").forEach(el => el.remove());
       if (main) {
@@ -621,6 +624,8 @@ function dbuPatchOriginalRevealHtml(originalHtml, data) {
         subEl.textContent = `Nat ${data.woundNat} · CT ${data.woundCT}+${data.wager > 0 ? ` · Wager +${data.wager}` : ""} · Botch ${data.woundBotchThreshold === 0 ? "OFF" : `1-${data.woundBotchThreshold}`}`;
       }
       if (totalEl) totalEl.textContent = String(data.woundTotal);
+      main?.querySelector(".dbu-roll-breakdown")?.remove();
+      main?.insertAdjacentHTML("beforeend", rollBreakdownHTML([data.woundRoll, data.woundCritRoll, data.woundBonus.roll], data.woundTotal));
 
       main?.querySelectorAll(".dbu-crit,.dbu-botch").forEach(el => el.remove());
       if (main) {
@@ -1662,6 +1667,8 @@ const patchedRevealHtml = dbuPatchOriginalRevealHtml(
     woundCrit,
     strikeBotch,
     woundBotch,
+    strikeRoll,
+    woundRoll,
     strikeCritRoll,
     woundCritRoll,
     critFormula,
@@ -1687,6 +1694,8 @@ updatedReveal.strikeTotal = strikeTotal;
 updatedReveal.woundTotal = woundTotal;
 updatedReveal.strikeCritRollData = strikeCritRoll ? strikeCritRoll.toJSON() : null;
 updatedReveal.woundCritRollData = woundCritRoll ? woundCritRoll.toJSON() : null;
+updatedReveal.strikeExtraRollData = strikeBonus.roll?.toJSON() || null;
+updatedReveal.woundExtraRollData = woundBonus.roll?.toJSON() || null;
 updatedReveal.revealedHtml = patchedRevealHtml;
 updatedReveal.damageCategory = chosenDamageCategory;
 updatedReveal.damageCat = chosenDamageCategory;

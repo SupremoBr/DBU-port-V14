@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "./module/helpers/roll-breakdown.mjs";
 import { registerBattleRegions } from "./module/rules/region-environment-foundry.mjs";
 import { openRoll, registerPrivateRolls } from "./module/automation/scripts/core/private-rolls.js";
 import { registerRacialRequests, installRulesSheet093 } from "./module/rules/sheet-v093.mjs";
@@ -214,6 +215,15 @@ function _dbuQueuePayment(actorId, work) {
 
 onRenderChatMessage((message, html, data) => {
   const $html = html instanceof HTMLElement ? $(html) : html;
+  if (message.isContentVisible && message.rolls?.length && !$html.find(".dbu-roll-breakdown, .dbu-attack-unrevealed, [data-dbu-secret-attack-results]").length) {
+    const results = $html.find(".dice-roll .dice-result");
+    if (results.length === message.rolls.length) {
+      results.each((index, result) => {
+        const roll = message.rolls[index];
+        result.insertAdjacentHTML("beforeend", rollBreakdownHTML([roll], roll.total));
+      });
+    }
+  }
 
   // ---- Hidden attack roll: Reveal button ----
   // The message content hides EVERYTHING except the attack name (rolls, buffs,

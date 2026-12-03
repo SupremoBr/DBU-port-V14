@@ -1,3 +1,4 @@
+import { rollBreakdown } from "./roll-breakdown.mjs";
 import { skillAttribute } from "./skill-attributes.mjs";
 import { uniqueSkillPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { Dialog, onRenderChatMessage } from "./foundry-compat.mjs";
@@ -288,9 +289,9 @@ function resolutionHtml(defActor, attActor, defSt, attSt, supporters = []) {
       ? `<span class="dbu-duel-wager-tag" title="United Attack wagers">u${attBoost}</span>`
       : "";
     rows.push(`<div class="dbu-duel-clash-row ${winner === "def" ? "win-left" : winner === "att" ? "win-right" : "win-tie"}">
-      <span class="dbu-duel-clash-val">${dTotal}<span class="dbu-duel-wager-tag">w${d.wager}</span>${defTag}${tagFor(d)}</span>
+      <span class="dbu-duel-clash-val">${dTotal}<span class="dbu-duel-wager-tag">w${d.wager}</span>${defTag}${tagFor(d)}${d.breakdown ? `<span class="dbu-roll-breakdown">${esc(d.breakdown)}${defBoost ? ` · United +${defBoost}` : ""}</span>` : ""}</span>
       <span class="dbu-duel-clash-num">C${i + 1}</span>
-      <span class="dbu-duel-clash-val right">${tagFor(a)}<span class="dbu-duel-wager-tag">w${a.wager}</span>${attTag}${aTotal}</span>
+      <span class="dbu-duel-clash-val right">${tagFor(a)}<span class="dbu-duel-wager-tag">w${a.wager}</span>${attTag}${aTotal}${a.breakdown ? `<span class="dbu-roll-breakdown">${esc(a.breakdown)}${attBoost ? ` · United +${attBoost}` : ""}</span>` : ""}</span>
     </div>`);
   }
   // United Attack "Additional Power" (¼ Attribute) for whichever side wins
@@ -431,15 +432,12 @@ async function rollDuelSide(actor, duelId) {
     const nat = roll.dice[0]?.results?.[0]?.result ?? 0;
     const crit = nat >= (st.woundCT || 10);
     const botch = nat === 1;
-    let critTotal = 0;
-    if (crit) {
-      const cr = new Roll(sheet._critExtraFormula(tier));
-      await cr.evaluate();
-      critTotal = cr.total;
-    }
+    const critical = crit ? await new Roll(sheet._critExtraFormula(tier)).evaluate() : null;
+    const critTotal = critical?.total || 0;
+    const total = roll.total + critTotal - (botch ? 2 * baseTier : 0);
     rolls.push({
       formula, nat, wager: wagers[i], crit, botch, critTotal,
-      total: roll.total + critTotal - (botch ? 2 * baseTier : 0)
+      total, breakdown: rollBreakdown([roll, critical].filter(Boolean), total)
     });
   }
   // Pay the wagers now (they're committed at reveal)
@@ -923,15 +921,12 @@ async function evalClashRoll(actor, formula, ct) {
   const nat = roll.dice[0]?.results?.[0]?.result ?? 0;
   const crit = nat >= (ct || 10);
   const botch = nat === 1;
-  let critTotal = 0;
-  if (crit) {
-    const cr = new Roll(sheet._critExtraFormula(tier));
-    await cr.evaluate();
-    critTotal = cr.total;
-  }
+  const critical = crit ? await new Roll(sheet._critExtraFormula(tier)).evaluate() : null;
+  const critTotal = critical?.total || 0;
+  const total = roll.total + critTotal - (botch ? 2 * baseTier : 0);
   return {
     formula, nat, ct: ct || 10, crit, botch, critTotal,
-    total: roll.total + critTotal - (botch ? 2 * baseTier : 0)
+    total, breakdown: rollBreakdown([roll, critical].filter(Boolean), total)
   };
 }
 
@@ -1084,6 +1079,7 @@ function clashRollLine(label, r) {
     <span class="dbu-roll-main">
       <code class="dbu-roll-formula">${esc(r.formula)}</code>
       <span class="dbu-roll-sub">Nat ${r.nat} · CT ${r.ct}+</span>${tag}
+      ${r.breakdown ? `<span class="dbu-roll-breakdown">${esc(r.breakdown)}</span>` : ""}
     </span>
     <span class="dbu-roll-total">${r.total}</span>
   </div>`;

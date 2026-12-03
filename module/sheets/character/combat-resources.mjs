@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
 /** Character sheet domain: combat-resources. Methods run with the sheet as this. */
@@ -296,7 +297,7 @@ export const combatResourcesMethods = {
         </div>
         <div class="dbu-roll-row">
           <span class="dbu-roll-label">Life</span>
-          <span class="dbu-roll-formula">${formula}</span>
+          <span class="dbu-roll-main"><code class="dbu-roll-formula">${formula}</code>${rollBreakdownHTML([roll], roll.total)}</span>
           <span class="dbu-roll-total">+${roll.total}</span>
         </div>
         <div class="dbu-attack-buffs">LP ${lpBefore} → <b>${lpAfter}</b> / ${lpMax}</div>

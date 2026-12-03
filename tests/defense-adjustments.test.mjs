@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefenseCore, defenseRollBreakdown } from '../module/automation/scripts/combat/defense-core.js';
+import { combatResourcesMethods } from '../module/sheets/character/combat-resources.mjs';
 import { finishDefense } from '../module/automation/scripts/core/private-rolls.js';
 
 test('defense dialog cancels before rolling and carries per-target adjustments through revelation', async () => {
@@ -43,4 +44,29 @@ test('defense breakdown includes kept dice, modifiers, critical dice and the fin
   assert.equal(defenseRollBreakdown([main, critical], 27), 'D8 = 8 + 9 + D10 = 10 → 27');
   assert.equal(defenseRollBreakdown([main, critical], 25), 'D8 = 8 + 9 + D10 = 10 − 2 → 25');
   assert.equal(defenseRollBreakdown([], 12), '');
+});
+
+test('Healing Surge displays each die and keeps capped recovery separate', async () => {
+  const messages = [];
+  const updates = [];
+  globalThis.game = {};
+  globalThis.ChatMessage = { getSpeaker: () => ({}), create: data => messages.push(data) };
+  globalThis.Roll = class {
+    constructor(formula) {
+      assert.equal(formula, '2d10+7');
+      this.dice = [{ faces: 10, results: [{ result: 9 }, { result: 8 }] }];
+      this.total = 24;
+    }
+    async evaluate() {}
+  };
+  const actor = {
+    name: 'Majin', system: { status: { healingSurge: '2d10+7' }, lifePoints: { value: 70, max: 75 } },
+    update: async data => updates.push(data)
+  };
+  await combatResourcesMethods._onUseSurge.call({ actor }, {
+    preventDefault() {}, currentTarget: { dataset: { surgeType: 'healing' } }
+  });
+  assert.equal(updates[0]['system.lifePoints.value'], 75);
+  assert.match(messages[0].content, /D10 = 9 \+ D10 = 8 \+ 7 → 24/);
+  assert.match(messages[0].content, /LP 70 → <b>75<\/b> \/ 75/);
 });

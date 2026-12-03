@@ -14474,6 +14474,13 @@
   color: #b9c6d4;
   word-break: break-all;
 }
+.dbu-roll-breakdown {
+  display: block;
+  color: #d2e6f7;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .dbu-roll-sub {
   color: #5a6a7a;
   font-size: 8.5px;

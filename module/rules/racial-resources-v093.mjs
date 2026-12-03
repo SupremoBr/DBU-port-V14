@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../helpers/roll-breakdown.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { sendRequest } from "../automation/scripts/core/authorized-request.js";
 import { inCombat093, isOwnTurn093 } from './actions-v093.mjs';
@@ -234,7 +235,7 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
     const replacement = source === 'steadfast' && result.success ? ' · trate o Steadfast Check como sucesso' : '';
     await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor }),
-      flavor: `Pressure Check · ${result.score} · ${outcome}${gain}${makyan ? ' · Makyan (−2)' : ''}${replacement}`
+      flavor: `Pressure Check · ${result.score} · ${outcome}${gain}${makyan ? ' · Makyan (−2)' : ''}${replacement}${rollBreakdownHTML([roll], result.score)}`
     });
     return result;
   } finally {

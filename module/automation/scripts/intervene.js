@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { defenseAdjustments } from "./combat/defense-adjustments.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -264,12 +265,12 @@ async function postInterveneClashCard(intervener, attacker, attack, option, clas
           </div>
           <div class="dbu-roll-row">
             <span class="dbu-roll-label">${esc(intervener.name)}</span>
-            <span class="dbu-roll-main"><code class="dbu-roll-formula">${esc(clash.intervener.formula)}</code><span class="dbu-roll-sub">Nat ${clash.intervener.natural}</span></span>
+            <span class="dbu-roll-main"><code class="dbu-roll-formula">${esc(clash.intervener.formula)}</code><span class="dbu-roll-sub">Nat ${clash.intervener.natural}</span>${rollBreakdownHTML([clash.intervener.roll, clash.intervener.critRoll], clash.intervener.total)}</span>
             <span class="dbu-roll-total">${clash.intervener.total}</span>
           </div>
           <div class="dbu-roll-row">
             <span class="dbu-roll-label">${esc(attacker.name)}</span>
-            <span class="dbu-roll-main"><code class="dbu-roll-formula">${esc(clash.attacker.formula)}</code><span class="dbu-roll-sub">Nat ${clash.attacker.natural}</span></span>
+            <span class="dbu-roll-main"><code class="dbu-roll-formula">${esc(clash.attacker.formula)}</code><span class="dbu-roll-sub">Nat ${clash.attacker.natural}</span>${rollBreakdownHTML([clash.attacker.roll, clash.attacker.critRoll], clash.attacker.total)}</span>
             <span class="dbu-roll-total">${clash.attacker.total}</span>
           </div>
           <div class="dbu-attack-buffs"><strong>${clash.success ? "✅ DEFLECT BEM-SUCEDIDO" : "❌ DEFLECT FALHOU"}</strong></div>

@@ -43,7 +43,10 @@ test('Combination reuses each failed Dodge/Parry score and rolls Wound after the
     { key: 'parriedLate', rules093: true, outcome: { defenseType: 'parry', total: 16 } }
   ]);
   assert.equal(attackData.combinationTargets.parried, undefined);
-  assert.deepEqual(attackData.combinationTargets.dodgedLate, { totals: [14, 16, 20], defenseScore: 14, bonus: 8 });
+  assert.deepEqual(attackData.combinationTargets.dodgedLate, {
+    totals: [14, 16, 20], defenseScore: 14, bonus: 8,
+    breakdowns: ["D10 = 6 + 8 → 14", "D10 = 8 + 8 → 16", "D10 = 10 + 8 + 2 → 20"]
+  });
   assert.equal(attackData.combinationTargets.parriedLate.bonus, 0);
   assert.equal(attackData.baseWoundTotal, 20);
   const revealed = { ...attackData, woundTotal: 23 }; // 3 points from United Attack

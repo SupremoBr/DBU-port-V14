@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { applyDimensionBladeWear093, duelistParryBonus093, parryingArmorBonus093 } from "../../helpers/weapon-state.mjs";
 import { energyChargeDie } from "../../helpers/custom-buffs.mjs";
@@ -553,6 +554,7 @@ export const combatTrackerMethods = {
           <span class="dbu-roll-main">
             <code class="dbu-roll-formula">${strikeFormulaRaw}</code>
             <span class="dbu-roll-sub">Nat ${profileRoll?.natural ?? strikeNat}${sd.targetingBonus ? ` · Targeting System +${profileRoll?.targetingAdjustment ?? sd.targetingBonus} natural` : ""} · CT ${strikeCT}+</span>${strikeTag}
+            ${rollBreakdownHTML([strikeRoll, strikeCritRoll], strikeTotal)}
           </span>
           <span class="dbu-roll-total">${strikeTotal}</span>
         </div>
@@ -561,6 +563,7 @@ export const combatTrackerMethods = {
           <span class="dbu-roll-main">
             <code class="dbu-roll-formula">${woundFormula}</code>
             <span class="dbu-roll-sub">Nat ${woundNat} · CT ${woundCT}+${wager > 0 ? ` · Wager +${wager}` : ""}</span>${woundTag}
+            ${rollBreakdownHTML([woundRoll, woundCritRoll], woundTotal)}
           </span>
           <span class="dbu-roll-total">${woundTotal}</span>
         </div>
@@ -811,7 +814,7 @@ export const combatTrackerMethods = {
           </div>
           <div class="dbu-roll-row">
             <span class="dbu-roll-label">Stress</span>
-            <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10+1+${stressBonus + equipDiceBonus}</code><span class="dbu-roll-sub">vs ${required}</span></span>
+            <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10+1+${stressBonus + equipDiceBonus}</code><span class="dbu-roll-sub">vs ${required}</span>${rollBreakdownHTML([roll], roll.total)}</span>
             <span class="dbu-roll-total">${roll.total}</span>
           </div>
           <div class="dbu-defend-guide">${success
@@ -1174,6 +1177,7 @@ export const combatTrackerMethods = {
             <span class="dbu-roll-main">
               <code class="dbu-roll-formula">${formula}</code>
               <span class="dbu-roll-sub">Nat ${nat} · CT ${rollCT}+</span>${tag}
+              ${rollBreakdownHTML([roll, critRoll], total)}
             </span>
             <span class="dbu-roll-total">${total}</span>
           </div>
@@ -1303,6 +1307,7 @@ export const combatTrackerMethods = {
           <span class="dbu-roll-main">
             <code class="dbu-roll-formula">${formula}</code>
             <span class="dbu-roll-sub">Nat ${natGain > 0 ? `${rawNat}→${nat} (Alt. Sight)` : nat} · CT ${td.ct}+</span>${tag}
+            ${rollBreakdownHTML([roll, critRoll], total)}
           </span>
           <span class="dbu-roll-total">${total}</span>
         </div>

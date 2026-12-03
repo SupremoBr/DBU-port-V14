@@ -1,3 +1,4 @@
+import { rollBreakdown } from "../../../helpers/roll-breakdown.mjs";
 import { combinationDefenseScore, combinationWoundBonus, PROFILES_093, profileRoll093, rollLinked093 } from "../../../rules/profiles-v093.mjs";
 import { finishDefense } from "../core/private-rolls.js";
 
@@ -25,17 +26,21 @@ export async function rollCombination(attack, targetsAndDefenses) {
     const defenseScore = combinationDefenseScore(outcome);
     if (defenseScore === null) continue;
     const totals = [];
+    const breakdowns = [];
     for (let i = 0; i < PROFILES_093.Combination.additionalStrikeChecks + (setup.extraChecks || 0); i++) {
       const strike = await rollScore(setup.strikeFormula, setup.strikeLinkMode, setup.strikeExtra, setup,
         (natural, faces) => profileRoll093("Combination", {
           strikeNatural: natural, faces, strikeCT: attack.strikeCT,
           strikeBotchThreshold: attack.strikeBotchThreshold, targetingBonus: attack.targetingBonus
         }));
-      totals.push(strike.total + (setup.strikeFlatAdjustment || 0));
-      combinationRollData.push(...[strike.roll, strike.criticalRoll, strike.extra].filter(Boolean).map(roll => roll.toJSON()));
+      const total = strike.total + (setup.strikeFlatAdjustment || 0);
+      const rolls = [strike.roll, strike.criticalRoll, strike.extra].filter(Boolean);
+      totals.push(total);
+      breakdowns.push(rollBreakdown(rolls, total));
+      combinationRollData.push(...rolls.map(roll => roll.toJSON()));
     }
     const bonus = combinationWoundBonus(totals, defenseScore, attack.attackerTier);
-    targets[key] = { totals, defenseScore, bonus };
+    targets[key] = { totals, defenseScore, bonus, breakdowns };
   }
   if (!hit) return { attackData: { combinationMissed: true }, revealData: {} };
 

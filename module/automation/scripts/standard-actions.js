@@ -1,3 +1,4 @@
+import { rollBreakdown, rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { openMovementCalculator } from "./standard-actions/movement.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -469,7 +470,7 @@ async function combatRecovery(context = {}) {
 
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-heart-pulse"></i> ${esc(actor.name)} — Combat Recovery</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">Standard · ${actions} Actions</span><span class="dbu-meta-chip">1/Round</span><span class="dbu-meta-chip">Defense −${actions}(T)</span></div><div class="dbu-defend-guide">${result.condition ? `<b>Condition Recovery declarado.</b> LP não foi recuperado. O Steadfast/remoção ficará como resolução assistida nesta etapa Standard.` : `LP <b>${lpBefore} → ${lpAfter}</b> (+${actualLp})`}<br>Ki <b>${kiBefore} → ${kiAfter}</b> (+${actualKi})<br><b>Exploit:</b> ${exploitOpponentIds.length ? `${exploitOpponentIds.length} oponente(s) em até 8 Squares foram registrados como elegíveis.<br><b>Quem pode usar Exploit:</b> ${exploitOpponentNames.map(name => esc(name)).join(", ")}` : `nenhum oponente elegível foi detectado em até 8 Squares`}. A resposta será automatizada na camada Counter.</div></div></div>`
+    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-heart-pulse"></i> ${esc(actor.name)} — Combat Recovery</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">Standard · ${actions} Actions</span><span class="dbu-meta-chip">1/Round</span><span class="dbu-meta-chip">Defense −${actions}(T)</span></div><div class="dbu-defend-guide">${result.condition ? `<b>Condition Recovery declarado.</b> LP não foi recuperado. O Steadfast/remoção ficará como resolução assistida nesta etapa Standard.` : `LP <b>${lpBefore} → ${lpAfter}</b> (+${actualLp})${rollBreakdownHTML([lpRoll], lpRoll.total)}`}<br>Ki <b>${kiBefore} → ${kiAfter}</b> (+${actualKi})${rollBreakdownHTML([kiRoll], kiRoll.total)}<br><b>Exploit:</b> ${exploitOpponentIds.length ? `${exploitOpponentIds.length} oponente(s) em até 8 Squares foram registrados como elegíveis.<br><b>Quem pode usar Exploit:</b> ${exploitOpponentNames.map(name => esc(name)).join(", ")}` : `nenhum oponente elegível foi detectado em até 8 Squares`}. A resposta será automatizada na camada Counter.</div></div></div>`
   });
   return flag;
 }
@@ -825,7 +826,7 @@ async function beginTurnGrappleEscape(combat, changes = {}) {
   await gmOrOwnerSetFlag(grappler, `${STATE_FLAG}.pendingActions`, all, { authorityActor: grappled });
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: grappled }),
-    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-unlink"></i> ${esc(grappled.name)} — Escape do Grapple</span></h3><div class="dbu-card-body"><div class="dbu-defend-guide">No início do turno, ${esc(grappled.name)} fez o Grapple Check: <b>${challengerRoll.total}</b>.<br>${esc(grappler.name)} deve responder com Strike ou Dodge. Empates favorecem o Grappler.</div><div class="dbu-card-buttons"><button type="button" data-dbua-grapple-escape="${pendingId}" data-dbua-choice="strike"><i class="fas fa-fist-raised"></i> Strike</button><button type="button" data-dbua-grapple-escape="${pendingId}" data-dbua-choice="dodge"><i class="fas fa-running"></i> Dodge</button></div></div></div>`
+    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-unlink"></i> ${esc(grappled.name)} — Escape do Grapple</span></h3><div class="dbu-card-body"><div class="dbu-defend-guide">No início do turno, ${esc(grappled.name)} fez o Grapple Check: <b>${challengerRoll.total}</b>. ${esc(challengerRoll.breakdown)}<br>${esc(grappler.name)} deve responder com Strike ou Dodge. Empates favorecem o Grappler.</div><div class="dbu-card-buttons"><button type="button" data-dbua-grapple-escape="${pendingId}" data-dbua-choice="strike"><i class="fas fa-fist-raised"></i> Strike</button><button type="button" data-dbua-grapple-escape="${pendingId}" data-dbua-choice="dodge"><i class="fas fa-running"></i> Dodge</button></div></div></div>`
   });
   globalThis.DBUAutomation?.renderCombatHud?.();
   return all[pendingId];
@@ -851,7 +852,7 @@ export async function respondGrappleEscape(actor, pendingId, choice) {
   const grappled = resolveParticipantActor(pending.challenger || {});
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="dbu-attack-roll"><div class="dbu-card-body"><div class="dbu-defend-guide"><b>Escape do Grapple:</b> ${esc(grappled?.name || "Grappled")} ${num(pending.challengerRoll?.total, 0)} vs ${esc(actor.name)} ${responseRoll.total} (${esc(pending.choice)}). <b>${escaped ? "O Grappled escapou." : "O Grapple continua."}</b></div></div></div>`
+    content: `<div class="dbu-attack-roll"><div class="dbu-card-body"><div class="dbu-defend-guide"><b>Escape do Grapple:</b> ${esc(grappled?.name || "Grappled")} ${num(pending.challengerRoll?.total, 0)} vs ${esc(actor.name)} ${responseRoll.total} (${esc(pending.choice)}). ${esc(responseRoll.breakdown)} <b>${escaped ? "O Grappled escapou." : "O Grapple continua."}</b></div></div></div>`
   });
   globalThis.DBUAutomation?.renderCombatHud?.();
   return { escaped, challengerRoll: pending.challengerRoll, responseRoll };
@@ -1088,7 +1089,7 @@ async function evaluateGrappleCheck(actor, prepared, opponent = null) {
     if (game.dice3d) await game.dice3d.showForRoll(roll, game.user, true);
     if (criticalRoll && game.dice3d) await game.dice3d.showForRoll(criticalRoll, game.user, true);
   } catch {}
-  return { formula: prepared.formula, natural, ct, critical, botch, criticalTotal: num(criticalRoll?.total, 0), total };
+  return { formula: prepared.formula, natural, ct, critical, botch, criticalTotal: num(criticalRoll?.total, 0), total, breakdown: rollBreakdown([roll, criticalRoll].filter(Boolean), total) };
 }
 
 function targetOne(context, label) {
@@ -1147,7 +1148,7 @@ async function startNativeClash(actor, targetActor, opts, pendingMeta) {
       : `<button type="button" data-dbua-grapple-clash="${clashId}" data-dbua-choice="strike"><i class="fas fa-fist-raised"></i> Strike</button><button type="button" data-dbua-grapple-clash="${clashId}" data-dbua-choice="dodge"><i class="fas fa-running"></i> Dodge</button>`;
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
-      content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text">${esc(opts.label)}</span></h3><div class="dbu-card-body"><div class="dbu-defend-guide">${esc(actor.name)}: <b>${initiatorRoll.total}</b><br>${esc(opts.note || "")}</div><div class="dbu-card-buttons">${buttons}</div></div></div>`
+      content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text">${esc(opts.label)}</span></h3><div class="dbu-card-body"><div class="dbu-defend-guide">${esc(actor.name)}: <b>${initiatorRoll.total}</b> ${esc(initiatorRoll.breakdown || "")}<br>${esc(opts.note || "")}</div><div class="dbu-card-buttons">${buttons}</div></div></div>`
     });
     return clashId;
   }

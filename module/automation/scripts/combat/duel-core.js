@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { sendRequest } from "../core/authorized-request.js";
 import { onAutomationChatRender } from "../../package.mjs";
@@ -1044,7 +1045,7 @@ const dbuDuelEscapeHandler = async event => {
               Duel Escape — ${dbuEsc(attacker.name)}
             </span>
             <span class="dbu-round-detail">
-              Impulsive ${mine.total} vs ${theirs.total} —
+              Impulsive ${mine.total} vs ${theirs.total} ${rollBreakdownHTML([mine], mine.total)}${rollBreakdownHTML([theirs], theirs.total)}
               ${
                 success
                   ? "escapou! Ataque anulado e Counter Action devolvida."

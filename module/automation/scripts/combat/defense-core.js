@@ -1,3 +1,5 @@
+import { rollBreakdown as defenseRollBreakdown, rollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
+export { defenseRollBreakdown };
 import { weatherBotchThreshold } from "../../../rules/region-environment-v093.mjs";
 import { defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
 import { duelistParryBonus093, parryingArmorBonus093 } from "../../../helpers/weapon-state.mjs";
@@ -12,33 +14,6 @@ import { SYSTEM_ID as MODULE_ID, readAutomationFlag } from "../../package.mjs";
 import { prepareTerrainShield, resolveTerrainShield } from "../maneuvers.js";
 
 
-
-export function defenseRollBreakdown(rolls, total) {
-  if (!Number.isFinite(total)) return "";
-  const parts = [];
-  let accounted = 0;
-  const addModifier = modifier => {
-    if (modifier) parts.push(`${modifier < 0 ? "−" : "+"} ${Math.abs(modifier)}`);
-  };
-  for (const roll of rolls) {
-    if (!Number.isFinite(roll.total)) return "";
-    let diceTotal = 0;
-    for (const die of roll.dice || []) {
-      for (const result of die.results || []) {
-        if (result.active === false || result.discarded) continue;
-        const value = result.count ?? result.result;
-        if (!Number.isFinite(result.result) || !Number.isFinite(value) || !Number.isInteger(die.faces)) continue;
-        parts.push(`${parts.length ? "+ " : ""}D${die.faces} = ${result.result}${value !== result.result ? ` (conta ${value})` : ""}`);
-        diceTotal += value;
-      }
-    }
-    addModifier(roll.total - diceTotal);
-    accounted += roll.total;
-  }
-  if (!parts.length) return "";
-  addModifier(total - accounted);
-  return `${parts.join(" ")} → ${total}`;
-}
 
 export function createDefenseCore(deps = {}) {
   const {
@@ -183,6 +158,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0 } = {}) {
               <span class="dbu-roll-sub">
                 Nat ${natural} · CT ${td.ct}+
               </span>
+              ${rollBreakdownHTML([roll, critRoll], total)}
             </span>
 
             <span class="dbu-roll-total">
@@ -380,6 +356,7 @@ async function dbuRollDefend(
               <span class="dbu-roll-sub">
                 Nat ${natural} · CT ${rollCT}+
               </span>
+              ${rollBreakdownHTML([roll, critRoll], total)}
             </span>
 
             <span class="dbu-roll-total">
@@ -647,7 +624,7 @@ async function dbuDefenseResult(
               : ""
           }
 
-          ${breakdown ? `<div class="dbu-defend-guide">${dbuEsc(breakdown)}</div>` : ""}
+          ${breakdown ? `<div class="dbu-defend-guide dbu-roll-breakdown">${dbuEsc(breakdown)}</div>` : ""}
 
           <div class="dbu-attack-buffs">
             <strong>

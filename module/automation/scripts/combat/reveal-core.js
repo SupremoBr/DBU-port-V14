@@ -1,3 +1,4 @@
+import { storedRollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 import { defenseRollBreakdown } from "./defense-core.js";
 import { attackForCombinationTarget, rollCombination } from "./combination.js";
 import { resolveUrgentWound } from "../intervene.js";
@@ -113,7 +114,7 @@ function dbuWoundDisplay(attack) {
   };
 }
 
-function dbuAttackRevealHTML(attack) {
+function dbuAttackRevealHTML(attack, reveal) {
   const wound = dbuWoundDisplay(attack);
   const strikeTags = [
     attack?.strikeCritical ? '<span class="dbu-crit">CRIT</span>' : "",
@@ -133,6 +134,7 @@ function dbuAttackRevealHTML(attack) {
         <span class="dbu-roll-sub">
           Nat ${Number(attack?.strikeNatural || 0)}${attack?.targetingBonus ? ` · Targeting System +${Number(attack.targetingAdjustment ?? attack.targetingBonus)} natural` : ""} · CT ${Number(attack?.strikeCT || 10)}+ · Botch ${Number(attack?.strikeBotchThreshold || 0) === 0 ? "OFF" : `1-${Number(attack?.strikeBotchThreshold || 1)}`}${attack.pinpointInsight ? ` · Pinpoint ignora ${attack.pinpointInsight} Soak` : ""}
         </span>
+        ${reveal ? storedRollBreakdownHTML([reveal.strikeRollData, reveal.strikeCritRollData, reveal.strikeExtraRollData], attack.strikeTotal) : ""}
         ${strikeTags}
       </span>
       <span class="dbu-roll-total">${Number(attack?.strikeTotal || 0)}</span>
@@ -146,6 +148,7 @@ function dbuAttackRevealHTML(attack) {
           Nat ${Number(attack?.woundNatural || 0)} · CT ${Number(attack?.woundCT || 10)}+${Number(attack?.wager || 0) > 0 ? ` · Wager +${Number(attack.wager)}` : ""} · Botch ${Number(attack?.woundBotchThreshold || 0) === 0 ? "OFF" : `1-${Number(attack?.woundBotchThreshold || 1)}`}
         </span>
         ${wound.bonus ? `<span class="dbu-roll-sub">${Number(attack.woundTotal || 0)} + ${wound.bonus} Combination</span>` : ""}
+        ${reveal ? storedRollBreakdownHTML([reveal.woundRollData, reveal.woundCritRollData, reveal.woundExtraRollData], wound.total) : ""}
         ${woundTags}
       </span>
       <span class="dbu-roll-total" data-dbu-wound-total>${wound.total}</span>
@@ -163,7 +166,7 @@ function restoreRevealedCard(message, root) {
     const native = document.createElement("div");
     if (reveal?.revealed) native.innerHTML = reveal.revealedHtml || "";
     if (!attack.sealedRoll && Number.isFinite(attack.strikeTotal)) {
-      results.innerHTML = dbuAttackRevealHTML(attack);
+      results.innerHTML = dbuAttackRevealHTML(attack, reveal?.revealed ? reveal : null);
     } else {
       const rows = native.querySelectorAll(".dbu-roll-row");
       if (rows.length) results.replaceChildren(...rows);
@@ -211,6 +214,11 @@ async function dbuRevealNativeAttackMessage(attack) {
       );
       const total = woundRow?.querySelector(".dbu-roll-total");
       if (total) total.textContent = String(Number(attack.woundTotal));
+      const main = woundRow?.querySelector(".dbu-roll-main");
+      main?.querySelector(".dbu-roll-breakdown")?.remove();
+      main?.insertAdjacentHTML("beforeend", storedRollBreakdownHTML(
+        [reveal.woundRollData, reveal.woundCritRollData, reveal.woundExtraRollData], reveal.woundTotal
+      ));
       reveal.revealedHtml = wrapper.innerHTML;
     } catch (error) {
       console.warn("DBU | Não consegui sincronizar Wound no reveal nativo:", error);
@@ -345,7 +353,8 @@ async function dbuGMRevealCombatResults(messageId) {
         state.text = outcome.name + (Number.isFinite(outcome.total) ? " " + outcome.total : "") + " · " + (outcome.success ? "Sucesso" : "Impacto");
         const combination = attack.combinationTargets?.[actorId];
         if (combination) {
-          state.text += ` · Combination: ${combination.totals.join(", ")} vs ${combination.defenseScore} · Wound ${attackForCombinationTarget(attack, actorId).woundTotal} (+${combination.bonus})`;
+          const strikes = combination.totals.map((total, index) => combination.breakdowns?.[index] || total);
+          state.text += ` · Combination: ${strikes.join(" / ")} vs ${combination.defenseScore} · Wound ${attackForCombinationTarget(attack, actorId).woundTotal} (+${combination.bonus})`;
         }
       }
       if (defender && state.hiddenOutcome) {
@@ -385,10 +394,9 @@ async function dbuGMRevealCombatResults(messageId) {
     wrapper.innerHTML = String(message.content || "");
 
     const secretResults = wrapper.querySelector("[data-dbu-secret-attack-results]");
-    if (secretResults) secretResults.innerHTML = dbuAttackRevealHTML(attack);
-
     const unified = message.getFlag("world", "dbuUnifiedAttackCard");
     const reveal = secret?.reveal || (unified ? message.getFlag(DBU_SYSTEM_ID, "attackReveal") : null);
+    if (secretResults) secretResults.innerHTML = dbuAttackRevealHTML(attack, reveal);
     if (reveal && secretResults) {
       const nativeCard = document.createElement("div");
       nativeCard.innerHTML = reveal.revealedHtml || "";

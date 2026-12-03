@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { SYSTEM_ID as MODULE_ID, readAutomationFlag } from "../package.mjs";
@@ -607,7 +608,7 @@ export async function terrainLift(context = {}) {
       <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-mountain"></i> ${esc(actor.name)} — Terrain Lift</span></h3>
       <div class="dbu-card-body">
         <div class="dbu-attack-meta"><span class="dbu-meta-chip">${inCombat ? "1/Round" : "Fora de Encounter · limite/Round livre"}</span><span class="dbu-meta-chip">Instant</span><span class="dbu-meta-chip">0 KP</span><span class="dbu-meta-chip">Standard Environment</span></div>
-        <div class="dbu-roll-row"><span class="dbu-roll-label">${esc(attributeLabel)} Ability Check</span><span class="dbu-roll-main"><code class="dbu-roll-formula">1d10 + ${esc(score)}</code><span class="dbu-roll-sub">Hardness ${esc(hardness)} · TN ${esc(targetNumber)}</span></span><span class="dbu-roll-total">${esc(total)}</span></div>
+        <div class="dbu-roll-row"><span class="dbu-roll-label">${esc(attributeLabel)} Ability Check</span><span class="dbu-roll-main"><code class="dbu-roll-formula">1d10 + ${esc(score)}</code><span class="dbu-roll-sub">Hardness ${esc(hardness)} · TN ${esc(targetNumber)}</span>${rollBreakdownHTML([roll], total)}</span><span class="dbu-roll-total">${esc(total)}</span></div>
         <div class="dbu-attack-buffs">${
           success
             ? `<strong>SUCESSO.</strong> ${esc(selection.label)} levantado${selection.sourceType === "ground" ? " · 1 Square" : ""}. Shield automático inicial: <strong>${esc(5 * hardness)}</strong>.`

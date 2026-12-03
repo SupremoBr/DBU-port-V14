@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { ragingBotch } from "../../rules/states-v093.mjs";
 
@@ -82,7 +83,7 @@ export async function rollHudClash(actor, token) {
   }
   const total = roll.total + (critical?.total || 0) - botch;
   const flavor = `<div class="dbu-attack-roll"><b>${esc(label)} — ${esc(actor.name)}</b>
-    <p>Bônus da ficha ${base} · Ajuste extra ${extra}${critical ? ` · Crítico +${critical.total}` : ""}${botch ? ` · Botch −${botch}` : ""} · Resultado ${total}</p></div>`;
+    <p>Bônus da ficha ${base} · Ajuste extra ${extra}${critical ? ` · Crítico +${critical.total}` : ""}${botch ? ` · Botch −${botch}` : ""} · Resultado ${total}</p>${rollBreakdownHTML([roll, critical], total)}</div>`;
   return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor, token }), flavor,
     rolls: [roll, critical].filter(Boolean) });
 }

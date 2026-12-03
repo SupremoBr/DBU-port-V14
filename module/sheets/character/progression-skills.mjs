@@ -1,3 +1,4 @@
+import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { skillAttribute } from "../../helpers/skill-attributes.mjs";
 import { uniqueSkillPassives093 } from "../../rules/unique-abilities-v093.mjs";
 import { stateLevel, ragingBotch } from "../../rules/states-v093.mjs";
@@ -448,6 +449,7 @@ export const progressionSkillsMethods = {
           <span class="dbu-roll-main">
             <code class="dbu-roll-formula">1d10+${bonus}</code>
             <span class="dbu-roll-sub">Nat ${nat !== rawNat ? `${rawNat}→${nat} (Genius Designer)` : nat}${unique.critical ? ` · CT ${criticalTarget}+` : ""}</span>${resultTag}
+            ${rollBreakdownHTML([roll, critRoll], finalTotal)}
           </span>
           <span class="dbu-roll-total">${finalTotal}</span>
         </div>
