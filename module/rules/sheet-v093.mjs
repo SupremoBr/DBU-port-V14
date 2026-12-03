@@ -1,3 +1,4 @@
+import { chaosDieView093, rollChaosDie093 } from "./chaos-die-v093.mjs";
 import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
@@ -222,6 +223,13 @@ export function installRulesSheet093(Sheet) {
         }
       } finally { button.disabled = false; }
     });
+    html.on('click', '[data-rules093-chaos-die]', async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        if (!(await rollChaosDie093(this.actor))) warn('Chaos Die disponível uma vez no seu turno para o dono da ficha que resolve a rolagem.');
+      } finally { button.disabled = false; }
+    });
     html.on('click', '[data-rules093-pressure]', async event => {
       const button = event.currentTarget;
       button.disabled = true;
@@ -293,6 +301,7 @@ export function installRulesSheet093(Sheet) {
   wrap('getData', async function(original, ...args) {
     const context = await original(...args);
     context.racialResources093 = racialResourceView093(this.actor);
+    context.chaosDie093 = chaosDieView093(this.actor);
     context.racialTrackerTraits = racialTrackerTraits093(this.actor.system, context.characterTraits);
     context.canEditAttackVisual = context.editable && !!game.dbu?.automation?.editAttackVisual;
     context.canEditTransformationToken = context.editable && !!game.dbu?.automation?.editTransformationToken;

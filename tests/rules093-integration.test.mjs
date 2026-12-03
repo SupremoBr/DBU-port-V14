@@ -1008,3 +1008,70 @@ test('Internalized Chaos requires the factor and occupies a Form slot', () => {
   assert.equal(transformationCanActivate093(actor, [nullStage]).ok, true);
   assert.equal(transformationCanActivate093(actor, [nullStage, { active: true, transformationType: 'form_alternate' }]).ok, false);
 });
+
+test('Chaos Die prompts the active owner once, applies all six outcomes and expires at turn change', async () => {
+  const { addChaosDieBonuses093, chaosDieView093, rollChaosDie093, updateChaosDieTurn093 } =
+    await import('../module/rules/chaos-die-v093.mjs');
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'majin', tier: 3, baseTier: 2,
+    transformations: [{ catalogKey: 'r093_pure_form_pure_form', active: true }]
+  });
+  actor.isOwner = true;
+  actor.testUserPermission = user => user.id === 'owner';
+  const owner = { id: 'owner', isGM: false, active: true };
+  const gm = { id: 'gm', isGM: true, active: true };
+  const old = { user: game.user, users: game.users, Roll: globalThis.Roll, ChatMessage: globalThis.ChatMessage, confirm: DialogStub.confirm };
+  let prompts = 0, rolls = 0, messages = 0;
+  globalThis.ChatMessage = { getSpeaker: () => ({}) };
+  globalThis.Roll = class {
+    async evaluate() { this.total = 4; rolls++; return this; }
+    async toMessage() { messages++; }
+  };
+  DialogStub.confirm = async () => { prompts++; return true; };
+  const combatant = { actor, id: 'maj' };
+  const combat = { id: 'combat-chaos', round: 1, turn: 0, combatant, combatants: new Map([[combatant.id, combatant]]) };
+  try {
+    game.users = [gm, owner];
+    game.user = gm;
+    await updateChaosDieTurn093(combat);
+    assert.equal(prompts, 0);
+    game.user = owner;
+    await updateChaosDieTurn093(combat);
+    await updateChaosDieTurn093(combat);
+    assert.equal(prompts, 1);
+    assert.equal(rolls, 1);
+    assert.equal(messages, 1);
+    assert.equal(await rollChaosDie093(actor, combat), false);
+    assert.equal(chaosDieView093(actor, combat).result, 4);
+
+    const expected = [
+      { defense: -2, soak: -2 }, { strike: -2, wound: -2 }, { surgency: 6 },
+      { fo: 3, ma: 3 }, { ag: 3, te: 3 }, { strike: 3, dodge: 3, wound: 3, soak: 3 }
+    ];
+    for (const [index, result] of expected.entries()) {
+      actor.system.rules093State.chaosDie.die = index + 1;
+      const bonuses = {};
+      addChaosDieBonuses093(bonuses, actor, 3, 2, combat);
+      assert.deepEqual(bonuses, result);
+    }
+    actor.system.transformations[0].masteryLevel = 3;
+    const mastered = {};
+    addChaosDieBonuses093(mastered, actor, 3, 2, combat);
+    assert.equal(mastered.soak, 6);
+
+    combat.previous = { combatantId: combatant.id };
+    combat.turn = 1;
+    combat.combatant = { id: 'next', actor: { uuid: 'Actor.next', system: {} } };
+    await updateChaosDieTurn093(combat);
+    assert.equal(actor.system.rules093State.chaosDie, null);
+    const expired = {};
+    addChaosDieBonuses093(expired, actor, 3, 2, combat);
+    assert.deepEqual(expired, {});
+  } finally {
+    game.user = old.user;
+    game.users = old.users;
+    globalThis.Roll = old.Roll;
+    globalThis.ChatMessage = old.ChatMessage;
+    DialogStub.confirm = old.confirm;
+  }
+});

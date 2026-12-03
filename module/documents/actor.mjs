@@ -11,6 +11,7 @@ import { PROFILES_093 } from "../rules/profiles-v093.mjs";
 import { uses093 } from "../rules/v093.mjs";
 import { racialSaves093, racialLife093, applyRacial093, applyCatalogPassives093, applyRacialAttribute093, canChooseSurgencyAttribute093, ignoresSaiyanPenalties093 } from "../rules/runtime-v093.mjs";
 import { applyRacialResources093, applyResilienceSave093, racialResourceBonuses093 } from "../rules/racial-resources-v093.mjs";
+import { addChaosDieBonuses093 } from "../rules/chaos-die-v093.mjs";
 import { isNullStage093 } from "../rules/majin-transformations-v093.mjs";
 import { racialPassiveBonuses093 } from "../rules/racial-passives-v093.mjs";
 import { adversaryBenefits093, isAdversary093 } from "../rules/adversaries-v093.mjs";
@@ -289,6 +290,7 @@ export class DBUActor extends Actor {
 
     // ---- Attribute Modifiers (with transformations, auras, buffs) ----
     const racialBonuses = racialPassiveBonuses093(system, tier, baseTier);
+    addChaosDieBonuses093(racialBonuses, this, tier, baseTier);
     this._calculateAttributeModifiers(system, tier);
     applyRacialAttribute093(system, tier, racialBonuses);
 

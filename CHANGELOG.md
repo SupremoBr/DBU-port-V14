@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.80] — Chaos Die
+
+- Pure Form e Internalized Chaos oferecem Chaos Die ao dono da ficha no início do turno e pelo botão em Traits. Os efeitos do d6 entram nos cálculos do personagem até o fim do turno.
+
 ## [1.0.12-rules093-alpha.79] — Chaotic Majin e Pure Form
 
 - Adiciona Internalized Chaos ao catálogo para Majins com Chaotic Majin. O estágio nulo ocupa a vaga de Form, com Tenacity +1(T) e sem bônus gerais de Form.
