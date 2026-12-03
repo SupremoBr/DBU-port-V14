@@ -5038,6 +5038,29 @@
   color: var(--text-muted);
 }
 
+.dbu-old.sheet input[data-unique-tp-adjustment] {
+  display: block;
+  width: 6rem;
+  max-width: 100%;
+  min-height: 2rem;
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: #293544;
+  border: 1px solid #70869b;
+  border-radius: 4px;
+  color: var(--text-primary);
+}
+
+.dbu-old.sheet input[data-unique-tp-adjustment]::placeholder {
+  color: #b9c6d4;
+  opacity: 1;
+}
+
+.dbu-old.sheet input[data-unique-tp-adjustment]:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
 .dbu-old.sheet .unique-cost-row {
   display: flex;
   justify-content: space-between;

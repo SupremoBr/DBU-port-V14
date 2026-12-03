@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.75] — contraste no ajuste de TP
+
+- O campo Ajuste de TP em Habilidades Únicas ganhou fundo próprio, borda visível e foco de teclado.
+
 ## [1.0.12-rules093-alpha.74] — cálculo no resultado de defesa
 
 - Os cards de Dodge, Parry e Power Flare mostram os dados e modificadores que compõem o total da defesa depois da revelação.
