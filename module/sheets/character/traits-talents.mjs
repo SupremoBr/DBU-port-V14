@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { racialTraitIdsWithPureForm093 } from "../../rules/majin-transformations-v093.mjs";
 import { hasVersatileDemonChoice093 } from "../../rules/racial-tracker-v093.mjs";
 import { roundPools093 } from "../../rules/actions-v093.mjs";
@@ -686,20 +687,18 @@ export const traitsTalentsMethods = {
   async _onDeleteTrait(event) {
     event.preventDefault();
     const traitId = event.currentTarget.dataset.traitId;
-    if (!traitId) return;
-    // Read from _source: derived racialTraits may be filtered/swapped
-    // (Shapeshift exchange, OSF possession) — persisting it would lose traits.
-    const traits = foundry.utils.deepClone(this.actor._source.system.racialTraits || []);
-    const index = traits.indexOf(traitId);
-    if (index > -1) {
-      const traitsById = getRacialCatalogIndex(CONFIG.DBU?.racialTraitsCatalog).byId;
-      const traitName = traitsById.get(traitId)?.name || "Racial Trait";
-      if (!(await this._confirmDelete("Racial Trait", traitName))) return;
-      traits.splice(index, 1);
-      const options = foundry.utils.deepClone(this.actor.system.racialOptionSelections || {});
-      delete options[traitId];
-      await this.actor.update({ "system.racialTraits": traits, "system.racialOptionSelections": options });
-    }
+    // Derived racial traits may be filtered or swapped by another effect.
+    const readRows = () => this.actor._source.system.racialTraits || [];
+    if (!traitId || !readRows().includes(traitId)) return;
+    const name = getRacialCatalogIndex(CONFIG.DBU?.racialTraitsCatalog).byId.get(traitId)?.name || "Racial Trait";
+    await deleteConfirmedRow(this, "racialTraits", id => id === traitId, "Racial Trait", name, {
+      readRows,
+      extraUpdates: () => {
+        const options = foundry.utils.deepClone(this.actor.system.racialOptionSelections || {});
+        delete options[traitId];
+        return { "system.racialOptionSelections": options };
+      }
+    });
   },
 
   async _onTraitOptionSelect(event) {
@@ -1246,15 +1245,9 @@ export const traitsTalentsMethods = {
   async _onDeleteTalent(event) {
     event.preventDefault();
     const talentId = event.currentTarget.dataset.talentId;
-    if (!talentId) return;
-    const talents = foundry.utils.deepClone(this.actor.system.talents || []);
-    const index = talents.indexOf(talentId);
-    if (index > -1) {
-      const talentName = (CONFIG.DBU?.talentsCatalog || []).find(t => t.id === talentId)?.name || talentId;
-      if (!(await this._confirmDelete("Talent", talentName))) return;
-      talents.splice(index, 1);
-      await this.actor.update({ "system.talents": talents });
-    }
+    if (!talentId || !this.actor.system.talents?.includes(talentId)) return;
+    const name = (CONFIG.DBU?.talentsCatalog || []).find(t => t.id === talentId)?.name || talentId;
+    await deleteConfirmedRow(this, "talents", id => id === talentId, "Talent", name);
   },
 
   _onTalentCategoryFilter(event) {

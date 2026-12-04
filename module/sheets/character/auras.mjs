@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 
 
 /** Character sheet domain: auras. Methods run with the sheet as this. */
@@ -230,14 +231,10 @@ export const aurasMethods = {
   async _onDeleteAura(event) {
     event.preventDefault();
     if (event.currentTarget.closest('.gained-ability')) return;
-    const auraId = Number(event.currentTarget.dataset.auraId);
-    const auras = foundry.utils.deepClone(this.actor.system.signatureAuras || []);
-    const idx = auras.findIndex(a => a.id === auraId);
-    if (idx > -1) {
-      if (!(await this._confirmDelete("Aura", auras[idx].name))) return;
-      auras.splice(idx, 1);
-      await this.actor.update({ "system.signatureAuras": auras });
-    }
+    const id = Number(event.currentTarget.dataset.auraId);
+    const matches = entry => entry.id === id;
+    const row = this.actor.system.signatureAuras?.find(matches);
+    if (row) await deleteConfirmedRow(this, "signatureAuras", matches, "Aura", row.name);
   },
 
   async _onToggleAura(event) {

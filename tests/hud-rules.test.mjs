@@ -40,16 +40,27 @@ test('clicking skip turn from the HUD advances exactly once while a click is pen
     id: 'fight', round: 1, turn: 0, started: true, combatant: current, combatants: [current],
     nextTurn() { advances++; return new Promise(resolve => { finish = resolve; }); }
   } };
-  let click;
-  const button = { dataset: { dbuHudAction: 'skip-turn' }, isConnected: true,
-    addEventListener(event, fn) { click = fn; } };
-  attachHudListeners({ querySelectorAll: () => [button], querySelector: () => null }, actor, null);
+  let button;
+  const createButton = () => ({
+    dataset: { dbuHudAction: 'skip-turn' }, disabled: false,
+    addEventListener(_event, fn) { this.click = fn; },
+    setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; }
+  });
+  const root = { querySelectorAll: () => [button], querySelector: () => null };
+  button = createButton();
+  attachHudListeners(root, actor, null);
   const event = { preventDefault() {}, stopPropagation() {} };
-  const pending = click(event);
-  await click(event);
+  const pending = button.click(event);
+  assert.equal(button['aria-busy'], 'true');
+  button = createButton();
+  attachHudListeners(root, actor, null);
+  await button.click(event);
+  assert.equal(button['aria-busy'], 'true');
   assert.equal(advances, 1);
   finish();
   await pending;
+  assert.equal(button['aria-busy'], undefined);
   assert.equal(button.disabled, false);
 });
 
@@ -63,7 +74,7 @@ test('clicking the weather badge shows the character’s effective weather tier'
   let click;
   const button = {
     dataset: { dbuHudAction: 'weather-details' },
-    isConnected: true,
+    disabled: false,
     addEventListener(_event, handler) { click = handler; }
   };
   attachHudListeners({ querySelectorAll: () => [button], querySelector: () => null }, actor, null);

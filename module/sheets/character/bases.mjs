@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 
 
 /** Character sheet domain: bases. Methods run with the sheet as this. */
@@ -73,12 +74,10 @@ export const basesMethods = {
 
   async _onDeleteBase(event) {
     event.preventDefault();
-    const index = Number(event.currentTarget.dataset.baseIndex);
-    const bases = foundry.utils.deepClone(this.actor.system.bases || []);
-    if (!(index >= 0 && index < bases.length)) return;
-    if (!(await this._confirmDelete("Base", bases[index].name))) return;
-    bases.splice(index, 1);
-    await this.actor.update({ "system.bases": bases });
+    const row = this.actor.system.bases?.[Number(event.currentTarget.dataset.baseIndex)];
+    if (!row) return;
+    const id = row.id;
+    await deleteConfirmedRow(this, "bases", entry => entry.id === id, "Base", row.name);
   },
 
   async _onBaseField(event) {

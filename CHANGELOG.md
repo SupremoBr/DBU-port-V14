@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.86] — exclusão segura e navegação no HUD
+
+- A confirmação de exclusão relê a lista da ficha e remove a entrada pelo ID, preservando as edições feitas enquanto o diálogo estava aberto.
+- O HUD atualiza os blocos que mudaram e recupera foco, rolagem e detalhes abertos ao substituir um painel. Uma ação em andamento continua protegida contra cliques repetidos durante a atualização.
+
 ## [1.0.12-rules093-alpha.85] — Prelúdio e Scaling no menu de transformação
 
 - O menu permite escolher Prelúdio e Higher Scales antes de transformar e atualiza a prévia de Tier e Stress.

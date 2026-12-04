@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { masteryLimit093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -48,13 +49,10 @@ export const transformationStateMethods = {
   async _onDeleteTransformation(event) {
     event.preventDefault();
     if (event.currentTarget.closest('.gained-ability')) return;
-    const transIndex = Number(event.currentTarget.dataset.transIndex);
-    const trans = foundry.utils.deepClone(this.actor.system.transformations || []);
-    if (transIndex >= 0 && transIndex < trans.length) {
-      if (!(await this._confirmDelete("Transformation", trans[transIndex].name))) return;
-      trans.splice(transIndex, 1);
-      await this.actor.update({ "system.transformations": trans });
-    }
+    const row = this.actor.system.transformations?.[Number(event.currentTarget.dataset.transIndex)];
+    if (!row) return;
+    const id = row.id;
+    await deleteConfirmedRow(this, "transformations", entry => entry.id === id, "Transformation", row.name);
   },
 
   async _onTransformationFieldChange(event) {

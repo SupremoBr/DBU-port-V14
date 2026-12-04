@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { warriorOfTwoWorldsWound093 } from "../../rules/runtime-v093.mjs";
@@ -614,14 +615,10 @@ export const techniquesMethods = {
   async _onDeleteTechnique(event) {
     event.preventDefault();
     if (event.currentTarget.closest('.gained-ability')) return;
-    const techId = Number(event.currentTarget.dataset.techniqueId);
-    const techs = foundry.utils.deepClone(this.actor.system.signatureTechniques || []);
-    const idx = techs.findIndex(t => t.id === techId);
-    if (idx > -1) {
-      if (!(await this._confirmDelete("Signature Technique", techs[idx].name))) return;
-      techs.splice(idx, 1);
-      await this.actor.update({ "system.signatureTechniques": techs });
-    }
+    const id = Number(event.currentTarget.dataset.techniqueId);
+    const matches = entry => entry.id === id;
+    const row = this.actor.system.signatureTechniques?.find(matches);
+    if (row) await deleteConfirmedRow(this, "signatureTechniques", matches, "Signature Technique", row.name);
   },
 
   async _onTechniqueFieldChange(event) {

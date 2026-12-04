@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { mutationSkillRollBonus093 } from "../../rules/racial-passives-v093.mjs";
 import { skillAttribute } from "../../helpers/skill-attributes.mjs";
@@ -503,16 +504,16 @@ export const progressionSkillsMethods = {
 
   async _onDeleteProgressionRow(event) {
     event.preventDefault();
-    const index = Number(event.currentTarget.dataset.index);
-    const baseRows = (this.actor.system.progressionRows && this.actor.system.progressionRows.length > 0)
-      ? this.actor.system.progressionRows
-      : (CONFIG.DBU?.progressionRows || []);
-    const rows = foundry.utils.deepClone(martialProgressionRows(this.actor.system, baseRows));
-    if (index >= 0 && index < rows.length) {
-      if (usesPathToPower(this.actor.system) && rows[index].level === 1 && martialRowLevel(rows[index])) return;
-      if (!(await this._confirmDelete("Progression Row", `Level ${rows[index].level ?? "?"} row`))) return;
-      rows.splice(index, 1);
-      await this.actor.update({ "system.progressionRows": rows });
-    }
+    const readRows = () => {
+      const system = this.actor.system;
+      const rows = system.progressionRows?.length ? system.progressionRows : CONFIG.DBU?.progressionRows || [];
+      return martialProgressionRows(system, rows);
+    };
+    const canRemove = row => !(usesPathToPower(this.actor.system) && row.level === 1 && martialRowLevel(row));
+    const row = readRows()[Number(event.currentTarget.dataset.index)];
+    if (!row || !canRemove(row)) return;
+    const id = row.id;
+    await deleteConfirmedRow(this, "progressionRows", entry => entry.id === id && canRemove(entry),
+      "Progression Row", `Level ${row.level ?? "?"} row`, { readRows });
   },
 };

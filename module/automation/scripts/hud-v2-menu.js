@@ -76,7 +76,7 @@ function effectText(effect) {
   return template.content.textContent;
 }
 
-function ruleEntry(entry) {
+function ruleEntry(entry, group) {
   const parts = [
     entry.prerequisites ? `Pré-requisitos: ${entry.prerequisites}` : "",
     entry.description,
@@ -89,8 +89,8 @@ function ruleEntry(entry) {
     ])
   ].filter(text => text?.trim());
   const name = entry.name || entry.id;
-  return `<div class="dbua-v2-rule-entry" data-dbu-share-scope data-dbu-share-source="${esc(entry.source)}">
-    <details><summary>${esc(name)}</summary>
+  return `<div class="dbua-v2-rule-entry" data-hud-rule="${esc(group)}:${esc(entry.id || name)}" data-dbu-share-scope data-dbu-share-source="${esc(entry.source)}">
+    <details data-hud-rule="${esc(group)}:${esc(entry.id || name)}"><summary>${esc(name)}</summary>
       ${parts.length ? parts.map(text => `<p data-dbu-share-text>${esc(text)}</p>`).join("") : "<p>Sem descrição cadastrada.</p>"}
     </details>
     ${parts.length ? ruleShareButton(name) : ""}
@@ -104,7 +104,7 @@ function uniqueHudEntries(actor) {
   const abilities = context.characterUniques ?? (actor.system.uniqueAbilities || []).map(ability =>
     ({ ...ability, data: catalog[ability.abilityKey] }));
   return abilities.filter(ability => ability.data).map(ability => ({
-    name: ability.data.name, source: ability.data.source,
+    id: ability.isGained ? ability.abilityKey : ability.id, name: ability.data.name, source: ability.data.source,
     description: [
       [ability.data.actionCost, ability.kpEffective == null ? ability.data.kpCost : `${ability.kpEffective} KP`].filter(Boolean).join(' · '),
       ability.data.effect
@@ -125,12 +125,12 @@ function hudRulePanel(actor, tab) {
     { label: "Traços", type: "traits", entries: prepareCharacterTraits(system) },
     { label: "Talentos", type: "talents", entries: prepareCharacterTalents(system) }
   ];
-  return `<section class="dbua-v2-panel dbua-v2-rules-panel" id="dbua-v2-action-panel" aria-label="${title}">
+  return `<section class="dbua-v2-panel dbua-v2-rules-panel" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="${tab}" aria-label="${title}">
     <div class="dbua-v2-panel-head"><strong>${title}</strong><span>${esc(actor.name)}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu" aria-label="Fechar menu"><i class="fas fa-times" aria-hidden="true"></i></button></div>
     <div class="dbua-v2-rules-body${unique ? " dbua-v2-unique-body" : ""}">
       ${groups.map(({ label, type, entries }) => `<section>${label ? `<h3>${label}</h3>` : ""}
-        ${(type && uses093(system) ? applyCatalogDescriptions(actor, type, entries) : entries).map(ruleEntry).join("")
+        ${(type && uses093(system) ? applyCatalogDescriptions(actor, type, entries) : entries).map(entry => ruleEntry(entry, type || tab)).join("")
           || '<p class="dbua-v2-empty">Nenhuma entrada na ficha.</p>'}
       </section>`).join("")}
     </div>
@@ -158,12 +158,12 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
        aria-label="${favorite?"Remover dos":"Adicionar aos"} favoritos">${favorite?"★":"☆"}</button>`}
     </div>`;
   }).join("");
-  return `<section class="dbua-v2-panel${reference ? " dbua-v2-reference-panel" : ""}" aria-label="${esc(name)}" id="dbua-v2-action-panel">
+  return `<section class="dbua-v2-panel${reference ? " dbua-v2-reference-panel" : ""}" aria-label="${esc(name)}" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="${esc(tab)}">
     <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu"><i class="fas fa-times"></i></button></div>
     <div class="dbua-v2-panel-body">
       <div class="dbua-v2-list">${items || (reference ? '<div class="dbua-v2-empty">Nenhuma manobra visível. Confira as preferências do HUD.</div>' : '<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>')}</div>
-      <aside class="dbua-v2-detail"${reference ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
+      <aside class="dbua-v2-detail" data-hud-scroll-item="${esc(active?.id)}"${reference ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
         <div class="dbua-v2-detail-heading"><i class="${esc(active.icon)}"></i><div><b>${esc(active.label)}</b>
         <small>${esc(active.mode)} · <span${reference ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
         ${reference ? ruleShareButton(active.label) : ""}</div>

@@ -470,6 +470,10 @@
   outline-offset: 1px;
 }
 
+.dbua-hud-v2 button[aria-busy="true"] {
+  cursor: progress;
+}
+
 @media (max-width: 620px) {
   .dbua-hud-v2 .dbua-v2-dock-row {
     grid-template-columns: minmax(0, 1fr);

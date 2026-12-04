@@ -1,3 +1,4 @@
+import { invalidateHudRegion, refreshHudRegions, rememberHudRegions } from "./hud-render-state.js";
 import { specialManeuvers093 } from "../../rules/special-maneuvers-v093.mjs";
 import { hudPreference as setting, migrateHudPreferences, registerPlayerPreferences, saveHudPreferences } from "./core/player-preferences.js";
 import { dbuPayKiAndCapacity } from "./core/resources.js";
@@ -47,6 +48,9 @@ const state = {
   relevantActorIds: new Set(),
   hooks: {}
 };
+
+const boundHudControls = new WeakSet();
+const pendingHudActions = new Set();
 
 let settingsPrepared = false;
 let settingsRegistered = false;
@@ -462,8 +466,8 @@ function hudContent(actor, token) {
 
   const favoriteIds=favoritesForHud(actor,token);
   return `<section id="${HUD_ID}" class="dbu-combat-hud dbua-hud-v2" data-actor-id="${esc(actor.id)}" data-token-id="${esc(token?.id||"")}"
-      aria-label="DBU Automation — HUD DBZ 2.0">
-    <aside class="dbu-hud-player-card" ${placementAttrs("combatHudVitals",{anchor:"top-left",x:72,y:82,scale:100,opacity:100})}>
+      data-dbu-hud-subject="${esc(actorIdentity(actor, token))}" aria-label="DBU Automation — HUD DBZ 2.0">
+    <aside class="dbu-hud-player-card" data-dbu-hud-region="vitals" ${placementAttrs("combatHudVitals",{anchor:"top-left",x:72,y:82,scale:100,opacity:100})}>
       <button type="button" class="dbu-hud-drag-handle" data-dbu-hud-drag="vitals" title="Arrastar bloco de recursos">
       <i class="fas fa-grip-lines"></i></button>
       <button type="button" class="dbu-hud-identity" data-dbu-hud-action="sheet" title="Abrir ficha">
@@ -511,7 +515,7 @@ function hudContent(actor, token) {
         <div class="dbu-hud-allies-list">${allies}</div>
       </div>`:""}
     </aside>
-    ${independentAllies?`<aside class="dbu-hud-allies-panel dbua-v2-allies-floating"
+    ${independentAllies?`<aside class="dbu-hud-allies-panel dbua-v2-allies-floating" data-dbu-hud-region="allies"
       ${placementAttrs("combatHudAllies",{anchor:"top-left",x:72,y:325,scale:100,opacity:100})}
       aria-label="Vida dos aliados — painel independente">
       <div class="dbua-v2-allies-floating-header">
@@ -526,7 +530,7 @@ function hudContent(actor, token) {
       <div class="dbu-hud-allies-list">${allies}</div>
     </aside>`:""}
 
-    <div class="dbu-hud-dock${pressureActions.length ? " dbua-pressure-dock" : ""}">
+    <div class="dbu-hud-dock${pressureActions.length ? " dbua-pressure-dock" : ""}" data-dbu-hud-region="dock">
       ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,selected:state.hudSelected,favorites:favoriteIds,pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
         if (entry.id === "aura" && uses093(actor.system)) return false;
         if (entry.id === "defend") return pendingActions.some(row => row.type === "defense");
@@ -540,7 +544,7 @@ function hudContent(actor, token) {
           movement: def.movement, attacking: def.attacking, allowPinnedEscape: def.allowPinnedEscape,
           limitBonus: def.modifiers?.actionLimitBonus || 0, notify: false }).ok;
       }}):""}
-      <div class="dbua-v2-dock-row${dockActions ? "" : " dbua-v2-dock-row-tools-only"}" role="navigation" aria-label="Menu de combate DBU">
+      <div class="dbua-v2-dock-row${dockActions ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
         ${dockActions ? `<div class="dbua-v2-dock-tabs" style="--dbua-dock-actions:${dockActions}">
           ${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}
           ${pressureActions.map(action => `<button type="button" class="dbua-v2-tab" data-dbu-hud-action="hud-pressure-${action.source}"
@@ -648,17 +652,7 @@ async function dispatchHudAction(button, actor, token) {
   }
   if (action === "hud-select") {
     state.hudSelected = String(button.dataset.hudId || "");
-    const list = button.closest(".dbua-v2-reference-panel .dbua-v2-list");
-    const scrollTop = list?.scrollTop;
-    const hud = await renderCombatHud();
-    if (list) {
-      const newList = hud?.querySelector(".dbua-v2-reference-panel .dbua-v2-list");
-      if (newList) {
-        newList.scrollTop = scrollTop;
-        newList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-      }
-    }
-    return hud;
+    return renderCombatHud();
   }
   if (action === "hud-favorite")return toggleHudFavorite(actor,token,button.dataset.hudId);
   if (action === "hud-run")return runV2Action(button.dataset.hudId,actor,token);
@@ -731,7 +725,8 @@ async function saveHudPlacement(prefix, anchor, x, y) {
 function attachHudDrag(root, selector, prefix) {
   const panel = root.querySelector(selector);
   const handle = panel?.querySelector(`[data-dbu-hud-drag="${prefix === "combatHudVitals" ? "vitals" : "allies"}"]`);
-  if (!panel || !handle) return;
+  if (!panel || !handle || boundHudControls.has(handle)) return;
+  boundHudControls.add(handle);
 
   handle.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
@@ -745,6 +740,7 @@ function attachHudDrag(root, selector, prefix) {
     const startTop = rect.top;
     const pointerId = event.pointerId;
     panel.classList.add("dragging");
+    invalidateHudRegion(panel);
 
     // Durante o arraste usamos origem superior esquerda para que o movimento
     // continue natural mesmo quando o jogador alterou a escala do bloco.
@@ -773,7 +769,6 @@ function attachHudDrag(root, selector, prefix) {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
-      panel.classList.remove("dragging");
       try { handle.releasePointerCapture?.(pointerId); } catch {}
 
       const finalRect = panel.getBoundingClientRect();
@@ -782,8 +777,12 @@ function attachHudDrag(root, selector, prefix) {
       const anchor = `${vertical}-${horizontal}`;
       const x = horizontal === "left" ? finalRect.left : window.innerWidth - finalRect.right;
       const y = vertical === "top" ? finalRect.top : window.innerHeight - finalRect.bottom;
-      await saveHudPlacement(prefix, anchor, x, y);
-      scheduleHudRender(10);
+      try {
+        await saveHudPlacement(prefix, anchor, x, y);
+      } finally {
+        panel.classList.remove("dragging");
+        scheduleHudRender(10);
+      }
     };
 
     handle.addEventListener("pointermove", move);
@@ -792,21 +791,37 @@ function attachHudDrag(root, selector, prefix) {
   });
 }
 
+function hudActionKey(root, button) {
+  const { dbuHudAction, hudId, hudTab, standardKey } = button.dataset;
+  return JSON.stringify([root.dataset?.dbuHudSubject, dbuHudAction, hudId, hudTab, standardKey]);
+}
+
 export function attachHudListeners(root, actor, token) {
-  bindRuleSharing(root, actor);
+  if (!boundHudControls.has(root)) {
+    bindRuleSharing(root, actor);
+    boundHudControls.add(root);
+  }
   for (const button of root.querySelectorAll("[data-dbu-hud-action]")) {
+    const key = hudActionKey(root, button);
+    if (pendingHudActions.has(key)) button.setAttribute?.("aria-busy", "true");
+    if (boundHudControls.has(button)) continue;
+    boundHudControls.add(button);
     button.addEventListener("click", async event => {
       event.preventDefault();
       event.stopPropagation();
-      if (button.disabled) return;
-      button.disabled = true;
+      if (button.disabled || pendingHudActions.has(key)) return;
+      pendingHudActions.add(key);
+      button.setAttribute?.("aria-busy", "true");
       try {
         await dispatchHudAction(button, actor, token);
       } catch (error) {
         console.error("DBU HUD | Ação", error);
         ui.notifications.error(error?.message || "Erro executando ação do HUD.");
       } finally {
-        if (button.isConnected) button.disabled = false;
+        pendingHudActions.delete(key);
+        for (const control of root.querySelectorAll('[aria-busy="true"]')) {
+          if (hudActionKey(root, control) === key) control.removeAttribute?.("aria-busy");
+        }
       }
     });
   }
@@ -840,11 +855,19 @@ export async function renderCombatHud() {
     const next = wrapper.firstElementChild;
     if (!next) return null;
 
-    clearHudElement();
-    document.body.appendChild(next);
-    attachHudListeners(next, actor, token);
+    const current = document.getElementById(HUD_ID);
+    let root = next;
+    if (current?.dataset.dbuHudSubject === next.dataset.dbuHudSubject) {
+      refreshHudRegions(current, next);
+      root = current;
+    } else {
+      rememberHudRegions(next);
+      current?.remove();
+      document.body.appendChild(next);
+    }
+    attachHudListeners(root, actor, token);
     applyUiState();
-    return next;
+    return root;
   } catch (error) {
     console.error("DBU HUD | render failed:", error);
     ui.notifications?.error?.("DBU HUD: ocorreu um erro ao renderizar o HUD. Veja o console para detalhes.");

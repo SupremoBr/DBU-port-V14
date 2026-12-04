@@ -1,3 +1,4 @@
+import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { getRacialCatalogIndex } from "../../helpers/catalog-index.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { minimumUniqueKi093, uniqueAbilityOptions } from "../../rules/unique-abilities-v093.mjs";
@@ -464,14 +465,11 @@ export const uniquePowersMethods = {
   async _onDeleteUnique(event) {
     event.preventDefault();
     if (event.currentTarget.closest('.gained-ability')) return;
-    const index = Number(event.currentTarget.dataset.uniqueIndex);
-    const uniques = foundry.utils.deepClone(this.actor.system.uniqueAbilities || []);
-    if (index >= 0 && index < uniques.length) {
-      const uaName = CONFIG.DBU?.uniqueAbilitiesCatalog?.[uniques[index].abilityKey]?.name || uniques[index].abilityKey;
-      if (!(await this._confirmDelete("Unique Ability", uaName))) return;
-      uniques.splice(index, 1);
-      await this.actor.update({ "system.uniqueAbilities": uniques });
-    }
+    const row = this.actor.system.uniqueAbilities?.[Number(event.currentTarget.dataset.uniqueIndex)];
+    if (!row) return;
+    const { id, abilityKey } = row;
+    const name = CONFIG.DBU?.uniqueAbilitiesCatalog?.[abilityKey]?.name || abilityKey;
+    await deleteConfirmedRow(this, "uniqueAbilities", entry => entry.id === id, "Unique Ability", name);
   },
 
   async _onUniqueFreeToggle(event) {

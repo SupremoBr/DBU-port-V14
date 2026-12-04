@@ -207,7 +207,8 @@
     "_onDeleteBase": {
       "hash": "6e87f6f45f00ce826b2a4ca214139ba3626e1eb97aefb6d6ba31417123641d9a",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "d0695a0dee2c58d245c08802ad625e1e8163c8cefc777b1e438a3a844be4c3e5"
     },
     "_onBaseField": {
       "hash": "7c3060c4810aac5a7264d8efb7fc53dd2b0354455ae7be91654e7794c89803f5",
@@ -571,7 +572,8 @@
     "_onDeleteTrait": {
       "hash": "9a9b2b271c7344b255213612a759d3753fe2f8914bfd3a253943db57fc0679b3",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "581ce8f69e8d60717ec668cf2fa3e6662c390b7e6fd3072f353d07889bf2e793"
     },
     "_onTraitOptionSelect": {
       "hash": "125804f424df5963e76c3d50c3d1333d89739d254b587ee830df5e3bbfbe164f",
@@ -674,7 +676,8 @@
     "_onDeleteTalent": {
       "hash": "3b9310c2bd075876c89da1599f816e01cce1bb97df6d09a6ac456d703f19836f",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "df11dd4b45cd270b610c3f28fae210718bfe08effbcd9de2780db68ce2ef6e81"
     },
     "_onTalentCategoryFilter": {
       "hash": "2c54546331d0f1fe194f790e0a4f22c8fd5252ac25bdf51a645f12bf34b7ae2f",
@@ -689,7 +692,8 @@
     "_onDeleteTechnique": {
       "hash": "4fa1a8ebb64581d841482b2ff6c2e660bcd9718875436221d7c711ccabfdbe10",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "01c9a953c6605fb708b4213088815652ff03d0554cbe78d4afc16e47cc871df9"
     },
     "_onTechniqueFieldChange": {
       "hash": "9994df52ff51dd96eb146d8cda6841a2a17841fa11e6863a2288b7c73eb95a51",
@@ -752,7 +756,8 @@
     "_onDeleteAura": {
       "hash": "7870587defce9e9e98f2989922e0121fa8af8f4ae56962c5b8d6d06a4e0f1081",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "ded633348fd999f0b66083f50f2b50ba57b2df49c63cd5561cc635398a551b73"
     },
     "_onToggleAura": {
       "hash": "3a9e964c75838d406edf047ad97b106c2b183e10f3c317ebdcff8a784408cd0c",
@@ -817,7 +822,8 @@
     "_onDeleteTransformation": {
       "hash": "ecfccf56f5cb7d8fa0c75380c2d5cdd6f707d20b23dbb5ceae8a3015a90f543a",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "f40c20db2128eedf861c9b7f6e626d7c67aa6ff740ad0068c8a0715c078b79dd"
     },
     "_onTransformationFieldChange": {
       "hash": "00a31f3015d042dd59bb07a75ac61dd815d4855950fd41110f0460f60791b1f1",
@@ -965,7 +971,8 @@
     "_onDeleteUnique": {
       "hash": "e9849eb262fabb6fb28435a45196027d8684a0110e0a1b016ba89160e79f4ba9",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "ee7985320ebb8a1ffe56f7f1ffa4062f2aa7f920f73310339d48391f0ade1178"
     },
     "_onUniqueFreeToggle": {
       "hash": "6fefcb27d2c75fb181ae597b3ec974e4a06afeb5f3fe44a8450b2008f49e603e",
@@ -1027,7 +1034,7 @@
       "hash": "c72e63f62dd8908147d651dccb551563aba3ab68d2eacd20335f66bd7246cf2b",
       "length": 1,
       "async": true,
-      "rules093Hash": "ef1c163a9f582f454896ef1fce3f72f62e9e640c5afff8dbd5a2eca3b50ce7bb"
+      "rules093Hash": "e46367ca1c72a53db07ecfc98df27c625ab2ce97d2d050a69b9961673212d71a"
     },
     "_onEquipmentWornToggle": {
       "hash": "d74759b332ed443690cafa31f255420ff9be51d624381ec5a69bb951295fdfc1",
