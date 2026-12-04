@@ -1,3 +1,4 @@
+import { adventureActionsForHud, runAdventureActivity } from "../../sheets/character/adventure.mjs";
 import { invalidateHudRegion, refreshHudRegions, rememberHudRegions } from "./hud-render-state.js";
 import { specialManeuvers093 } from "../../rules/special-maneuvers-v093.mjs";
 import { hudPreference as setting, migrateHudPreferences, registerPlayerPreferences, saveHudPreferences } from "./core/player-preferences.js";
@@ -654,6 +655,13 @@ async function dispatchHudAction(button, actor, token) {
     state.hudSelected = String(button.dataset.hudId || "");
     return renderCombatHud();
   }
+  if (action === "adventure-use") {
+    const id = button.dataset.hudId;
+    if (!canControl(actor) || !adventureActionsForHud(actor).some(entry => entry.id === id && entry.activity)) {
+      return ui.notifications.warn("Esta atividade de aventura está indisponível.");
+    }
+    return runAdventureActivity(actor.sheet, id);
+  }
   if (action === "hud-favorite")return toggleHudFavorite(actor,token,button.dataset.hudId);
   if (action === "hud-run")return runV2Action(button.dataset.hudId,actor,token);
   if (action === "skip-turn") {
@@ -1224,6 +1232,12 @@ function isHudRelevantActorId(actorId) {
   return actorId === state.actorId || state.relevantActorIds?.has?.(actorId);
 }
 
+function refreshAdventureEquipment(item) {
+  if (state.hudTab !== "adventure" || !item.parent) return;
+  const actor = item.parent;
+  if (tokenIdentity(actor) ? state.relevantActorKeys.has(actorIdentity(actor)) : actor.id === state.actorId) scheduleHudRender(80);
+}
+
 function removeOldHooks() {
   const old = globalThis.DBU_COMBAT_HUD_AUTOMATION;
   for (const [hook, id] of Object.entries(old?.hooks || {})) {
@@ -1262,6 +1276,9 @@ export function initializeCombatHudAutomation() {
     updateToken: Hooks.on("updateToken", tokenDocument => {
       if (state.relevantTokenKeys.has(tokenIdentity(tokenDocument))) scheduleHudRender(80);
     }),
+    createItem: Hooks.on("createItem", refreshAdventureEquipment),
+    updateItem: Hooks.on("updateItem", refreshAdventureEquipment),
+    deleteItem: Hooks.on("deleteItem", refreshAdventureEquipment),
     deleteToken: Hooks.on("deleteToken", tokenDocument => {
       if (state.tokenId && tokenIdentity(tokenDocument) === `Scene.${state.sceneId}.Token.${state.tokenId}`) {
         closeCombatHud();

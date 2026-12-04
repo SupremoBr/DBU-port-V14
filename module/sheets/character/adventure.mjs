@@ -1,3 +1,4 @@
+import { adventureManeuvers093 } from "../../rules/adventure-maneuvers-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { inCombat093 } from "../../rules/actions-v093.mjs";
 import { acceleratedCraft093, cookingTargets, craftingCost093, craftTargets, trainingBonuses093 } from "../../rules/adventure-v093.mjs";
@@ -97,10 +98,14 @@ const projectTypes = [["basic", "Basic Item"], ["weapon", "Weapon"], ["apparel",
 const specialties = { basic: "Basic Item", weapon: "Weapons", apparel: "Apparel", vehicle: "Vehicles", jacket: "Vehicles" };
 const gearTypes = { basicItem: "basic", weapon: "weapon", apparel: "apparel" };
 
-function materializationOptions(sheet) {
+function actorAdventureAbilities(actor, sheet = actor.sheet) {
   const context = {};
-  sheet._prepareUniqueData(context, sheet.actor.system);
-  return (context.characterUniques || []).filter(ability => ability.abilityKey === "magical_materialization");
+  sheet?._prepareUniqueData?.(context, actor.system);
+  return context.characterUniques ?? actor.system.uniqueAbilities ?? [];
+}
+
+function materializationOptions(sheet) {
+  return actorAdventureAbilities(sheet.actor, sheet).filter(ability => ability.abilityKey === "magical_materialization");
 }
 
 function materializationAdvancement(abilities, id) {
@@ -236,20 +241,33 @@ function canUse(sheet) {
   return true;
 }
 
+const running = new WeakSet();
+const activities = { cook, craft, train };
+
+export function adventureActionsForHud(actor) {
+  if (!uses093(actor?.system) || inCombat093(actor)) return [];
+  return adventureManeuvers093(actor.system, actorAdventureAbilities(actor), {
+    skillNames: globalThis.CONFIG?.DBU?.skillsData,
+    items: actor.items?.contents
+  });
+}
+
+export async function runAdventureActivity(sheet, action) {
+  if (!sheet?.isEditable || !uses093(sheet.actor.system) || !Object.hasOwn(activities, action)
+    || running.has(sheet.actor) || !canUse(sheet)) return;
+  running.add(sheet.actor);
+  try {
+    return await activities[action](sheet);
+  } finally {
+    running.delete(sheet.actor);
+  }
+}
+
 export function bindAdventureActivities(sheet, html) {
   if (!sheet.isEditable || !uses093(sheet.actor.system)) return;
-  let running = false;
-  const actions = { cook, craft, train };
   html.on("click", "[data-adventure-activity]", async event => {
     event.preventDefault();
-    const action = event.currentTarget.dataset.adventureActivity;
-    if (!Object.hasOwn(actions, action) || running || !canUse(sheet)) return;
-    running = true;
-    try {
-      await actions[action](sheet);
-    } finally {
-      running = false;
-    }
+    await runAdventureActivity(sheet, event.currentTarget.dataset.adventureActivity);
   });
   html.on("change", "[data-adventure-hunger]", async event => {
     const stage = Number(event.currentTarget.value);

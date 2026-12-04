@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.89] — Ações de Aventura no HUD
+
+- A aba Aventura reúne as manobras universais e as opções liberadas pelas perícias, habilidades e equipamentos do personagem. A disponibilidade é verificada fora de combate.
+- Cozinhar, Fabricar e Treinar abrem os formulários da ficha. Os resumos das manobras podem ser consultados no HUD e enviados ao chat.
+
 ## [1.0.12-rules093-alpha.88] — Downtime, painel do mestre e ficha compacta
 
 - Cozinhar, Fabricar e Treinar validam os campos no próprio formulário e preservam os valores preenchidos.

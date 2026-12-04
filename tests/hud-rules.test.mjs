@@ -207,7 +207,90 @@ test('HUD preferences migrate client settings and save visible tabs per user', a
   await openCombatHudPreferences();
   assert.deepEqual(hiddenTabs(), { special: true });
   assert.deepEqual(hudTabsForActor(system, hiddenTabs()).map(tab => tab.id),
-    ['standard', 'counter', 'instant', 'favorites', 'rules', 'unique', 'villain']);
+    ['standard', 'counter', 'instant', 'favorites', 'rules', 'unique', 'adventure', 'villain']);
+});
+
+test('Adventure lists universal maneuvers and checks individual specialties and effective abilities', () => {
+  globalThis.game = {};
+  globalThis.foundry = { utils: { escapeHTML: String } };
+  globalThis.CONFIG = { DBU: { skillsData: [{ id: 'crafting', name: 'Craft' }, { id: 'science', name: 'Knowledge' }] } };
+  const system = { rulesVersion: '0.9.3', skills: { acrobatics: { rank: 1 }, cooking: { rank: 2 } }, skillSpecialties: {
+    crafting: [{ name: 'Weapons', rank: 2 }, { name: 'Vehicles', rank: 1 }],
+    science: [{ name: 'History', rank: 1 }, { name: 'Science', rank: 1 }]
+  } };
+  const actor = { uuid: 'Actor.adventurer', system, sheet: {
+    _prepareUniqueData(context) { context.characterUniques = [{ abilityKey: 'precognition' }]; }
+  } };
+  const panel = () => hudV2Panel({ tab: 'adventure', actor });
+  const initial = panel();
+  assert.match(initial, /Take a Breather.*data-dbu-share-text/s);
+  assert.match(initial, /data-dbu-share-rule="Rest"/);
+  assert.match(initial, /data-hud-id="cook" aria-label="Abrir Cozinhar"/);
+  assert.match(initial, /data-hud-id="craft" aria-label="Abrir Fabricar"/);
+  assert.match(initial, /data-hud-id="train" aria-label="Abrir Treinar"/);
+  assert.match(initial, /Foresight/);
+  assert.match(initial, /Full Repair/);
+  assert.doesNotMatch(initial, /Stretch|Tune Up|Recall|Research|Magical Sight|Star Consume/);
+  system.skillSpecialties.crafting[1].rank = 2;
+  system.skillSpecialties.science[0].rank = 2;
+  assert.match(panel(), /Tune Up/);
+  assert.match(panel(), /Research/);
+
+  assert.ok(!hudTabsForActor(system, { adventure: true }).some(tab => tab.id === 'adventure'));
+  assert.ok(!hudTabsForActor({ rulesVersion: '0.9.2' }).some(tab => tab.id === 'adventure'));
+  game.combat = { started: true, combatants: [{ actor: { uuid: 'Actor.other' } }] };
+  assert.match(panel(), /Take a Breather/);
+  game.combat.combatants.push({ actor });
+  assert.match(panel(), /fora de combate/);
+  assert.doesNotMatch(panel(), /Take a Breather|adventure-use/);
+});
+
+test('Adventure shows Craft through Magical Materialization and actions granted by a possessed Awakening', () => {
+  const actor = { system: { rulesVersion: '0.9.3', uniqueAbilities: [{ abilityKey: 'magical_materialization' }],
+    transformations: [{ catalogKey: 'r093_big_gete_star_integration_big_gete_star_integration' }] } };
+  const panel = hudV2Panel({ tab: 'adventure', actor });
+  assert.match(panel, /data-hud-id="craft"/);
+  assert.match(panel, /Star Consume/);
+  assert.match(panel, /Replicate Self/);
+  assert.match(panel, /Robot Factory/);
+  assert.doesNotMatch(panel, /data-hud-id="cook"|Full Repair/);
+});
+
+test('Adventure equipment grants respect the catalog and equipped slots', () => {
+  const scouter = { id: 'scanner', name: 'Scouter', system: { equipmentType: 'accessory' } };
+  const actor = { system: { rulesVersion: '0.9.3' }, items: { contents: [scouter,
+    { name: 'Radar', system: { equipmentType: 'basicItem', basicItemKey: 'dragon_radar' } },
+    { name: 'Rice Cooker', system: { equipmentType: 'basicItem', basicItemKey: 'rice_cooker' } }
+  ] } };
+  const panel = () => hudV2Panel({ tab: 'adventure', actor });
+  assert.match(panel(), /data-hud-rule="adventure:item-search"/);
+  assert.match(panel(), /data-hud-rule="adventure:cook-rice"/);
+  assert.doesNotMatch(panel(), /data-hud-rule="adventure:scan"/);
+  actor.system.wornApparelSlots = { accessory1: scouter.id };
+  assert.match(panel(), /Scouter equipado/);
+});
+
+test('an Adventure HUD click opens the sheet dialog and rechecks prerequisites', async () => {
+  const { attachHudListeners } = await import('../module/automation/scripts/combat-hud.js');
+  globalThis.game = { user: { isGM: false } };
+  globalThis.foundry = { utils: { escapeHTML: String } };
+  const warnings = [], titles = [];
+  globalThis.ui = { notifications: { warn: message => warnings.push(message), error: message => assert.fail(message) } };
+  globalThis.Dialog = class {
+    constructor(data) { this.data = data; }
+    render() { titles.push(this.data.title); this.data.close(); }
+  };
+  const actor = { isOwner: true, system: { rulesVersion: '0.9.3', skills: { cooking: { rank: 2 } } } };
+  actor.sheet = { actor, isEditable: true };
+  const button = { dataset: { dbuHudAction: 'adventure-use', hudId: 'cook' }, addEventListener(_, listener) { this.click = listener; } };
+  const root = { querySelectorAll: selector => selector === '[data-dbu-hud-action]' ? [button] : [], querySelector: () => null };
+  attachHudListeners(root, actor);
+  const event = { preventDefault() {}, stopPropagation() {} };
+  await button.click(event);
+  actor.system.skills.cooking.rank = 1;
+  await button.click(event);
+  assert.deepEqual(titles, ['Cozinhar']);
+  assert.equal(warnings.length, 1);
 });
 
 test('the new Unique Abilities tab shows the actor’s abilities and shares their details', () => {

@@ -1,3 +1,4 @@
+import { adventureActionsForHud } from "../../sheets/character/adventure.mjs";
 import { specialManeuvers093, specialManeuversSource093 } from "../../rules/special-maneuvers-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
 import { applyCatalogDescriptions } from "../../rules/catalog-descriptions.mjs";
@@ -14,7 +15,8 @@ export const HUD_V2_TABS=[
 ];
 const specialTab = { id: "special", label: "ESPECIAIS", icon: "fas fa-bookmark" };
 const villainTab = { id: "villain", label: "VILÃS", icon: "fas fa-skull-crossbones" };
-export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, specialTab, villainTab];
+const adventureTab = { id: "adventure", label: "AVENTURA", icon: "fas fa-compass" };
+export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, adventureTab, specialTab, villainTab];
 export const DEFAULT_HIDDEN_HUD_TABS = { special: true };
 
 export function hudTabHidden(id, hiddenTabs) {
@@ -39,7 +41,7 @@ const referencePanels = {
 export function hudTabsForActor(system, hiddenTabs) {
   const tabs = [...HUD_V2_TABS];
   if (uses093(system)) {
-    tabs.push(specialTab);
+    tabs.push(adventureTab, specialTab);
     if (system.adversary?.enabled && system.adversary.category !== "mook") tabs.push(villainTab);
   }
   return tabs.filter(tab => !hudTabHidden(tab.id, hiddenTabs));
@@ -76,7 +78,7 @@ function effectText(effect) {
   return template.content.textContent;
 }
 
-function ruleEntry(entry, group) {
+function ruleEntry(entry, group, action = "") {
   const parts = [
     entry.prerequisites ? `Pré-requisitos: ${entry.prerequisites}` : "",
     entry.description,
@@ -92,7 +94,9 @@ function ruleEntry(entry, group) {
   return `<div class="dbua-v2-rule-entry" data-hud-rule="${esc(group)}:${esc(entry.id || name)}" data-dbu-share-scope data-dbu-share-source="${esc(entry.source)}">
     <details data-hud-rule="${esc(group)}:${esc(entry.id || name)}"><summary>${esc(name)}</summary>
       ${parts.length ? parts.map(text => `<p data-dbu-share-text>${esc(text)}</p>`).join("") : "<p>Sem descrição cadastrada.</p>"}
+      ${group === "adventure" ? `<p><a href="${esc(entry.source)}" target="_blank" rel="noopener noreferrer">Regra completa no site</a></p>` : ""}
     </details>
+    ${action}
     ${parts.length ? ruleShareButton(name) : ""}
   </div>`;
 }
@@ -137,8 +141,25 @@ function hudRulePanel(actor, tab) {
   </section>`;
 }
 
+function hudAdventurePanel(actor) {
+  const entries = adventureActionsForHud(actor);
+  return `<section class="dbua-v2-panel dbua-v2-rules-panel" id="dbua-v2-action-panel"
+    data-dbu-hud-region="panel" data-dbu-hud-view="adventure" aria-label="Ações de aventura">
+    <div class="dbua-v2-panel-head"><strong>Aventura</strong><span>${esc(actor.name)}</span>
+      <button type="button" data-dbu-hud-action="hud-tab-close" aria-label="Fechar menu"><i class="fas fa-times" aria-hidden="true"></i></button></div>
+    <div class="dbua-v2-rules-body dbua-v2-unique-body"><section>
+      ${entries.map(entry => ruleEntry({
+        ...entry, description: [entry.time, entry.limit, entry.description].filter(Boolean).join(" · ")
+      }, "adventure", entry.activity ? `<button type="button" class="dbua-v2-adventure-run" data-dbu-hud-action="adventure-use"
+        data-hud-id="${esc(entry.id)}" aria-label="Abrir ${esc(entry.name)}">Abrir</button>` : "")).join("")
+        || '<p class="dbua-v2-empty">As ações de aventura ficam disponíveis fora de combate.</p>'}
+    </section></div>
+  </section>`;
+}
+
 export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false,hiddenSpecial={}}={}){
   if(!tab)return "";
+  if (tab === "adventure") return uses093(actor?.system) ? hudAdventurePanel(actor) : "";
   if (tab === "rules" || tab === "unique") return actor ? hudRulePanel(actor, tab) : "";
   if ((tab === "villain" && !showVillain) || (tab === "special" && !uses093(actor?.system))) return "";
   const reference = Object.hasOwn(referencePanels, tab) ? referencePanels[tab] : null;
