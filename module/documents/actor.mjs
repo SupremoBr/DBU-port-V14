@@ -1,7 +1,7 @@
 import { effectiveCondition } from "../rules/attack-conditions-v093.mjs";
 import { actorRegionContext, applyRegionCombatStats } from "../rules/region-environment-v093.mjs";
 import { currentRegionEffects } from "../rules/region-environment-foundry.mjs";
-import { ignoresBulky093, transformationAspects } from "../rules/transformation-aspects-v093.mjs";
+import { ignoresBulky093, transformationAspects, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../rules/transformation-aspects-v093.mjs";
 import { applyHunger093 } from "../rules/adventure-v093.mjs";
 import { uniqueCombatPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { stateLevel } from "../rules/states-v093.mjs";
@@ -615,24 +615,9 @@ export class DBUActor extends Actor {
    * active transformations, active auras, and custom buffs.
    */
   _calculateAttributeModifiers(system, tier) {
-    // Precompute Scaling Aspect x per active transformation (transformation-aspects.txt:92):
-    // x = base Tier of Power − the Transformation's ORIGINAL ToP Requirement, capped at
-    // the Aspect's level. Drives the +x(T) AMB (below) and the +2x Stress Test Requirement
-    // (folded into combinedStressTest in _calculateResources).
-    const scalingByTransId = {};
-    (system.transformations || []).forEach((trans, idx) => {
-      if (!trans?.active || !trans.aspects) return;
-      let lv = 0;
-      for (const asp of trans.aspects) {
-        const m = String(asp).trim().match(/^Scaling(?:\s*\(?\s*LV\s*(\d+)\s*\)?)?/i);
-        if (m) lv = Math.max(lv, Math.min(2, m[1] ? parseInt(m[1]) : 1));
-      }
-      if (lv <= 0) return;
-      const origReq = parseInt(String(trans.tierRequirement || "").match(/(\d+)/)?.[1] || "0");
-      const x = Math.max(0, Math.min(lv, (system.baseTier || 1) - origReq));
-      if (x > 0) scalingByTransId[String(trans.id ?? `idx${idx}`)] = x;
-    });
-    system._scalingByTransId = scalingByTransId;
+    const currentRules = uses093(system);
+    const entryAspects = new Map((system.transformations || []).filter(trans => trans.active)
+      .map(trans => [trans, transformationEntryAspects(system, trans)]));
 
     // Knowledge passive (skills.txt:153-154): per Knowledge specialty, every 2
     // ranks give +1 Dice Score to ALL Skill Checks (each specialty counted
@@ -703,30 +688,14 @@ export class DBUActor extends Actor {
 
       for (const [_tIdx, trans] of (system.transformations || []).entries()) {
         if (!trans.active) continue;
-        // Prelude aspect (opt-in via trans.preludeActive): -1(T) AMB, minimum 1(T).
-        // Rule: "reduce the Attribute Modifier Bonuses by 1(T) (cannot reduce below 1(T))"
-        const hasPreludeAspect = (trans.aspects || []).some(a => String(a).trim() === "Prelude");
-        const preludeApplies = hasPreludeAspect && trans.preludeActive;
-        // Normal transformation attribute bonuses. The row's Grade feeds
-        // "G(T)" AMBs (Graded forms: Giant Form / Crusher Form / Great
-        // Namekian — previously parsed to 0).
-        const _transGrade = parseInt(String(trans.gradeOrStacks || "").match(/(\d+)/)?.[1] || "0");
-        if (trans.attrBonuses) {
-          const val = trans.attrBonuses[key];
-          if (val) {
-            let amb = DBUActor.parseAttrBonus(val, tier, system.baseTier, _transGrade);
-            if (preludeApplies && amb > 0) {
-              amb = Math.max(tier, amb - tier); // reduce by 1(T), floor at 1(T)
-            }
-            modifier += awakeningAMB(system, trans, amb);
-          }
-        }
-
-        // Scaling Aspect: +x(T) to Attribute Modifier Bonuses, EXCEPT Insight.
-        if (key !== "in") {
-          const sx = scalingByTransId[String(trans.id ?? `idx${_tIdx}`)] || 0;
-          if (sx > 0) modifier += sx * tier;
-        }
+        const { preludeActive, higherScales } = entryAspects.get(trans);
+        const grade = parseInt(String(trans.gradeOrStacks || "").match(/(\d+)/)?.[1] || "0");
+        const scaling = (currentRules ? !["sc", "in", "pe"].includes(key) : key !== "in") ? higherScales * tier : 0;
+        let amb = DBUActor.parseAttrBonus(trans.attrBonuses?.[key], tier, system.baseTier, grade);
+        if (currentRules) amb += scaling;
+        if (preludeActive && amb > 0) amb = Math.max(tier, amb - tier);
+        if (amb) modifier += awakeningAMB(system, trans, amb);
+        if (!currentRules) modifier += scaling;
 
         // Pure Resolve: chosen AMBs +1, and doubling in Enhancement
         if (trans.catalogKey === "pure_resolve") {
@@ -1197,27 +1166,12 @@ export class DBUActor extends Actor {
 
     // --- Combined Stress Test ---
     // Highest stress test + 1/2 of other active transformations' stress tests (own + gained)
-    // Prelude rule: "reduce this Transformation's Stress Test Requirement by 5"
     let combinedStressTest = 0;
-    const activeStressTests = [];
-    const scalingMap = system._scalingByTransId || {};
-    (system.transformations || []).forEach((trans, idx) => {
-      if (!trans.active || isNullStage093(trans)) return;
-      let st = Number(trans.stressTest) || 0;
-      const hasPreludeAspect = (trans.aspects || []).some(a => String(a).trim() === "Prelude");
-      if (hasPreludeAspect && trans.preludeActive) st = Math.max(0, st - 5);
-      // Scaling Aspect: increase this Transformation's Stress Test Requirement by 2x.
-      const sx = scalingMap[String(trans.id ?? `idx${idx}`)] || 0;
-      if (sx > 0) st += 2 * sx;
-      if (st > 0) activeStressTests.push(st);
-    });
-    // Gained (OSF) active transformations don't get Scaling (host-owned); keep prior behavior.
+    const activeStressTests = (system.transformations || []).filter(trans => trans.active && !isNullStage093(trans))
+      .map(trans => transformationEntryAspects(system, trans).stressRequirement);
     for (const trans of (system._gainedActiveTransformations || [])) {
       if (!trans.active || isNullStage093(trans)) continue;
-      let st = Number(trans.stressTest) || 0;
-      const hasPreludeAspect = (trans.aspects || []).some(a => String(a).trim() === "Prelude");
-      if (hasPreludeAspect && trans.preludeActive) st = Math.max(0, st - 5);
-      if (st > 0) activeStressTests.push(st);
+      activeStressTests.push(transformationEntryAspects(system, trans, { higherScales: trans.higherScales ?? 0 }).stressRequirement);
     }
     if (activeStressTests.length > 0) {
       activeStressTests.sort((a, b) => b - a);
@@ -2703,7 +2657,7 @@ export class DBUActor extends Actor {
         && trans.aspects.includes("Natural") && trans.aspects.includes("Dedicated");
       const aspects = transformationAspects(system, _staleMetaAspects ? { ...trans, aspects: [] } : trans, _catForAspects?.aspects);
       // Prelude rule: "you do not benefit from ... the Strainless Aspect while in this Transformation"
-      const preludeBlocksStrainless = trans.preludeActive && aspects.some(a => String(a).trim() === "Prelude");
+      const preludeBlocksStrainless = !currentRules && trans.preludeActive && aspects.some(a => String(a).trim() === "Prelude");
 
       // Apply mastery aspect changes before standard processing
       if (trans.mastered && trans.catalogKey) {
@@ -2745,7 +2699,8 @@ export class DBUActor extends Actor {
 
       // Track max Tier of Power Requirement (for Draining)
       const trMatch = String(trans.tierRequirement || "").match(/(\d+)/);
-      if (trMatch) maxTierReq = Math.max(maxTierReq, parseInt(trMatch[1]));
+      if (currentRules) maxTierReq = Math.max(maxTierReq, transformationEntryAspects(system, trans).tierRequirement);
+      else if (trMatch) maxTierReq = Math.max(maxTierReq, parseInt(trMatch[1]));
 
       for (const a of aspects) {
         const clean = a.trim();
@@ -2753,9 +2708,9 @@ export class DBUActor extends Actor {
         // --- High Speed [LV~3] ---
         const hsMatch = clean.match(/High[\s-]?Speed\s*\(([^)]+)\)/i);
         if (currentRules && /^High[\s-]?Speed\b/i.test(clean)) {
-          let bonus = DBUActor.parseAttrBonus(trans.attrBonuses?.ag, tier, baseTier, grade);
-          if (trans.preludeActive && aspects.includes("Prelude") && bonus > 0) bonus = Math.max(tier, bonus - tier);
-          bonus += (system._scalingByTransId?.[String(trans.id)] || 0) * tier;
+          const entry = transformationEntryAspects(system, trans);
+          let bonus = DBUActor.parseAttrBonus(trans.attrBonuses?.ag, tier, baseTier, grade) + entry.higherScales * tier;
+          if (entry.preludeActive && bonus > 0) bonus = Math.max(tier, bonus - tier);
           highSpeed093 = Math.max(highSpeed093, bonus);
         } else if (!currentRules && hsMatch) {
           const lv = DBUActor._parseAspectLevel(hsMatch[1], grade);
@@ -2879,7 +2834,9 @@ export class DBUActor extends Actor {
 
       // --- No LP Regen (scan trait text) ---
       if (catEntry?.traitGroups) {
-        for (const group of catEntry.traitGroups) {
+        const traitGroups = currentRules && transformationEntryAspects(system, trans).preludeActive
+          ? transformationTraitsWithPrelude093(trans, catEntry.traitGroups) : catEntry.traitGroups;
+        for (const group of traitGroups) {
           for (const eff of (group.effects || [])) {
             if (eff.activationType === "passive" && (eff.text || "").toLowerCase().includes("cannot regain life points")) {
               noLpRegen = true;

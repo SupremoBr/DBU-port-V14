@@ -1,5 +1,5 @@
 import { uses093 } from "../../rules/v093.mjs";
-import { masteryLevel093, masteryLimit093, transformationAspects } from "../../rules/transformation-aspects-v093.mjs";
+import { masteryLevel093, masteryLimit093, transformationAspects, transformationEntryAspects } from "../../rules/transformation-aspects-v093.mjs";
 
 
 /** Character sheet domain: transformation-data. Methods run with the sheet as this. */
@@ -376,18 +376,10 @@ export const transformationDataMethods = {
         typeof a === "string" && a.toLowerCase().includes("transcendent")
       ) || aspects.some(a => typeof a === "string" && a.toLowerCase().includes("transcendent"));
 
-      const hasPrelude = aspects.some(a => typeof a === "string" && a.trim() === "Prelude");
-      const preludeActive = !!t.preludeActive;
+      const { hasPrelude, preludeActive, stressRequirement, tierRequirement } = transformationEntryAspects(system, t);
       const preludeApplies = hasPrelude && preludeActive;
-      // Effective values when Prelude is on: -1 ToP req, -5 ST req
-      const effectiveStressTest = preludeApplies
-        ? Math.max(0, (t.stressTest || 0) - 5)
-        : (t.stressTest || 0);
-      const tierRaw = String(t.tierRequirement || "");
-      const tierMatch = tierRaw.match(/(\d+)/);
-      const effectiveTierRequirement = (preludeApplies && tierMatch)
-        ? tierRaw.replace(/(\d+)/, Math.max(0, parseInt(tierMatch[1]) - 1))
-        : tierRaw;
+      const effectiveStressTest = stressRequirement;
+      const effectiveTierRequirement = tierRequirement ? `${tierRequirement}+` : t.tierRequirement;
       const entry = {
         transIndex: i,
         name: t.name || "(Unnamed)",

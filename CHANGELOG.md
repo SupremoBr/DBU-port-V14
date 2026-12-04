@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.85] — Prelúdio e Scaling no menu de transformação
+
+- O menu permite escolher Prelúdio e Higher Scales antes de transformar e atualiza a prévia de Tier e Stress.
+- No DBU 0.9.3, Prelúdio suspende o último traço comum da transformação, mantendo seus efeitos permanentes. Scaling pode ficar desligado ou usar níveis disponíveis.
+
 ## [1.0.12-rules093-alpha.84] — condições de ataque e Launching
 
 - O chat mostra as condições confirmadas por alvo após a resolução do ataque. As condições temporárias expiram no turno previsto, preservando os ajustes manuais.

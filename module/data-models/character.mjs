@@ -221,7 +221,8 @@ function transformationField() {
     matchFoMa: new BooleanField({ initial: false }),
     scaleAmb: new BooleanField({ initial: false }),
     powerImprovement: new StringField({ initial: "none" }),
-    preludeActive: new BooleanField({ initial: false })
+    preludeActive: new BooleanField({ initial: false }),
+    higherScales: new NumberField({ initial: null, nullable: true, integer: true, min: 0, max: 4 })
   });
 }
 

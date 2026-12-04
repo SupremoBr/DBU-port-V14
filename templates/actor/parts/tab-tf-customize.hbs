@@ -26,7 +26,7 @@
             </div>
           </div>
           {{#if hasPrelude}}
-          <div class="tfc-prelude-toggle" title="Reduce ToP Req by 1, ST Req by 5, AMB by 1(T) (min 1T). Lose last Trait + Strainless.">
+          <div class="tfc-prelude-toggle" title="{{#if @root.rules093}}Tier −1, Stress −3 e AMB −1(T). Suspende o último Trait, exceto efeitos permanentes.{{else}}Tier −1, Stress −5 e AMB −1(T).{{/if}}">
             <label>
               <input type="checkbox" name="system.transformations.{{transIndex}}.preludeActive" {{#if preludeActive}}checked{{/if}} />
               <span>Prelude Active</span>
@@ -71,7 +71,7 @@
           <tbody>
             {{#each tfcTransformations}}
             <tr data-trans-index="{{transIndex}}" {{#if preludeReducingThis}}class="prelude-active"{{/if}}>
-              <td class="col-name">{{name}}{{#if preludeReducingThis}} <span class="prelude-tag" title="Prelude: ST -5, ToP -1">⤷ Prelude</span>{{/if}}</td>
+              <td class="col-name">{{name}}{{#if preludeReducingThis}} <span class="prelude-tag" title="Prelude: Tier −1">⤷ Prelude</span>{{/if}}</td>
               <td class="col-num">
                 <input type="number" class="tfc-input" name="system.transformations.{{transIndex}}.stressTest" value="{{stressTest}}" />
                 {{#if preludeReducingThis}}<div class="prelude-effective" title="Effective with Prelude">eff: {{effectiveStressTest}}</div>{{/if}}

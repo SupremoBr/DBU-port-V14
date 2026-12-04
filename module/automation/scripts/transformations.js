@@ -1,3 +1,4 @@
+import { preludeTrait093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
 import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "../../rules/majin-transformations-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
@@ -146,7 +147,7 @@ function tierRequirement(trans) {
   return match ? Number(match[1]) : 0;
 }
 
-function canEnterByTier(actor, trans) {
+function canEnterByTier(actor, trans, choices = {}) {
   const metamorphosis = new Set([
     "full_suppression",
     "limited_suppression",
@@ -154,7 +155,8 @@ function canEnterByTier(actor, trans) {
     "true_form"
   ]);
   if (metamorphosis.has(String(trans?.catalogKey || ""))) return true;
-  return tierRequirement(trans) <= number(actor?.system?.tier, 1);
+  const required = uses093(actor.system) ? transformationEntryAspects(actor.system, trans, choices).tierRequirement : tierRequirement(trans);
+  return required <= number(actor.system.tier, 1);
 }
 
 function aspectLevel(aspects, name, fallback = 1) {
@@ -234,7 +236,7 @@ function formatSpecialRules(actor, trans) {
 
   if (tmp) lines.push(`⏳ Temporary: ${tmp} round${tmp !== 1 ? "s" : ""}`);
   if (drain) {
-    const reqTier = Math.max(1, tierRequirement(trans) || number(actor.system.tier, 1));
+    const reqTier = Math.max(1, transformationEntryAspects(actor.system, trans).tierRequirement || number(actor.system.tier, 1));
     lines.push(`🔥 Draining LV${drain}: base ${drain * 3 * reqTier} KP/round (o DBU recalcula o valor efetivo)`);
   }
   if (long) lines.push(`⌛ Long Transformation LV${long}: Transformation Maneuver custa ${1 + long} Actions`);
@@ -567,6 +569,8 @@ async function registerTransformAction(actor, transIndex, options = {}) {
     transformSameLine: !!options.sameLine,
     transformSkipTest: !!options.skipTest,
     transformReplace: options.replace !== false,
+    transformPrelude: options.preludeActive,
+    transformHigherScales: options.higherScales,
     dbuAutomation: true,
     actionCost
   });
@@ -888,7 +892,7 @@ async function activateTransformation(actor, transIndex, options = {}) {
     ui.notifications.warn("Manifested Power não é ativado por este gerenciador de Transformation.");
     return false;
   }
-  if (!canEnterByTier(actor, trans)) {
+  if (!canEnterByTier(actor, trans, options)) {
     ui.notifications.warn(`${trans.name}: Tier of Power insuficiente para esta Transformation.`);
     return false;
   }
@@ -939,7 +943,9 @@ async function activateTransformation(actor, transIndex, options = {}) {
   const tracker = await registerTransformAction(actor, transIndex, {
     sameLine: !!options.sameLine,
     replace: options.replace !== false,
-    skipTest
+    skipTest,
+    preludeActive: options.preludeActive,
+    higherScales: options.higherScales
   });
 
   if (typeof sheet._onRollTrackerTransform !== "function") {
@@ -1073,6 +1079,35 @@ async function revertAll(actor) {
   return true;
 }
 
+function readAspectChoices(html) {
+  const scale = html.find("#dbu-tf-scales").val();
+  return {
+    preludeActive: html.find("#dbu-tf-prelude").prop("checked"),
+    higherScales: scale === undefined ? undefined : Number(scale)
+  };
+}
+
+function entryAspectControls(actor, trans) {
+  if (!trans || !uses093(actor.system)) return "";
+  const state = transformationEntryAspects(actor.system, trans);
+  if (!state.hasPrelude && !state.scalingLevel) return "";
+  const disabled = trans.active ? " disabled" : "";
+  return `<div class="dbu-auto-rule-block">
+    <div class="dbu-auto-rule-title">Aspectos da entrada</div>
+    ${state.hasPrelude ? `<label class="dbu-auto-checkline">
+      <input id="dbu-tf-prelude" type="checkbox"${state.preludeActive ? " checked" : ""}${disabled}> Usar Prelúdio (Prelude)
+    </label><div class="dbu-auto-rule-note">Tier −1, Stress −3 e bônus de atributo −1(T), com mínimo de 1(T).</div>` : ""}
+    ${state.scalingLevel ? `<div class="form-group">
+      <label for="dbu-tf-scales">Scaling</label>
+      <select id="dbu-tf-scales"${disabled || (state.maxScales ? "" : " disabled")}>
+        <option value="0">Desligado</option>
+        ${Array.from({ length: state.maxScales }, (_, i) => `<option value="${i + 1}"${state.higherScales === i + 1 ? " selected" : ""}>${i + 1} ${i === 0 ? "Higher Scale" : "Higher Scales"}</option>`).join("")}
+      </select>
+      ${state.maxScales ? "" : '<div class="dbu-auto-rule-note">Requer um Tier acima do requisito original.</div>'}
+    </div>` : ""}
+  </div>`;
+}
+
 function detailHtml(actor, trans, sheet, action = {}) {
   if (!trans) return `<div class="dbu-defend-guide">Selecione uma Transformation.</div>`;
 
@@ -1088,7 +1123,15 @@ function detailHtml(actor, trans, sheet, action = {}) {
   const attrs = getAttrBonusLines(trans);
   const aspects = trans.aspects || [];
   const entry = CONFIG.DBU?.transformationsCatalog?.[trans.catalogKey];
-  const traits = transformationTraitPreviews(trans, entry);
+  const choices = { preludeActive: action.transformPrelude, higherScales: action.transformHigherScales };
+  const state = transformationEntryAspects(actor.system, trans, choices);
+  const current = uses093(actor.system);
+  const groups = trans.structuredTraits?.length ? trans.structuredTraits : entry?.traitGroups || [];
+  const trait = current && state.preludeActive && preludeTrait093(trans, groups);
+  const traits = transformationTraitPreviews(trait ? {
+    ...trans,
+    structuredTraits: transformationTraitsWithPrelude093({ ...trans, preludeActive: true }, groups)
+  } : trans, entry);
   const pureFormOptions = pureFormTraitOptions093(actor.system, trans);
   const pureFormTrait = pureFormOptions.find(trait => trait.id === trans.pureFormTraitId);
   const traitPreviews = traits.map(trait => `
@@ -1098,14 +1141,14 @@ function detailHtml(actor, trans, sheet, action = {}) {
       ${trait.options.length ? `<ul>${trait.options.map(option => `<li><strong>${esc(option.name)}</strong> ${esc(option.summary)}</li>`).join("")}</ul>` : ""}
     </div>`).join("");
   const specials = formatSpecialRules(actor, trans);
-  const blocked = !trans.active && !canEnterByTier(actor, trans);
+  const blocked = !trans.active && !canEnterByTier(actor, trans, choices);
 
   return `
     <div style="border:1px solid rgba(0,0,0,.25);padding:8px;border-radius:5px;margin-top:8px;">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
         <span class="dbu-meta-chip">${esc(transformationTypeLabel(trans.transformationType))}</span>
-        <span class="dbu-meta-chip">Tier Req ${esc(trans.tierRequirement || "—")}</span>
-        <span class="dbu-meta-chip">Stress ${esc(trans.stressTest ?? 0)}</span>
+        <span class="dbu-meta-chip">Tier Req ${esc(current ? state.tierRequirement || trans.tierRequirement || "—" : trans.tierRequirement || "—")}</span>
+        <span class="dbu-meta-chip">Stress ${current ? state.stressRequirement : esc(trans.stressTest ?? 0)}</span>
         ${isNullStage093(trans) ? `<span class="dbu-meta-chip">Pure Majin · Null Stage</span>` : ""}
         ${trans.mastered ? `<span class="dbu-meta-chip">Mastered</span>` : ""}
         ${trans.gradeOrStacks ? `<span class="dbu-meta-chip">Grade/Stacks ${esc(trans.gradeOrStacks)}</span>` : ""}
@@ -1113,6 +1156,7 @@ function detailHtml(actor, trans, sheet, action = {}) {
         ${blocked ? `<span class="dbu-meta-chip">🔒 TIER INSUFICIENTE</span>` : ""}
       </div>
 
+      ${trait ? `<div class="dbu-defend-guide">Prelúdio suspende <b>${esc(trait)}</b>. Efeitos permanentes continuam ativos.</div>` : ""}
       ${calc ? `<div class="dbu-defend-guide"><b>Combined Stress Test projetado:</b> ${esc(calc.required)}${calc.stepByStep ? ` · Step-by-Step −${esc(calc.stepByStep.reduction)}` : ""}${calc.crimson ? " · Crimson +2" : ""}</div>` : ""}
 
       <div style="margin-top:6px;"><b>Bônus de atributo da ficha</b><br>${attrs.length ? attrs.map(x => `<span class="dbu-meta-chip">${esc(x)}</span>`).join(" ") : `<em>Nenhum AMB nesta linha.</em>`}</div>
@@ -1149,7 +1193,9 @@ export async function transformation(context = {}) {
 
   const active = list.filter(t => t.active);
   const inactive = list.filter(t => !t.active);
-  const first = inactive.find(t => canEnterByTier(actor, t)) || inactive[0] || active[0];
+  const canSelect = trans => canEnterByTier(actor, trans, { preludeActive: true, higherScales: 0 });
+  const first = inactive.find(canSelect) || inactive[0] || active[0];
+  const firstAspects = transformationEntryAspects(actor.system, first);
   const firstNlop = first ? newLevelOfPowerState(actor, first, first.transIndex) : {
     eligible: false, enteredThisEncounter: false, usedEver: false, activeEncounter: false
   };
@@ -1159,7 +1205,7 @@ export async function transformation(context = {}) {
   const firstUsedEver = !!(firstNlop.eligible && firstNlop.usedEver);
 
   const options = list.map(t => {
-    const disabled = !t.active && !canEnterByTier(actor, t);
+    const disabled = !t.active && !canSelect(t);
     return `<option value="${t.transIndex}" ${t.transIndex === first?.transIndex ? "selected" : ""} ${disabled ? "disabled" : ""}>${t.active ? "✓ " : ""}${esc(t.name || `Transformation ${t.transIndex + 1}`)}${disabled ? " — Tier insuficiente" : ""}</option>`;
   }).join("");
 
@@ -1175,12 +1221,12 @@ export async function transformation(context = {}) {
     content: renderActionWindow({
       actorName:actor.name, actionName:"TRANSFORMAÇÃO",
       type:"STANDARD MANEUVER", icon:"fas fa-dragon", portrait:actor.img,
-      description:"Escolha uma forma do próprio personagem. Os testes, modificadores e efeitos continuam sendo processados pelas rotinas nativas do DBU 0.9.2.",
+      description:"Escolha a forma e os aspectos que deseja aplicar nesta entrada.",
       status:first?.active?"Forma selecionada já ativa":"Entrada de transformação",
       statusTone:"green",
       cost:first?`${1+longTransformationLevel(first)} Action(s)`:"Ver forma",
       usage:`${active.length} ativa(s)`,
-      conditions:first?`Tier mínimo ${first.tierRequirement||"—"}`:"Escolher transformação",
+      conditions:`Tier mínimo ${firstAspects.tierRequirement || first.tierRequirement || "—"}`,
       current:[
         {label:"Ki atual",value:actor.system.kiPool?.value??0,icon:"fas fa-bolt"},
         {label:"Capacity restante",value:`${cap.left}/${cap.max}`,icon:"fas fa-shield-alt"},
@@ -1188,7 +1234,7 @@ export async function transformation(context = {}) {
       ],
       effects:[
         {label:"Forma escolhida",value:first?.name||"Nenhuma",icon:"fas fa-dragon"},
-        {label:"Stress da forma",value:first?.stressTest??0,icon:"fas fa-dice-d20"},
+        {label:"Stress da forma",value:firstAspects.stressRequirement,icon:"fas fa-dice-d20"},
         {label:"Modificadores",value:first?`${getAttrBonusLines(first).length} atributo(s) · ${(first.aspects||[]).length} Aspect(s)`:"—",icon:"fas fa-layer-group"}
       ],
       preview:[
@@ -1196,7 +1242,7 @@ export async function transformation(context = {}) {
         {label:"Custo em Actions",valueHTML:`<strong data-dbua-tf-preview-actions>${first?1+longTransformationLevel(first):"—"}</strong>`,icon:"fas fa-running"},
         {label:"Custo base de Ki na entrada",value:"0 · exceções conforme Trait",icon:"fas fa-bolt"},
         {label:"Draining na manutenção",valueHTML:`<strong data-dbua-tf-preview-drain>${first&&drainingLevel(first)?`${3*drainingLevel(first)*Math.max(1,tierRequirement(first)||number(actor.system.tier,1))} Ki/turno (base)`:"Sem Draining nesta forma"}</strong>`,icon:"fas fa-fire"},
-        {label:"Teste de entrada",valueHTML:`<strong data-dbua-tf-preview-stress>${first?.stressTest??0} (base da forma)</strong>`,icon:"fas fa-dice-d20"}
+        {label:"Teste de entrada",valueHTML:`<strong data-dbua-tf-preview-stress>${firstAspects.stressRequirement} (forma selecionada)</strong>`,icon:"fas fa-dice-d20"}
       ],
       notes:[
         "Entrar na transformação normalmente não cobra Ki; Long Transformation modifica o custo em Actions.",
@@ -1218,6 +1264,7 @@ export async function transformation(context = {}) {
           <select id="dbu-tf-select" style="width:100%;">${options}</select>
         </div>
 
+        <div id="dbu-tf-aspects">${entryAspectControls(actor, first)}</div>
         <div id="dbu-tf-detail">${detailHtml(actor, first, prepared.sheet, { transformReplace: true, transformSkipTest: autoSkip })}</div>
 
         <div id="dbu-tf-options" style="margin-top:9px;padding:7px;border-top:1px solid rgba(0,0,0,.25);">
@@ -1265,6 +1312,7 @@ export async function transformation(context = {}) {
         callback: html => ({
           action: "activate",
           index: Number(html.find("#dbu-tf-select").val()),
+          ...readAspectChoices(html),
           replace: html.find("#dbu-tf-replace").prop("checked"),
           sameLine: html.find("#dbu-tf-same-line").prop("checked"),
           skipTest: html.find("#dbu-tf-skip").prop("checked"),
@@ -1294,6 +1342,7 @@ export async function transformation(context = {}) {
     close: () => null,
     render: html => {
       const select = html.find("#dbu-tf-select");
+      const aspectControls = html.find("#dbu-tf-aspects");
       const skipBox = html.find("#dbu-tf-skip");
       const entryState = html.find("#dbu-tf-entry-state");
       const nlopUsedBox = html.find("#dbu-tf-nlop-used");
@@ -1338,7 +1387,11 @@ export async function transformation(context = {}) {
         }
 
         const checked = state.eligible && !!skipBox.prop("checked");
+        const choices = readAspectChoices(html);
+        const entry = trans ? transformationEntryAspects(actor.system, trans, choices) : null;
         const action = {
+          transformPrelude: choices.preludeActive,
+          transformHigherScales: choices.higherScales,
           transformReplace: html.find("#dbu-tf-replace").prop("checked"),
           transformSameLine: html.find("#dbu-tf-same-line").prop("checked"),
           transformSkipTest: checked
@@ -1348,22 +1401,22 @@ export async function transformation(context = {}) {
         // active NLoP/Step-by-Step options; rules remain with native system.
         html.find("[data-dbua-tf-preview-name]").text(trans?.name || "—");
         html.find("[data-dbua-aw-cost]").text(trans ? `${1+longTransformationLevel(trans)} Action(s)` : "—");
-        html.find("[data-dbua-aw-conditions]").text(trans ? `Tier mínimo ${trans.tierRequirement||"—"}` : "Escolher transformação");
+        html.find("[data-dbua-aw-conditions]").text(trans ? `Tier mínimo ${entry.tierRequirement || trans.tierRequirement || "—"}` : "Escolher transformação");
         html.find("[data-dbua-aw-status]").text(trans?.active ? "Forma selecionada já ativa"
-          : trans && !canEnterByTier(actor,trans) ? "Tier insuficiente" : "Entrada de transformação");
+          : trans && !canEnterByTier(actor, trans, choices) ? "Tier insuficiente" : "Entrada de transformação");
         const effects = html.find(".dbua-aw-panel.effects .dbua-aw-row .dbua-aw-value");
         effects.eq(0).text(trans?.name||"Nenhuma");
-        effects.eq(1).text(trans?.stressTest??0);
+        effects.eq(1).text(entry?.stressRequirement ?? 0);
         effects.eq(2).text(trans?`${getAttrBonusLines(trans).length} atributo(s) · ${(trans.aspects||[]).length} Aspect(s)`:"—");
         html.find("[data-dbua-tf-preview-actions]").text(trans ? 1+longTransformationLevel(trans) : "—");
         const drain = trans ? drainingLevel(trans) : 0;
-        const baseReq = trans ? Math.max(1,tierRequirement(trans)||number(actor.system.tier,1)) : 1;
+        const baseReq = trans ? Math.max(1,entry.tierRequirement || number(actor.system.tier,1)) : 1;
         html.find("[data-dbua-tf-preview-drain]").text(drain ? `${3*drain*baseReq} Ki/turno (base; efetivo recalculado pelo DBU)` : "Sem Draining nesta forma");
         let computed = null;
         try {
           if (trans && !trans.active) computed=prepared.sheet?._computeTransformManeuver?.(trans.transIndex,action);
         } catch (error) { console.warn("DBU | Prévia Stress Test:",error); }
-        html.find("[data-dbua-tf-preview-stress]").text(computed?.required != null ? `Combined Stress ${computed.required}` : `${trans?.stressTest??0} (base da forma)`);
+        html.find("[data-dbua-tf-preview-stress]").text(computed?.required != null ? `Combined Stress ${computed.required}` : `${entry?.stressRequirement ?? 0} (forma selecionada)`);
 
         if (entryState?.length && state.eligible) {
           if (checked === tracked) {
@@ -1427,7 +1480,13 @@ export async function transformation(context = {}) {
           kiOption.hide(); kiApplyBox.prop("checked", false).prop("disabled", true);
         }
       };
-      select.on("change", () => updateDetail({ syncTracked: true, syncLifetime: true, syncLegend: true, syncKi: true }));
+      select.on("change", () => {
+        const trans = list.find(t => t.transIndex === Number(select.val()));
+        aspectControls.html(entryAspectControls(actor, trans));
+        updateDetail({ syncTracked: true, syncLifetime: true, syncLegend: true, syncKi: true });
+      });
+      aspectControls.on("change", "input, select", () => updateDetail());
+      updateDetail();
       html.find("#dbu-tf-replace,#dbu-tf-same-line,#dbu-tf-skip,#dbu-tf-lr-apply,#dbu-tf-kimult-apply").on("change", () => updateDetail());
       nlopUsedBox.on("change", async () => {
         const idx = Number(select.val());

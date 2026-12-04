@@ -1,5 +1,5 @@
 import { uses093 } from "../../rules/v093.mjs";
-import { masteryLimit093 } from "../../rules/transformation-aspects-v093.mjs";
+import { masteryLimit093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
 /** Character sheet domain: transformation-state. Methods run with the sheet as this. */
@@ -748,7 +748,9 @@ export const transformationStateMethods = {
       }
     };
 
-    for (const group of groups) visitGroup(group);
+    const system = this.actor.system;
+    const activePrelude = uses093(system) && transformation?.active && transformationEntryAspects(system, transformation).preludeActive;
+    for (const group of (activePrelude ? transformationTraitsWithPrelude093(transformation, groups) : groups)) visitGroup(group);
     for (const group of specialGroups) {
       for (const sub of (group.subGroups || [group])) visitGroup(sub);
     }

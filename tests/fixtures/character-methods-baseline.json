@@ -427,7 +427,7 @@
       "hash": "9ead3db2e28e2b741710ba8404535bfef1ecb9ef3c719ac026c30840adf40ee7",
       "length": 2,
       "async": false,
-      "rules093Hash": "ef5ff980617d5340ee900b90b8903246f59c823ed407dc5dbc2502170384bfd2"
+      "rules093Hash": "990d20e0a79627bcfd41feb584263708717f908c67a2e2c39b509a07a236784f"
     },
     "_getCharacterTraits": {
       "hash": "91e31abbfd00e5e204d5afc76e36f2147e1d3a609f2099c1eb68e57a3e2a4690",
@@ -1266,7 +1266,8 @@
     "_getResolvedTransformationEffects": {
       "hash": "4c3563415fe01763b4b1b994571faa6270e81cf38c6f869cde0ed175b5ab7937",
       "length": 1,
-      "async": false
+      "async": false,
+      "rules093Hash": "bf27bda43723ff313fab72d6c5077541bff230e89e36e95cb3077fc998a43ebe"
     },
     "_collectPersistentTransformationCombatStates": {
       "hash": "9cee29b49a22257295ce772604ee86500f2b96496cbff54c76c3982082e4c04a",
@@ -1621,15 +1622,17 @@
     "_activateTransformationAtIndex": {
       "hash": "2f6a4d88c8b37960c3d9f432a35f906040e11b5cb8df720b1e43c77585882e24",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "df3ffe84e34e65e4ce50f3000318a421da41ef3779c01678179f2696ce01ee59"
     },
     "_computeTransformManeuver": {
       "hash": "858fcb03f4126412b4266cedde7cce62383a9a1cbc28c9ae4440890f44f9eb05",
       "length": 1,
-      "async": false
+      "async": false,
+      "rules093Hash": "3e7abc90a4df3c577f4bb9221ca2c4e8f05fe5cf427374050fa4768837e6712f"
     },
     "_onRollTrackerTransform": {
-      "rules093Hash": "e52e75d3d95840c2d33f62875f0bbde3136a3eb07eab0e38736e0f47d62521c6",
+      "rules093Hash": "59c4142e8a57ad71ed145783735632dfa1cee253691eb6ad261556921b27f407",
       "hash": "fb0fe6423d013f26c1921a88a8e7f1017ee8e1d93bf5eb6cb65ab8fed90caf27",
       "length": 1,
       "async": true

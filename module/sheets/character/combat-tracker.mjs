@@ -1,3 +1,4 @@
+import { transformationEntryAspects } from "../../rules/transformation-aspects-v093.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { applyDimensionBladeWear093, duelistParryBonus093, parryingArmorBonus093 } from "../../helpers/weapon-state.mjs";
@@ -634,7 +635,7 @@ export const combatTrackerMethods = {
   /** Activate a transformation with full entry machinery (snapshot + syncs + entry effects).
    *  `deactivateIndices` lets a Step-by-Step replacement leave the previous form(s)
    *  in the same update so their bonuses never coexist with the new form's. */
-  async _activateTransformationAtIndex(transIndex, deactivateIndices = []) {
+  async _activateTransformationAtIndex(transIndex, deactivateIndices = [], aspects = null) {
     const trans = foundry.utils.deepClone(this.actor.system.transformations || []);
     if (!trans[transIndex] || trans[transIndex].active) return;
     const snapshots = foundry.utils.deepClone(this.actor.system.transformationMeta?.entrySnapshots || {});
@@ -644,6 +645,10 @@ export const combatTrackerMethods = {
       delete snapshots[String(trans[di].id ?? di)];
     }
     trans[transIndex].active = true;
+    if (uses093(this.actor.system) && aspects) {
+      trans[transIndex].preludeActive = aspects.preludeActive;
+      trans[transIndex].higherScales = aspects.higherScales;
+    }
     const transId = String(trans[transIndex].id ?? transIndex);
     const entrySnapshot = this._buildTransformationEntrySnapshot(transIndex, trans);
     snapshots[transId] = entrySnapshot;
@@ -660,7 +665,7 @@ export const combatTrackerMethods = {
   /**
    * Compute the Transformation Maneuver's projected Combined Stress Test and
    * modifiers for an inactive transformation. Mirrors the actor's
-   * combinedStressTest logic (Prelude −5, Crimson +2) and adds Step-by-Step
+   * combinedStressTest logic (Prelude, Higher Scales, Crimson) and adds Step-by-Step
    * (Alternate Form → another Form) reduction. Returns null if the form is
    * missing or already active.
    */
@@ -670,14 +675,10 @@ export const combatTrackerMethods = {
     const chosen = all[chosenIndex];
     if (!chosen || chosen.active) return null;
 
-    // Effective ST after Prelude (transformation-aspects.txt:77): −5 when the
-    // form has the Prelude aspect and it's currently active.
-    const effST = (t) => {
-      let st = Number(t.stressTest) || 0;
-      const prelude = (t.aspects || []).some(a => String(a).trim() === "Prelude") && t.preludeActive;
-      if (prelude) st = Math.max(0, st - 5);
-      return st;
-    };
+    const choices = { preludeActive: action.transformPrelude, higherScales: action.transformHigherScales };
+    if (!uses093(system)) choices.higherScales = 0;
+    const aspects = transformationEntryAspects(system, chosen, choices);
+    const effST = t => transformationEntryAspects(system, t, uses093(system) ? {} : { higherScales: 0 }).stressRequirement;
 
     // Step-by-Step (transformation-rules.txt:118): while in an Alternate Form,
     // transforming into another Alternate/Legendary Form reduces the new form's
@@ -693,7 +694,7 @@ export const combatTrackerMethods = {
       if (reduction > 0) stepByStep = { formName: activeAltForm.name || "Alternate Form", reduction, sameLine };
     }
 
-    let newST = effST(chosen);
+    let newST = aspects.stressRequirement;
     if (stepByStep) newST = Math.max(0, newST - stepByStep.reduction);
 
     // Step-by-Step replacement (default) vs conjunction: when entering an
@@ -726,6 +727,7 @@ export const combatTrackerMethods = {
 
     return {
       required,
+      aspects,
       stepByStep,
       crimson,
       willSkipTest,
@@ -766,13 +768,15 @@ export const combatTrackerMethods = {
 
     // Chips describing the Combined Stress Test breakdown.
     const modChips = [];
+    if (uses093(system) && calc.aspects.preludeActive) modChips.push('<span class="dbu-meta-chip">Prelúdio</span>');
+    if (uses093(system) && calc.aspects.higherScales) modChips.push(`<span class="dbu-meta-chip">Scaling ${calc.aspects.higherScales}</span>`);
     if (calc.stepByStep) modChips.push(`<span class="dbu-meta-chip">Step-by-Step −${calc.stepByStep.reduction} (${calc.stepByStep.formName}${calc.stepByStep.sameLine ? ", same line" : ""})</span>`);
     if (calc.crimson) modChips.push(`<span class="dbu-meta-chip">Crimson +2</span>`);
     if (calc.replaceMode && calc.replacedNames.length) modChips.push(`<span class="dbu-meta-chip">Leaves ${calc.replacedNames.join(", ")}</span>`);
 
     // New Level of Power skip: solo re-entry needs no Stress Test.
     if (calc.willSkipTest) {
-      await this._activateTransformationAtIndex(idx, calc.replacedIndices);
+      await this._activateTransformationAtIndex(idx, calc.replacedIndices, calc.aspects);
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
         content: `<div class="dbu-attack-roll dbu-defend-card" data-actor-id="${this.actor.id}">
@@ -800,7 +804,7 @@ export const combatTrackerMethods = {
     await roll.evaluate();
     const success = roll.total >= required;
 
-    if (success) await this._activateTransformationAtIndex(idx, calc.replacedIndices);
+    if (success) await this._activateTransformationAtIndex(idx, calc.replacedIndices, calc.aspects);
     await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       flavor: `<div class="dbu-attack-roll ${success ? "dbu-defend-card" : ""}" data-actor-id="${this.actor.id}">
