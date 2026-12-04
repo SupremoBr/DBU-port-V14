@@ -9,7 +9,8 @@ export const HUD_V2_TABS=[
   {id:"counter",label:"COUNTER",icon:"fas fa-shield-alt"},
   {id:"instant",label:"INSTANT",icon:"fas fa-bolt"},
   {id:"favorites",label:"FAVORITOS",icon:"fas fa-star"},
-  {id:"rules",label:"TRAÇOS E TALENTOS",icon:"fas fa-book-open"}
+  {id:"rules",label:"TRAÇOS E TALENTOS",icon:"fas fa-book-open"},
+  {id:"unique",label:"HABILIDADES ÚNICAS",icon:"fas fa-gem"}
 ];
 const specialTab = { id: "special", label: "ESPECIAIS", icon: "fas fa-bookmark" };
 const villainTab = { id: "villain", label: "VILÃS", icon: "fas fa-skull-crossbones" };
@@ -96,31 +97,53 @@ function ruleEntry(entry) {
   </div>`;
 }
 
-function hudRulePanel(actor) {
+function uniqueHudEntries(actor) {
+  const context = {};
+  actor.sheet?._prepareUniqueData?.(context, actor.system);
+  const catalog = globalThis.CONFIG?.DBU?.uniqueAbilitiesCatalog || {};
+  const abilities = context.characterUniques ?? (actor.system.uniqueAbilities || []).map(ability =>
+    ({ ...ability, data: catalog[ability.abilityKey] }));
+  return abilities.filter(ability => ability.data).map(ability => ({
+    name: ability.data.name, source: ability.data.source,
+    description: [
+      [ability.data.actionCost, ability.kpEffective == null ? ability.data.kpCost : `${ability.kpEffective} KP`].filter(Boolean).join(' · '),
+      ability.data.effect
+    ].filter(Boolean).join(' · '),
+    effects: [
+      { summary: ability.data.passiveBonus },
+      ...(ability.selectedAdvancements || []).map(option => ({ summary: `${option.name} · ${option.effect}` })),
+      ...(ability.selectedRestrictions || []).map(option => ({ summary: `${option.name} · ${option.effect}` }))
+    ]
+  }));
+}
+
+function hudRulePanel(actor, tab) {
   const system = actor.system;
-  const groups = [
+  const unique = tab === "unique";
+  const title = unique ? "Habilidades Únicas" : "Traços e talentos";
+  const groups = unique ? [{ entries: uniqueHudEntries(actor) }] : [
     { label: "Traços", type: "traits", entries: prepareCharacterTraits(system) },
     { label: "Talentos", type: "talents", entries: prepareCharacterTalents(system) }
   ];
-  return `<section class="dbua-v2-panel dbua-v2-rules-panel" id="dbua-v2-action-panel" aria-label="Traços e talentos">
-    <div class="dbua-v2-panel-head"><strong>Traços e talentos</strong><span>${esc(actor.name)}</span>
+  return `<section class="dbua-v2-panel dbua-v2-rules-panel" id="dbua-v2-action-panel" aria-label="${title}">
+    <div class="dbua-v2-panel-head"><strong>${title}</strong><span>${esc(actor.name)}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu" aria-label="Fechar menu"><i class="fas fa-times" aria-hidden="true"></i></button></div>
-    <div class="dbua-v2-rules-body">
-      ${groups.map(({ label, type, entries }) => `<section><h3>${label}</h3>
-        ${(uses093(system) ? applyCatalogDescriptions(actor, type, entries) : entries).map(ruleEntry).join("")
+    <div class="dbua-v2-rules-body${unique ? " dbua-v2-unique-body" : ""}">
+      ${groups.map(({ label, type, entries }) => `<section>${label ? `<h3>${label}</h3>` : ""}
+        ${(type && uses093(system) ? applyCatalogDescriptions(actor, type, entries) : entries).map(ruleEntry).join("")
           || '<p class="dbua-v2-empty">Nenhuma entrada na ficha.</p>'}
       </section>`).join("")}
     </div>
   </section>`;
 }
 
-export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false}={}){
+export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false,hiddenSpecial={}}={}){
   if(!tab)return "";
-  if(tab==="rules")return actor ? hudRulePanel(actor) : "";
+  if (tab === "rules" || tab === "unique") return actor ? hudRulePanel(actor, tab) : "";
   if ((tab === "villain" && !showVillain) || (tab === "special" && !uses093(actor?.system))) return "";
   const reference = Object.hasOwn(referencePanels, tab) ? referencePanels[tab] : null;
   const actions = reference
-    ? reference.rows.map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: reference.icon, mode: "consulta" }))
+    ? reference.rows.filter(([id]) => tab !== "special" || !hiddenSpecial[id]).map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: reference.icon, mode: "consulta" }))
     : hudV2Actions(tab, favorites).filter(available);
   const active=actions.find(x=>x.id===selected)||actions[0]||null;
   const name = reference?.name ?? (HUD_V2_TABS.find(x => x.id === tab)?.label || "");
@@ -139,7 +162,7 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
     <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu"><i class="fas fa-times"></i></button></div>
     <div class="dbua-v2-panel-body">
-      <div class="dbua-v2-list">${items||'<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>'}</div>
+      <div class="dbua-v2-list">${items || (reference ? '<div class="dbua-v2-empty">Nenhuma manobra visível. Confira as preferências do HUD.</div>' : '<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>')}</div>
       <aside class="dbua-v2-detail"${reference ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
         <div class="dbua-v2-detail-heading"><i class="${esc(active.icon)}"></i><div><b>${esc(active.label)}</b>
         <small>${esc(active.mode)} · <span${reference ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
@@ -154,5 +177,5 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
 export function hudV2Tabs(activeTab,pending=0,tabs=HUD_V2_TABS){
   return tabs.map(t=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="counter"&&pending?" attention":""}"
     data-dbu-hud-action="hud-tab" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
-    <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.label}</span>${t.id==="counter"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
+    <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.id === "unique" ? "HABILIDADES<br>ÚNICAS" : t.label}</span>${t.id==="counter"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
 }

@@ -1,9 +1,10 @@
+import { racialPassiveBonuses093 } from "../../../rules/racial-passives-v093.mjs";
 import { rollBreakdown as defenseRollBreakdown, rollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 export { defenseRollBreakdown };
 import { weatherBotchThreshold } from "../../../rules/region-environment-v093.mjs";
 import { defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
 import { duelistParryBonus093, parryingArmorBonus093 } from "../../../helpers/weapon-state.mjs";
-import { sizeLead } from "../../../rules/size-v093.mjs";
+import { punchingSizeLead093 } from "../../../rules/size-v093.mjs";
 import { resolveParticipant } from "../core/token-identity.js";
 import { ragingBotch } from "../../../rules/states-v093.mjs";
 import { defendKiCost093 } from "../../../rules/defenses-v093.mjs";
@@ -457,7 +458,7 @@ async function dbuApplyDamage(
 
   const attacker = resolveParticipant(attack.attackerRef?.key || attack.attackerId, attack);
   let sizeDamage = 0;
-  if (sizeLead(attacker, defender) >= 2) {
+  if (punchingSizeLead093(attacker, defender, "down") >= 2) {
     const roll = await new Roll(`${Math.max(1, Number(attacker.system.tier) || 1)}d6`).evaluate();
     sizeDamage = roll.total;
     await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: attacker }), flavor: "Punching Down" });
@@ -713,10 +714,12 @@ async function rollDefense(
   });
   if (!adjustments) return { cancelled: true };
   const { bonus, wager, ...incomingDamage } = adjustments;
+  const exploitDefense = attack.attackMode === "exploit"
+    ? racialPassiveBonuses093(defender.system, defender.system.tier || 1, defender.system.baseTier || 1).exploitDefense || 0 : 0;
 
   // DODGE
   if (defenseType === "dodge") {
-    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus });
+    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense });
     const success = roll.total >= strike;
 
     if (!deferReveal) {
@@ -931,7 +934,7 @@ async function rollDefense(
     );
 
     const halfDefense = Math.floor(
-      defenseValue / 2
+      (defenseValue + exploitDefense) / 2
     ) + bonus;
 
     const success = strike < halfDefense;

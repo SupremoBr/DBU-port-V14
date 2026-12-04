@@ -410,7 +410,8 @@ export class DBUActor extends Actor {
     system.aptitudes.kiCostUnique = this._getBuffTotal(system, "Ki Point Cost Unique Abilities");
     system.aptitudes.kiCostUniqueMagical = this._getBuffTotal(system, "Ki Point Cost Unique Abilities (Magical)");
     system.aptitudes.kiCostUniqueTechnical = this._getBuffTotal(system, "Ki Point Cost Unique Abilities (Technical)");
-    system.aptitudes.energyChargeDiceCategory = this._getBuffTotal(system, "Energy Charge Dice Category");
+    system.aptitudes.energyChargeDiceCategory = this._getBuffTotal(system, "Energy Charge Dice Category")
+      + (racialBonuses.energyChargeDiceCategory || 0);
     system.aptitudes.signatureEnergyChargeDiceCategory = this._getBuffTotal(system, "Signature Energy Charge Dice Category");
     system.aptitudes.ragingDiceSize = this._getBuffTotal(system, "Raging Dice Size");
     system.aptitudes.surgingDiceSize = this._getBuffTotal(system, "Surging Dice Size");
@@ -1543,6 +1544,10 @@ export class DBUActor extends Actor {
 
   _calculateCombatStats(system, tier, baseTier, racialBonuses = racialPassiveBonuses093(system, tier, baseTier), racialResources = {}) {
     let size = system.status?.currentSize || system.baseSize || "medium";
+    if (racialBonuses.giantGeneSize && !system.fusion?._possessionSize) {
+      size = "enormous";
+      system.status.currentSize = size;
+    }
     // Growth Aspect (transformation-aspects.txt:46): LV1 sets Size Category to
     // Large; each further level +1 (LV2 Enormous, LV3 Gigantic). Cannot lower
     // your Size Category below what it would be otherwise. Applied here so all
@@ -1902,7 +1907,8 @@ export class DBUActor extends Actor {
     }
 
     const customBuffDefense = this._getBuffTotal(system, "Defense Value");
-    let defenseValue = agTotal + (sizeData.defenseMod * tier) + auraDefense + this._getEquipmentDefenseBonus() + customBuffDefense
+    const defenseSize = racialBonuses.giantGeneDefenseSize && sizeIndex > largeIndex ? DBUActor.SIZE_DATA.large : sizeData;
+    let defenseValue = agTotal + (defenseSize.defenseMod * tier) + auraDefense + this._getEquipmentDefenseBonus() + customBuffDefense
       - (racialResources.defensePenalty || 0) + (racialBonuses.defense || 0) + (racialBonuses.defenseQuarterInsight || 0) * quarterInsight;
     // Raging state: "Reduce your Defense Value by 1(T)" (states.txt)
     defenseValue += talentPassiveBonus093(system, "defenseValue");

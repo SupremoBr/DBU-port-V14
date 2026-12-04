@@ -1,4 +1,5 @@
 import { rollBreakdown } from "./roll-breakdown.mjs";
+import { mutationSkillRollBonus093 } from "../rules/racial-passives-v093.mjs";
 import { skillAttribute } from "./skill-attributes.mjs";
 import { uniqueSkillPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { Dialog, onRenderChatMessage } from "./foundry-compat.mjs";
@@ -971,7 +972,7 @@ export function computeSkillBonus(actor, skillKey) {
     + (attrKey === "in" ? (Number(actor.system.aptitudes?.auraInSkillBonus) || 0) : 0);
   const unique = uniqueSkillPassives093(actor, skillKey);
   return Math.floor(attrScore / 2) + (Number(rank) || 0) * 2 + gs + equip + bestial + cyber + buffs + misc + knowledge + auraMod
-    + unique.bonus + unique.check;
+    + unique.bonus + unique.check + mutationSkillRollBonus093(actor.system, attrKey);
 }
 
 async function responderRoll(actor, choice) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.82] — preferências, Ki e referências do HUD
+
+- As preferências do HUD agora são salvas por jogador no Foundry 13/14. Abra o menu pela engrenagem do HUD ou em Configurações do Jogo.
+- O HUD ganhou gasto manual de Ki, a aba Habilidades Únicas e um filtro individual de Manobras Especiais.
+- A confirmação de alvos já selecionados pode ser desativada por jogador.
+- Adiciona passivas de Mutation para Captain, Tactician, Technician, Giant Gene, Legendary Saiyan e Speedster.
+
 ## [1.0.12-rules093-alpha.81] — rolagens extras de Chaos Die
 
 - Separa a rolagem inicial, as rolagens por outros efeitos e o reroll de Internalized Chaos. Cada fonte tem seu próprio limite.

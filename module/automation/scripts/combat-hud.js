@@ -1,3 +1,6 @@
+import { specialManeuvers093 } from "../../rules/special-maneuvers-v093.mjs";
+import { hudPreference as setting, migrateHudPreferences, registerPlayerPreferences, saveHudPreferences } from "./core/player-preferences.js";
+import { dbuPayKiAndCapacity } from "./core/resources.js";
 import { battleWeatherEffects, environmentNames, weatherNames, weatherSource } from "../../rules/region-environment-v093.mjs";
 import { calculateMovement } from "./standard-actions/movement.js";
 import { rollHudClash } from "./hud-clash.js";
@@ -24,6 +27,7 @@ import { actorIdentity, combatantForIdentity, resolveSceneToken, sameToken, toke
 
 const VERSION = "1.9.18 DEV";
 const HUD_TABS_SETTING = "combatHudHiddenTabs";
+const HUD_SPECIAL_SETTING = "combatHudHiddenSpecialManeuvers";
 const HUD_ID = "dbu-combat-hud";
 const LAUNCHER_ID = "dbu-combat-hud-launcher";
 
@@ -58,14 +62,6 @@ function esc(value) {
 function number(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function setting(key, fallback = false) {
-  try {
-    return game.settings.get(MODULE_ID, key);
-  } catch {
-    return fallback;
-  }
 }
 
 function clampSetting(value, min, max, fallback) {
@@ -359,7 +355,7 @@ async function toggleHudFavorite(actor, token, id) {
   const current = favoritesForHud(actor, token);
   const next = current.includes(id) ? current.filter(x => x !== id) : [...current,id];
   const all = setting("combatHudV2Favorites", {}) || {};
-  await game.settings.set(MODULE_ID, "combatHudV2Favorites", {...all, [key]:next});
+  await saveHudPreferences({ combatHudV2Favorites: {...all, [key]:next} });
   return renderCombatHud();
 }
 async function runV2Action(id, actor, token) {
@@ -531,7 +527,7 @@ function hudContent(actor, token) {
     </aside>`:""}
 
     <div class="dbu-hud-dock${pressureActions.length ? " dbua-pressure-dock" : ""}">
-      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,selected:state.hudSelected,favorites:favoriteIds,pending,showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
+      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,selected:state.hudSelected,favorites:favoriteIds,pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
         if (entry.id === "aura" && uses093(actor.system)) return false;
         if (entry.id === "defend") return pendingActions.some(row => row.type === "defense");
         if (entry.id === "intervene") return pendingActions.some(row => ["reflect", "intervene"].includes(row.type));
@@ -553,6 +549,9 @@ function hudContent(actor, token) {
         </div>` : ""}
         <div class="dbua-v2-dock-tools">
         ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
+        <button type="button" class="dbua-v2-utility" data-dbu-hud-action="spend-ki" title="Gastar Ki" aria-label="Gastar Ki">
+          <i class="fas fa-bolt" aria-hidden="true"></i>
+        </button>
         <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
           <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
         </button>
@@ -606,6 +605,30 @@ function openBattleWeatherDetails(actor) {
   }, { width: 400 });
 }
 
+export async function payHudKi(actor, amount) {
+  if (!canControl(actor) || !Number.isSafeInteger(amount) || amount < 1) return false;
+  const payment = await dbuPayKiAndCapacity(actor, amount, "Gasto manual pelo HUD");
+  if (!payment.ok) return false;
+  ui.notifications.info(`Gasto de ${payment.amount} KP registrado. Ki restante: ${payment.ki}.`);
+  return true;
+}
+
+async function promptHudKi(actor) {
+  const amount = await Dialog.wait({
+    title: "Gastar Ki",
+    content: '<div class="form-group"><label for="dbu-hud-ki-cost">Custo em KP</label><input id="dbu-hud-ki-cost" type="number" min="1" step="1" autofocus></div>',
+    buttons: {
+      spend: { label: "Gastar", callback: html => Number(html.find("#dbu-hud-ki-cost").val()) },
+      cancel: { label: "Cancelar", callback: () => null }
+    },
+    default: "spend",
+    close: () => null
+  }, { width: 320, classes: ["dbua-system-dialog"] });
+  if (amount == null) return;
+  if (!Number.isSafeInteger(amount) || amount < 1) return ui.notifications.warn("Informe um custo inteiro de pelo menos 1 KP.");
+  return payHudKi(actor, amount);
+}
+
 async function dispatchHudAction(button, actor, token) {
   const action = button.dataset.dbuHudAction;
   const api = globalThis.DBUAutomation;
@@ -648,12 +671,13 @@ async function dispatchHudAction(button, actor, token) {
     else ui.notifications.warn("Pular turno exige um mestre conectado.");
     return;
   }
+  if (action === "spend-ki") return promptHudKi(actor);
   if (action === "hud-clash")return rollHudClash(actor,token);
   if (action === "weather-details") return openBattleWeatherDetails(actor);
   if (action === "hud-pressure-attack") return promptPressureCheck093(actor, "attack");
   if (action === "hud-pressure-defense") return promptPressureCheck093(actor, "defense");
   if (action === "hud-allies-detach" || action === "hud-allies-attach") {
-    await game.settings.set(MODULE_ID,"combatHudAlliesIndependent",action === "hud-allies-detach");
+    await saveHudPreferences({ combatHudAlliesIndependent: action === "hud-allies-detach" });
     return renderCombatHud();
   }
   if (action === "close") return closeCombatHud();
@@ -697,9 +721,11 @@ async function dispatchHudAction(button, actor, token) {
 }
 
 async function saveHudPlacement(prefix, anchor, x, y) {
-  await game.settings.set(MODULE_ID, `${prefix}Anchor`, anchor);
-  await game.settings.set(MODULE_ID, `${prefix}X`, Math.max(0, Math.round(x)));
-  await game.settings.set(MODULE_ID, `${prefix}Y`, Math.max(0, Math.round(y)));
+  await saveHudPreferences({
+    [`${prefix}Anchor`]: anchor,
+    [`${prefix}X`]: Math.max(0, Math.round(x)),
+    [`${prefix}Y`]: Math.max(0, Math.round(y))
+  });
 }
 
 function attachHudDrag(root, selector, prefix) {
@@ -923,6 +949,18 @@ function syncEnabledState() {
 
 function registerSettingsNow() {
   if (settingsRegistered || !globalThis.game?.settings) return;
+  registerPlayerPreferences();
+  const BaseMenu = globalThis.foundry?.applications?.api?.ApplicationV2 ?? globalThis.FormApplication;
+  if (BaseMenu && game.settings.registerMenu) game.settings.registerMenu(MODULE_ID, "combatHudMenu", {
+    name: "HUD de Combate DBU",
+    label: "Preferências do HUD",
+    hint: "Configure as abas e os painéis do seu HUD.",
+    icon: "fas fa-gamepad",
+    restricted: false,
+    type: class extends BaseMenu {
+      render() { return openCombatHudPreferences(); }
+    }
+  });
   const registry = game.settings.settings;
   const has = key => registry?.has?.(`${MODULE_ID}.${key}`);
 
@@ -930,7 +968,7 @@ function registerSettingsNow() {
     name: "HUD de Combate DBU",
     hint: "Exibe um lançador para abrir o HUD personalizado do personagem.",
     scope: "client",
-    config: true,
+    config: false,
     type: Boolean,
     default: true,
     onChange: syncEnabledState
@@ -939,7 +977,7 @@ function registerSettingsNow() {
     name: "HUD DBU: abrir ao selecionar token",
     hint: "Abre ou troca automaticamente o HUD quando você seleciona um token controlável.",
     scope: "client",
-    config: true,
+    config: false,
     type: Boolean,
     default: false
   });
@@ -947,7 +985,7 @@ function registerSettingsNow() {
     name: "HUD DBU: ocultar hotbar padrão",
     hint: "Oculta apenas visualmente a hotbar normal enquanto o HUD DBU estiver aberto.",
     scope: "client",
-    config: true,
+    config: false,
     type: Boolean,
     default: false,
     onChange: applyUiState
@@ -987,6 +1025,7 @@ export function registerCombatHudSettings() {
 
 export async function openCombatHudPreferences() {
   const hiddenTabs = setting(HUD_TABS_SETTING);
+  const hiddenSpecial = setting(HUD_SPECIAL_SETTING, {});
   const vitals = hudPlacement("combatHudVitals", { anchor: "top-left", x: 72, y: 82 });
   const allies = hudPlacement("combatHudAllies", { anchor: "top-right", x: 24, y: 82 });
   const vitalsScale = clampSetting(setting("combatHudVitalsScale", 100), 50, 150, 100);
@@ -1012,6 +1051,17 @@ export async function openCombatHudPreferences() {
       <div class="dbu-auto-section"><div class="dbu-auto-section-title"><span>Abas visíveis</span></div><div class="dbu-auto-section-body dbu-hud-pref-offsets">
         ${HUD_TAB_OPTIONS.map(tab => `<div class="form-group"><label><input id="dbu-hud-pref-tab-${tab.id}" type="checkbox" ${hudTabHidden(tab.id, hiddenTabs) ? "" : "checked"}> ${tab.label}</label></div>`).join("")}
       </div></div>
+
+      <details class="dbu-auto-section dbu-hud-pref-special">
+        <summary class="dbu-auto-section-title"><span>Manobras Especiais visíveis</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+        <div class="dbu-auto-section-body">
+          <button type="button" data-hud-special-select="all">Marcar todas</button>
+          <button type="button" data-hud-special-select="none">Desmarcar todas</button>
+          <div class="dbu-hud-pref-offsets">
+            ${specialManeuvers093.map(([id, name]) => `<div class="form-group"><label><input id="dbu-hud-pref-special-${id}" type="checkbox" data-hud-special-maneuver ${hiddenSpecial[id] ? "" : "checked"}> ${esc(name)}</label></div>`).join("")}
+          </div>
+        </div>
+      </details>
 
       <div class="dbu-auto-section"><div class="dbu-auto-section-title"><span>HP, Ki e Capacidade</span></div><div class="dbu-auto-section-body">
         <div class="form-group"><label>Posição base</label><select id="dbu-hud-pref-vitals-anchor">${anchorOptions(vitals.anchor)}</select></div>
@@ -1039,17 +1089,17 @@ export async function openCombatHudPreferences() {
           <div class="form-group"><label>Tamanho (%)</label><input id="dbu-hud-pref-allies-scale" type="number" min="50" max="150" step="5" value="${alliesScale}"></div>
           <div class="form-group"><label>Transparência / visibilidade (%)</label><input id="dbu-hud-pref-allies-opacity" type="number" min="25" max="100" step="5" value="${alliesOpacity}"></div>
         </div>
-        <p class="notes">As barras se atualizam normalmente nos dois modos. Com o painel desacoplado, suas posições, escala e transparência ficam salvas neste cliente.</p>
+        <p class="notes">As barras se atualizam normalmente nos dois modos. Com o painel desacoplado, suas posições, escala e transparência ficam salvas para o seu usuário.</p>
       </div></div>
 
-      <p class="notes">Todas essas escolhas usam configurações de cliente: cada jogador pode montar sua própria HUD sem mudar a dos demais.</p>
+      <p class="notes">As preferências são individuais.</p>
     </div>`,
     buttons: {
       reset: {
         icon: '<i class="fas fa-undo"></i>',
         label: "Padrão",
         callback: () => ({
-          enabled: true, autoOpen: false, hideHotbar: false, hiddenTabs: DEFAULT_HIDDEN_HUD_TABS,
+          enabled: true, autoOpen: false, hideHotbar: false, hiddenTabs: DEFAULT_HIDDEN_HUD_TABS, hiddenSpecial: {},
           vitalsAnchor: "top-left", vitalsX: 72, vitalsY: 82, vitalsScale: 100, vitalsOpacity: 100,
           showAllies: true, alliesIndependent: false, alliesAnchor: "top-right", alliesX: 24, alliesY: 82, alliesScale: 100, alliesOpacity: 100
         })
@@ -1064,6 +1114,9 @@ export async function openCombatHudPreferences() {
           hiddenTabs: Object.fromEntries(HUD_TAB_OPTIONS.map(tab => [
             tab.id, !html.find(`#dbu-hud-pref-tab-${tab.id}`).prop("checked")
           ])),
+          hiddenSpecial: Object.fromEntries(specialManeuvers093
+            .filter(([id]) => !html.find(`#dbu-hud-pref-special-${id}`).prop("checked"))
+            .map(([id]) => [id, true])),
           vitalsAnchor: String(html.find("#dbu-hud-pref-vitals-anchor").val() || "top-left"),
           vitalsX: clampSetting(html.find("#dbu-hud-pref-vitals-x").val(), 0, 2000, 72),
           vitalsY: clampSetting(html.find("#dbu-hud-pref-vitals-y").val(), 0, 2000, 82),
@@ -1081,26 +1134,34 @@ export async function openCombatHudPreferences() {
       cancel: { label: "Cancelar", callback: () => null }
     },
     default: "save",
-    close: () => null
+    close: () => null,
+    render: html => {
+      html.find("[data-hud-special-select]").on("click", event => {
+        html.find("[data-hud-special-maneuver]").prop("checked", event.currentTarget.dataset.hudSpecialSelect === "all");
+      });
+    }
   }, { width: 520, classes: ["dbu-auto-dialog", "dbu-hud-preferences-dialog"] });
 
   if (!result) return null;
-  await game.settings.set(MODULE_ID, "combatHudAutoOpen", result.autoOpen);
-  await game.settings.set(MODULE_ID, "combatHudHideHotbar", result.hideHotbar);
-  await game.settings.set(MODULE_ID, HUD_TABS_SETTING, result.hiddenTabs);
-  await game.settings.set(MODULE_ID, "combatHudVitalsAnchor", result.vitalsAnchor);
-  await game.settings.set(MODULE_ID, "combatHudVitalsX", result.vitalsX);
-  await game.settings.set(MODULE_ID, "combatHudVitalsY", result.vitalsY);
-  await game.settings.set(MODULE_ID, "combatHudVitalsScale", result.vitalsScale);
-  await game.settings.set(MODULE_ID, "combatHudVitalsOpacity", result.vitalsOpacity);
-  await game.settings.set(MODULE_ID, "combatHudShowAllies", result.showAllies);
-  await game.settings.set(MODULE_ID, "combatHudAlliesIndependent", result.alliesIndependent);
-  await game.settings.set(MODULE_ID, "combatHudAlliesAnchor", result.alliesAnchor);
-  await game.settings.set(MODULE_ID, "combatHudAlliesX", result.alliesX);
-  await game.settings.set(MODULE_ID, "combatHudAlliesY", result.alliesY);
-  await game.settings.set(MODULE_ID, "combatHudAlliesScale", result.alliesScale);
-  await game.settings.set(MODULE_ID, "combatHudAlliesOpacity", result.alliesOpacity);
-  await game.settings.set(MODULE_ID, "combatHudEnabled", result.enabled);
+  await saveHudPreferences({
+    combatHudAutoOpen: result.autoOpen,
+    combatHudHideHotbar: result.hideHotbar,
+    [HUD_TABS_SETTING]: result.hiddenTabs,
+    [HUD_SPECIAL_SETTING]: result.hiddenSpecial,
+    combatHudVitalsAnchor: result.vitalsAnchor,
+    combatHudVitalsX: result.vitalsX,
+    combatHudVitalsY: result.vitalsY,
+    combatHudVitalsScale: result.vitalsScale,
+    combatHudVitalsOpacity: result.vitalsOpacity,
+    combatHudShowAllies: result.showAllies,
+    combatHudAlliesIndependent: result.alliesIndependent,
+    combatHudAlliesAnchor: result.alliesAnchor,
+    combatHudAlliesX: result.alliesX,
+    combatHudAlliesY: result.alliesY,
+    combatHudAlliesScale: result.alliesScale,
+    combatHudAlliesOpacity: result.alliesOpacity,
+    combatHudEnabled: result.enabled,
+  });
   syncEnabledState();
   if (state.open) scheduleHudRender(10);
   return result;
@@ -1164,6 +1225,7 @@ function removeOldHooks() {
 
 export function initializeCombatHudAutomation() {
   registerSettingsNow();
+  void migrateHudPreferences().catch(error => console.warn("DBU HUD | Preferências", error));
   removeOldHooks();
 
   state.hooks = {

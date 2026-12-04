@@ -229,6 +229,13 @@ test('attack target picker confirms visible scene tokens and handles cancellatio
     }
   };
   assert.deepEqual(await chooseAttackTargets(attacker, [enemy]), [enemy]);
+  game.settings = { get: () => false };
+  let pickerOpened = false;
+  Dialog.wait = async () => { pickerOpened = true; return null; };
+  assert.deepEqual(await chooseAttackTargets(attacker, [enemy]), [enemy]);
+  assert.equal(pickerOpened, false);
+  assert.equal(await chooseAttackTargets(attacker, []), null);
+  assert.equal(pickerOpened, true);
   Dialog.wait = async ({ buttons }) => buttons.cancel.callback();
   assert.equal(await chooseAttackTargets(attacker, []), null);
   Dialog.wait = async () => {

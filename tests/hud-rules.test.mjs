@@ -124,18 +124,27 @@ test('Clash rápido usa os bônus da ficha e encaminha especialidades à rolagem
 });
 
 
-test('HUD preferences save visible tabs per client and restore the defaults', async t => {
+test('HUD preferences migrate client settings and save visible tabs per user', async t => {
   const { openCombatHudPreferences, registerCombatHudSettings } = await import('../module/automation/scripts/combat-hud.js');
+  const { hudPreference, migrateHudPreferences } = await import('../module/automation/scripts/core/player-preferences.js');
   const settings = new Map();
   const values = new Map();
+  const userValues = new Map();
+  const store = key => settings.get(key)?.scope === "user" ? userValues.get(game.user.id) : values;
   const previous = { game: globalThis.game, document: globalThis.document, Dialog: globalThis.Dialog };
   t.after(() => Object.assign(globalThis, previous));
   globalThis.game = {
+    release: { generation: 14 },
+    user: { id: "first" },
     settings: {
       settings,
       register(scope, key, config) { settings.set(`${scope}.${key}`, config); },
-      get(scope, key) { return values.get(`${scope}.${key}`) ?? settings.get(`${scope}.${key}`)?.default; },
-      async set(scope, key, value) { values.set(`${scope}.${key}`, value); }
+      get(scope, key) { const id = `${scope}.${key}`; return store(id)?.get(id) ?? settings.get(id)?.default; },
+      async set(scope, key, value) {
+        if (!userValues.has(game.user.id)) userValues.set(game.user.id, new Map());
+        const id = `${scope}.${key}`;
+        store(id).set(id, value);
+      }
     }
   };
   const launcher = { classList: { toggle() {} }, hidden: false };
@@ -148,27 +157,72 @@ test('HUD preferences save visible tabs per client and restore the defaults', as
   const key = [...settings.keys()].find(key => key.endsWith('.combatHudHiddenTabs'));
   assert.equal(settings.get(key).scope, 'client');
   assert.deepEqual(settings.get(key).default, { special: true });
+  const prefsKey = [...settings.keys()].find(key => key.endsWith('.combatHudPlayerPreferences'));
+  assert.equal(settings.get(prefsKey).scope, 'user');
+  const confirmKey = [...settings.keys()].find(key => key.endsWith('.confirmSelectedAttackTargets'));
+  assert.equal(settings.get(confirmKey).scope, 'user');
+  values.set(key, { special: true, unique: true });
+  await migrateHudPreferences();
+  assert.deepEqual(store(prefsKey).get(prefsKey).combatHudHiddenTabs, { special: true, unique: true });
+  values.delete(key);
+  assert.equal(hudPreference('combatHudHiddenTabs').unique, true);
+  const hiddenTabs = () => store(prefsKey).get(prefsKey).combatHudHiddenTabs;
 
   const system = { rulesVersion: '0.9.3', adversary: { enabled: true, category: 'standard' } };
   globalThis.Dialog = { wait: async dialog => {
     assert.match(dialog.content, /dbu-hud-pref-tab-standard" type="checkbox" checked/);
     assert.doesNotMatch(dialog.content, /dbu-hud-pref-tab-special" type="checkbox" checked/);
     return dialog.buttons.save.callback({ find: selector => ({
-      prop: () => ['#dbu-hud-pref-enabled', '#dbu-hud-pref-tab-special'].includes(selector),
+      prop: () => ['#dbu-hud-pref-enabled', '#dbu-hud-pref-tab-special', '#dbu-hud-pref-special-absorb'].includes(selector),
       val: () => undefined
     }) });
   } };
   await openCombatHudPreferences();
-  assert.deepEqual(hudTabsForActor(system, values.get(key)).map(tab => tab.id), ['special']);
-  assert.deepEqual(hudTabsForActor({ rulesVersion: '0.9.2' }, values.get(key)), []);
-  assert.deepEqual(hudTabsForActor(system, { ...values.get(key), special: true }), []);
+  assert.deepEqual(hudTabsForActor(system, hiddenTabs()).map(tab => tab.id), ['special']);
+  const specialFilter = store(prefsKey).get(prefsKey).combatHudHiddenSpecialManeuvers;
+  const specialPanel = hudV2Panel({ tab: 'special', actor: { system }, hiddenSpecial: specialFilter });
+  assert.match(specialPanel, /data-hud-id="absorb"/);
+  assert.doesNotMatch(specialPanel, /data-hud-id="analysis"/);
+  game.user.id = 'second';
+  assert.notEqual(hudPreference('combatHudHiddenTabs').unique, true);
+  game.user.id = 'first';
+  assert.deepEqual(hudTabsForActor({ rulesVersion: '0.9.2' }, hiddenTabs()), []);
+  assert.deepEqual(hudTabsForActor(system, { ...hiddenTabs(), special: true }), []);
 
   globalThis.Dialog.wait = async dialog => {
     assert.match(dialog.content, /dbu-hud-pref-tab-special" type="checkbox" checked/);
     return dialog.buttons.reset.callback();
   };
   await openCombatHudPreferences();
-  assert.deepEqual(values.get(key), { special: true });
-  assert.deepEqual(hudTabsForActor(system, values.get(key)).map(tab => tab.id),
-    ['standard', 'counter', 'instant', 'favorites', 'rules', 'villain']);
+  assert.deepEqual(hiddenTabs(), { special: true });
+  assert.deepEqual(hudTabsForActor(system, hiddenTabs()).map(tab => tab.id),
+    ['standard', 'counter', 'instant', 'favorites', 'rules', 'unique', 'villain']);
+});
+
+test('the new Unique Abilities tab shows the actor’s abilities and shares their details', () => {
+  globalThis.CONFIG = { DBU: { uniqueAbilitiesCatalog: {
+    ability: { name: 'Telekinesis', effect: 'Move a target.', kpCost: '6(T)' },
+    unused: { name: 'Unused ability', effect: 'Never shown' }
+  } } };
+  const actor = { name: 'Player', system: { uniqueAbilities: [{ abilityKey: 'ability' }] } };
+  const panel = hudV2Panel({ tab: 'unique', actor });
+  assert.match(panel, /Habilidades Únicas/);
+  assert.match(panel, /data-dbu-share-rule="Telekinesis"/);
+  assert.match(panel, /6\(T\) · Move a target/);
+  assert.doesNotMatch(panel, /Unused ability/);
+  assert.ok(!hudTabsForActor(actor.system, { unique: true }).some(tab => tab.id === 'unique'));
+});
+
+test('HUD manual Ki payment validates the amount, the actor and available Capacity', async () => {
+  const { payHudKi } = await import('../module/automation/scripts/combat-hud.js');
+  const updates = [];
+  globalThis.game = { user: { isGM: false } };
+  globalThis.ui = { notifications: { info() {}, warn() {} } };
+  const actor = { isOwner: true, system: { kiPool: { value: 20 }, status: { maxCapacity: 9, capacitySpent: 2 } },
+    update: async data => updates.push(data) };
+  assert.equal(await payHudKi(actor, 3.5), false);
+  assert.equal(await payHudKi(actor, 8), false);
+  assert.equal(await payHudKi({ ...actor, isOwner: false }, 3), false);
+  assert.equal(await payHudKi(actor, 3), true);
+  assert.deepEqual(updates, [{ 'system.kiPool.value': 17, 'system.status.capacitySpent': 5 }]);
 });

@@ -1,7 +1,8 @@
+import { confirmSelectedAttackTargets } from "./core/player-preferences.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
-import { sizeLead } from "../../rules/size-v093.mjs";
+import { punchingSizeLead093 } from "../../rules/size-v093.mjs";
 import { surgingCharge093, surgingTargetsAllowed093, ragingBotch } from "../../rules/states-v093.mjs";
 import { privateRollJournal, sealRoll } from "./core/private-rolls.js";
 import { applyDimensionBladeWear093, attackWeapon093 } from '../../helpers/weapon-state.mjs';
@@ -30,12 +31,17 @@ export async function chooseAttackTargets(attacker, selected) {
     token.id !== attacker.id && token.actor && (game.user.isGM || (token.visible && !token.document.hidden)) &&
     (!canvas.level || !token.document.includedInLevel || token.document.includedInLevel(canvas.level)));
   const tokens = candidates();
+  const selectedIds = new Set(selected.map(token => token.id));
+  if (!confirmSelectedAttackTargets() && selectedIds.size) {
+    const byId = new Map(tokens.map(token => [token.id, token]));
+    const validSelection = [...selectedIds].map(id => byId.get(id));
+    if (validSelection.every(Boolean)) return validSelection;
+  }
   if (!tokens.length) {
     ui.notifications.warn("Nenhum alvo disponível nesta cena.");
     return null;
   }
 
-  const selectedIds = new Set(selected.map(token => token.id));
   const ids = await Dialog.wait({
     title: "Confirmar alvos",
     content: `<div class="dbua-system-dialog-content">
@@ -1307,7 +1313,7 @@ if (selection.calledShot) {
   if (areaEnabled || areaSpec.isAoE || targetTokens.length !== 1 || !selection.calledLocation) return ui.notifications.warn("Called Shot exige um ataque sem área, um alvo e o local visado.");
   if (actor.system.combatTabState?.rounds?.at(-1)?.actions?.some(row => row.dbuCalledShot)) return ui.notifications.warn("Called Shot já usado nesta rodada.");
   if (!validateActionUse(actor, { label: "Called Shot + Ataque", actionCost: 2, attacking: true }).ok) return;
-  const difference = sizeLead(targetTokens[0].actor, actor);
+  const difference = punchingSizeLead093(targetTokens[0].actor, actor, "up");
   const precision = source.weaponCategory === "precision";
   calledStrikePenalty = (difference >= 2 ? 0 : 2 * tier) - (precision ? tier : 0);
   calledWoundBonus = (difference >= 2 ? difference * tier : 0) + (precision ? 2 * tier : 0);

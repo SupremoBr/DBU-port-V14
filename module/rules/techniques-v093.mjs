@@ -1,3 +1,4 @@
+import { racialPassiveBonuses093 } from "./racial-passives-v093.mjs";
 import { perfectKiControlTier093 } from "./transformation-aspects-v093.mjs";
 import { adversaryRound093 } from "./adversaries-v093.mjs";
 import { attackWeapon093 } from '../helpers/weapon-state.mjs';
@@ -158,7 +159,8 @@ export function techniqueKiCost093(technique, { usageDiscount = 0, usageSurcharg
   const creationKP = Math.max(profileBaseKP, kpCost - efficiency + inefficiency);
   const physicalDiscount = technique.foundation === 'Physical' ? talentPassiveBonus093(system, 'physicalSignatureKiDiscount') : 0;
   const discount = Math.max(0, Number(usageDiscount) || 0) + (profile.signatureKiDiscount || 0) + physicalDiscount
-    + (technique.foundation === 'Magic' && system?._magicStaff093 ? 2 : 0);
+    + (technique.foundation === 'Magic' && system?._magicStaff093 ? 2 : 0)
+    + (racialPassiveBonuses093(system, 1, 1).signatureKiDiscount || 0);
   const surcharge = Math.max(0, Number(usageSurcharge) || 0);
   return { ...validation, profileBaseKP, tpFull, kpCost, creationKP, kpReduction: efficiency + discount, kpIncrease: inefficiency + surcharge, finalKP: Math.max(profileBaseKP / 2, creationKP - discount) + surcharge };
 }

@@ -1088,3 +1088,33 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     DialogStub.confirm = old.confirm;
   }
 });
+
+test('Mutation passives adjust skill dice, signature costs and size by their own rules', async () => {
+  const { racialPassiveBonuses093, mutationSkillRollBonus093 } = await import('../module/rules/racial-passives-v093.mjs');
+  const { punchingSizeLead093, sizeLead } = await import('../module/rules/size-v093.mjs');
+  const system = { rulesVersion: '0.9.3', race: 'saiyan', racialTraits: ['r093_mutation_captain', 'r093_mutation_tactician'] };
+  assert.equal(mutationSkillRollBonus093(system, 'pe'), 1);
+  assert.equal(mutationSkillRollBonus093(system, 'sc'), 1);
+  assert.equal(mutationSkillRollBonus093(system, 'ma'), 0);
+
+  system.racialTraits = ['r093_mutation_technician'];
+  assert.equal(racialPassiveBonuses093(system, 3, 2).energyChargeDiceCategory, 1);
+  const attack = technique();
+  const before = techniqueKiCost093(attack).finalKP;
+  assert.equal(techniqueKiCost093(attack, { system }).finalKP, before - 1);
+  system.effectTracking = { enabledPassives: { racial_secondary_technician_3: false } };
+  assert.equal(techniqueKiCost093(attack, { system }).finalKP, before);
+
+  system.racialTraits = ['r093_mutation_legendary_saiyan'];
+  assert.equal(racialPassiveBonuses093(system, 3, 2).soak, undefined);
+  system.combatStates = { raging: true, superior: true };
+  assert.deepEqual(racialPassiveBonuses093(system, 3, 2), { battleBornWoundCap: 2, might: 3, wound: 3, soak: 3 });
+
+  system.racialTraits = ['r093_mutation_giant_gene'];
+  system.status = { currentSize: 'enormous' };
+  const giant = { system };
+  const medium = { system: { rulesVersion: '0.9.3', baseSize: 'medium' } };
+  assert.equal(sizeLead(giant, medium), 2);
+  assert.equal(punchingSizeLead093(giant, medium, 'up'), 1);
+  assert.equal(punchingSizeLead093(giant, medium, 'down'), 3);
+});

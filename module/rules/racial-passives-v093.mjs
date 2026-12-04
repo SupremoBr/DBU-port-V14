@@ -28,12 +28,33 @@ export const RACIAL_PASSIVES_093 = {
     { level: 2, scale: 'bT', bonuses: { soak: 1 } },
     { level: 3, bonuses: { te: 1 } },
   ],
-  r093_mutation_captain: [{ level: 2, bonuses: { pe: 1 } }],
-  r093_mutation_legendary_saiyan: [{ level: 2, scale: 'flat', bonuses: { battleBornWoundCap: 2 } }],
+  r093_mutation_captain: [
+    { level: 1, scale: 'flat', bonuses: { personalitySkillRoll: 1 } },
+    { level: 2, bonuses: { pe: 1 } },
+  ],
+  r093_mutation_giant_gene: [
+    { level: 1, scale: 'flat', bonuses: { giantGeneSize: 1 } },
+    { level: 2, scale: 'flat', bonuses: { giantGeneDefenseSize: 1 } },
+    { level: 3, scale: 'flat', bonuses: { giantGenePunchingDown: 1 } },
+  ],
+  r093_mutation_legendary_saiyan: [
+    { level: 2, scale: 'flat', bonuses: { battleBornWoundCap: 2 } },
+    { level: 3, ragingOrSuperior: true, bonuses: { might: 1, wound: 1, soak: 1 } },
+  ],
   r093_mutation_psychic: [{ level: 2, bonuses: { in: 1, cognitiveSave: 1 } }],
-  r093_mutation_speedster: [{ level: 2, bonuses: { ag: 1 } }],
-  r093_mutation_tactician: [{ level: 2, bonuses: { sc: 1 } }],
-  r093_mutation_technician: [{ level: 2, bonuses: { fo: 1, ma: 1 } }],
+  r093_mutation_speedster: [
+    { level: 1, bonuses: { exploitDefense: 1 } },
+    { level: 2, bonuses: { ag: 1 } },
+  ],
+  r093_mutation_tactician: [
+    { level: 1, scale: 'flat', bonuses: { scholarshipSkillRoll: 1 } },
+    { level: 2, bonuses: { sc: 1 } },
+  ],
+  r093_mutation_technician: [
+    { level: 1, scale: 'flat', bonuses: { energyChargeDiceCategory: 1 } },
+    { level: 2, bonuses: { fo: 1, ma: 1 } },
+    { level: 3, scale: 'flat', bonuses: { signatureKiDiscount: 1 } },
+  ],
   r093_androids_damage_inhibitor: [{ level: 1, bonuses: { dr: 2 } }],
   r093_bio_android_artificial_warrior: [
     { level: 4, option: 'Genetic Survivor', scale: 'flat', bonuses: { racialLife: 2 } },
@@ -82,6 +103,7 @@ export function racialPassiveBonuses093(system, tier, baseTier) {
     for (const rule of RACIAL_PASSIVES_093[id]) {
       if (passives?.[`racial_${trait.traitCategory}_${key}_${rule.level}`] === false) continue;
       if (rule.option && system.racialOptionSelections?.[id]?.[rule.level] !== rule.option) continue;
+      if (rule.ragingOrSuperior && !(system.combatStates?.raging || system.combatStates?.superior)) continue;
       if (rule.minimumPower && (system.tracking?.powerStacks || 0) < rule.minimumPower) continue;
       const multiplier = rule.scale === 'bT' ? baseTier : rule.scale === 'flat' ? 1 : tier;
       for (const [stat, amount] of Object.entries(rule.bonuses)) {
@@ -90,4 +112,10 @@ export function racialPassiveBonuses093(system, tier, baseTier) {
     }
   }
   return totals;
+}
+
+export function mutationSkillRollBonus093(system, attribute) {
+  if (attribute !== 'pe' && attribute !== 'sc') return 0;
+  const bonuses = racialPassiveBonuses093(system, 1, 1);
+  return (attribute === 'pe' ? bonuses.personalitySkillRoll : bonuses.scholarshipSkillRoll) || 0;
 }

@@ -123,6 +123,7 @@
   max-height: min(330px, 50vh);
   overflow: auto;
 }
+.dbua-v2-unique-body { grid-template-columns: minmax(0, 1fr); }
 .dbua-v2-rules-body h3 {
   margin: 0 0 4px;
   color: #ffb56a;

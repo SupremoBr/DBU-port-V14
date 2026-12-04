@@ -1147,6 +1147,13 @@ body.dbu-combat-hud-hotbar-hidden .hotbar {
 }
 .dbu-hud-allies-empty i { color:var(--dbua-cyan2); }
 .dbu-hud-pref-offsets { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+.dbu-hud-pref-special summary { cursor: pointer; }
+.dbu-hud-pref-special[open] summary i { transform: rotate(180deg); }
+.dbu-hud-pref-special .dbu-hud-pref-offsets {
+  margin-top: 8px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
 .dbu-hud-preferences .notes i { color:var(--dbua-cyan2);margin-right:4px; }
 
 @media (max-width:620px) {

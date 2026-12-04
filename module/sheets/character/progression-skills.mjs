@@ -1,4 +1,5 @@
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
+import { mutationSkillRollBonus093 } from "../../rules/racial-passives-v093.mjs";
 import { skillAttribute } from "../../helpers/skill-attributes.mjs";
 import { uniqueSkillPassives093 } from "../../rules/unique-abilities-v093.mjs";
 import { stateLevel, ragingBotch } from "../../rules/states-v093.mjs";
@@ -392,6 +393,12 @@ export const progressionSkillsMethods = {
     if (unique.check) {
       bonus += unique.check;
       breakdownParts = [...breakdownParts, { label: "Unique Ability Checks", value: unique.check }];
+    }
+
+    const mutation = mutationSkillRollBonus093(this.actor.system, attrKey);
+    if (mutation) {
+      bonus += mutation;
+      breakdownParts = [...breakdownParts, { label: "Mutation", value: mutation }];
     }
 
     const clash = Number.isFinite(event.clashExtra);
