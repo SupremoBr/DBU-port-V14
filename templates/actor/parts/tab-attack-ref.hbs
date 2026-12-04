@@ -1,16 +1,20 @@
 <div class="attack-ref-container">
     {{!-- Top row: Attack Reference Cards + Advantage/Disadvantage Lookup --}}
     <div class="ar-top-layout">
-        <div class="ar-left-panel">
+        <div class="ar-left-panel" data-dbu-fold-list>
             <div class="section-header">
                 Attack References
+                <button type="button" class="dbu-card-fold-all" data-dbu-fold-all aria-expanded="true">Recolher tudo</button>
                 <button type="button" class="add-btn" data-action="add-attack-ref" title="Add Attack Reference"><i class="fas fa-plus"></i></button>
             </div>
             <div class="ar-list">
                 {{#if attackRefs.length}}
                 {{#each attackRefs}}
-                <div class="attack-ref-card" data-ref-index="{{_idx}}">
-                    <div class="ar-title-bar">
+                <div class="attack-ref-card" data-ref-index="{{_idx}}" data-dbu-fold-key="ref-{{id}}" data-dbu-fold-name="{{attackName}}">
+                    <div class="ar-title-bar" data-dbu-fold-heading>
+                        <button type="button" class="dbu-card-fold" data-dbu-fold-card aria-expanded="true" aria-label="Recolher {{attackName}}">
+                          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </button>
                         <input type="text" class="ar-input ar-name-input" name="system.attackRefs.{{_idx}}.name" value="{{attackName}}" placeholder="Attack Reference" />
                         {{#if ../canEditAttackVisual}}
                         <button type="button" class="tf-expand-traits-btn dbu-edit-visual-btn" data-dbu-edit-attack-visual="ref_{{_idx}}"><i class="fas fa-image" aria-hidden="true"></i> Visuais</button>

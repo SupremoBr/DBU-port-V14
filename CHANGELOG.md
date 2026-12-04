@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.83] — cartões recolhíveis na ficha
+
+- Habilidades Únicas, Técnicas Assinatura e Referências de Ataque podem ser recolhidas por cartão ou por lista. A ficha preserva o estado durante as atualizações.
+
 ## [1.0.12-rules093-alpha.82] — preferências, Ki e referências do HUD
 
 - As preferências do HUD agora são salvas por jogador no Foundry 13/14. Abra o menu pela engrenagem do HUD ou em Configurações do Jogo.

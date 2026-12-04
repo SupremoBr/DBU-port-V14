@@ -1,4 +1,4 @@
-<div class="unique-container">
+<div class="unique-container" data-dbu-fold-list>
 
   {{!-- TP Summary Bar (Shared Pool) --}}
   <div class="tp-summary-bar">
@@ -29,14 +29,18 @@
   {{!-- Section Header --}}
   <div class="section-header">
     Unique Abilities
+    <button type="button" class="dbu-card-fold-all" data-dbu-fold-all aria-expanded="true">Recolher tudo</button>
     <button type="button" class="add-btn" data-action="add-unique" title="Add Unique Ability"><i class="fas fa-plus"></i></button>
   </div>
 
   {{!-- Unique Abilities List --}}
   <div class="unique-abilities-list">
     {{#each characterUniques as |ability|}}
-    <div class="unique-ability-card {{#if isGained}}gained-ability{{/if}}" data-unique-index="{{@index}}" data-dbu-share-scope>
-      <div class="unique-header-bar">
+    <div class="unique-ability-card {{#if isGained}}gained-ability{{/if}}" data-unique-index="{{@index}}" data-dbu-fold-key="unique-{{id}}{{#if isGained}}-gained-{{@index}}{{/if}}" data-dbu-fold-name="{{data.name}}" data-dbu-share-scope>
+      <div class="unique-header-bar" data-dbu-fold-heading>
+        <button type="button" class="dbu-card-fold" data-dbu-fold-card aria-expanded="true" aria-label="Recolher {{data.name}}">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </button>
         <span class="unique-name-display">{{data.name}}</span>
         {{dbuShareRule data.name}}
         {{#if isGained}}<span class="gained-badge"><i class="fas fa-link"></i> Gained from: {{gainedFrom}}</span>{{/if}}

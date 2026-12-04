@@ -1,4 +1,4 @@
-<div class="techniques-container">
+<div class="techniques-container" data-dbu-fold-list>
 
   {{#if showEnergyControl}}
   <div class="ec-talent-row">
@@ -49,14 +49,18 @@
   {{!-- Section Header --}}
   <div class="section-header">
     Signature Techniques
+    <button type="button" class="dbu-card-fold-all" data-dbu-fold-all aria-expanded="true">Recolher tudo</button>
     <button type="button" class="add-btn" data-action="add-technique" title="Add Technique"><i class="fas fa-plus"></i></button>
   </div>
 
   {{!-- Techniques List --}}
   <div class="techniques-list">
     {{#each signatureTechniques}}
-    <div class="signature-technique-card {{#if isGained}}gained-ability{{/if}}" data-technique-id="{{id}}" data-dbu-share-scope>
-      <div class="tech-header">
+    <div class="signature-technique-card {{#if isGained}}gained-ability{{/if}}" data-technique-id="{{id}}" data-dbu-fold-key="tech-{{id}}{{#if isGained}}-gained-{{@index}}{{/if}}" data-dbu-fold-name="{{name}}" data-dbu-share-scope>
+      <div class="tech-header" data-dbu-fold-heading>
+        <button type="button" class="dbu-card-fold" data-dbu-fold-card aria-expanded="true" aria-label="Recolher {{name}}">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </button>
         <span class="tech-name-display">{{name}}</span>
         {{dbuShareRule name}}
         {{#if isGained}}<span class="gained-badge"><i class="fas fa-link"></i> Gained from: {{gainedFrom}}</span>{{/if}}

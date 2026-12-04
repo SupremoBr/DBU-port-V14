@@ -1,3 +1,4 @@
+import { bindCardFolding } from "./character/card-folding.mjs";
 import { bindAdventureActivities } from "./character/adventure.mjs";
 import { bindRuleSharing } from "../helpers/rule-share.mjs";
 import { captureSheetEdits, omitUnchangedFields, rebaseSheetRows } from "./sheet-edits.mjs";
@@ -703,6 +704,7 @@ export class DBUCharacterSheet extends ActorSheet {
   activateListeners(html) {
     super.activateListeners(html);
     bindRuleSharing(html[0], this.actor);
+    bindCardFolding(html[0], this.actor);
     bindAdventureActivities(this, html);
     captureSheetEdits(this, html, ["progressionRows", "customBuffs", "attackRefs", "transformations"]);
     return listenersMethods.activateListeners.call(this, html);

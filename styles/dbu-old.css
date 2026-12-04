@@ -4948,6 +4948,28 @@
   margin-bottom: 12px;
 }
 
+.dbu-old.sheet [data-dbu-folded] > :not([data-dbu-fold-heading]) {
+  display: none;
+}
+
+.dbu-old.sheet .dbu-card-fold,
+.dbu-old.sheet .dbu-card-fold-all {
+  width: auto;
+  min-height: 26px;
+  padding: 2px 7px;
+  flex: 0 0 auto;
+  background: var(--bg-darker);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+}
+
+.dbu-old.sheet .dbu-card-fold[aria-expanded="false"] i { transform: rotate(-90deg); }
+.dbu-old.sheet :is(.dbu-card-fold, .dbu-card-fold-all):focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
 .dbu-old.sheet .unique-header-bar {
   display: flex;
   align-items: center;
