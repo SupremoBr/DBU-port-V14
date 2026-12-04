@@ -1,3 +1,6 @@
+import { attackFollowUpData, hasPendingAttackFollowUp } from "./combat/attack-follow-up.js";
+import { pendingSteadfast093 } from "../../rules/health-thresholds-v093.mjs";
+import { promptSteadfast } from "../../rules/sheet-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 // ============================================================
@@ -22,13 +25,13 @@ const NOTIFIED = new Set();
 // v1.8.12: caches/debounce do painel. As cartas de ataque só precisam ser
 // reindexadas quando o chat/Encounter muda, não a cada seção/Actor renderizado.
 let attackMessageRevision = 0;
-let recentAttackCache = { revision: -1, combatId: null, messages: [] };
+let recentAttackCache = { revision: -1, combatId: null, messages: [], followUps: [] };
 let refreshAllTimer = null;
 const refreshActorTimers = new Map();
 
 function invalidateAttackMessageCache() {
   attackMessageRevision += 1;
-  recentAttackCache = { revision: -1, combatId: null, messages: [] };
+  recentAttackCache = { revision: -1, combatId: null, messages: [], followUps: [] };
 }
 
 
@@ -79,11 +82,12 @@ function resource(label,value,max,kind,extra="") {
 }
 function actionButton(action,icon,label,{disabled=false,title=""}={}){return `<button type="button" data-dbu-panel-action="${esc(action)}" ${disabled?"disabled":""} ${disabled&&title?`title="${esc(title)}"`:""}><i class="${esc(icon)}"></i> ${esc(label)}</button>`;}
 
-function isRelevantCombatMessage(message) {
+export function isRelevantCombatMessage(message) {
   if (!message) return false;
   try {
     return !!(
-      message.getFlag?.("world", "dbuAttackData")
+      attackFollowUpData(message)
+      || message.getFlag?.("world", "dbuAttackData")
       || message.getFlag?.("world", "dbuDefenseStates")
       || message.getFlag?.("world", "dbuCombatRevealed")
       || message.getFlag?.("world", "dbuDeflectReflectOpportunity")
@@ -101,7 +105,8 @@ function recentAttackMessages(){
   }
   const maxAge=8*60*60*1000;
   const now=Date.now();
-  const messages=(game.messages?.contents||[]).slice().reverse().filter(m=>{
+  const recent = (game.messages?.contents || []).slice().reverse();
+  const messages=recent.filter(m=>{
     const attack=m.getFlag?.("world","dbuAttackData");
     if(!attack)return false;
     if(currentCombatId&&attack.combatId&&attack.combatId!==currentCombatId)return false;
@@ -109,7 +114,12 @@ function recentAttackMessages(){
     if(!attack.combatId&&created&&now-created>maxAge)return false;
     return true;
   });
-  recentAttackCache={revision:attackMessageRevision,combatId:currentCombatId,messages};
+  const followUps = recent.filter(message => {
+    const data = attackFollowUpData(message);
+    if (!data) return false;
+    return data.combatId ? data.combatId === currentCombatId : now - number(message.timestamp, now) <= maxAge;
+  });
+  recentAttackCache={revision:attackMessageRevision,combatId:currentCombatId,messages,followUps};
   return messages;
 }
 
@@ -186,12 +196,25 @@ function pendingReflects(actor,messages=recentAttackMessages()){
 export function getPendingActions(actor){
   if(!actor)return[];
   const messages=recentAttackMessages();
-  return [...pendingDefenses(actor,messages),...pendingIntervenes(actor,messages),...pendingReflects(actor,messages),...getStandardPendingActions(actor)];
+  const followUps = recentAttackCache.followUps.filter(message => hasPendingAttackFollowUp(message, actor))
+    .map(message => {
+      const data = attackFollowUpData(message);
+      const attack = game.messages.get(data.attackId)?.getFlag("world", "dbuAttackData");
+      return { type: "followUp", message, label: attack?.attackName };
+    });
+  const steadfast = uses093(actor.system) ? Object.entries(actor.system.thresholds || {})
+    .filter(([key, threshold]) => ["bruised", "injured", "critical"].includes(key) && threshold.crossed && pendingSteadfast093(threshold))
+    .map(([key]) => ({ type: "steadfast", key, id: key })) : [];
+  return [...pendingDefenses(actor,messages),...pendingIntervenes(actor,messages),...pendingReflects(actor,messages),...getStandardPendingActions(actor),...followUps,...steadfast];
 }
 
 function pendingHTML(actor,rows=getPendingActions(actor)){
   if(!rows.length)return `<div class="dbu-auto-empty"><i class="fas fa-check-circle"></i> Nenhuma ação pendente.</div>`;
   return `<div class="dbu-auto-pending-list">${rows.map(row=>{
+    if (row.type === "steadfast") return `<div class="dbu-auto-pending-card"><div class="dbu-auto-pending-title">Steadfast · ${esc(row.key)}</div>
+      <button type="button" data-dbu-pending-action="steadfast" data-target-id="${esc(row.key)}">Abrir Steadfast</button></div>`;
+    if (row.type === "followUp") return `<div class="dbu-auto-pending-card"><div class="dbu-auto-pending-title">${esc(row.label || "Efeito de ataque")} · Might Clash / condições</div>
+      <button type="button" data-dbu-pending-action="followUp" data-message-id="${esc(row.message.id)}">Ir ao card</button></div>`;
     if(row.type==="defense")return `<div class="dbu-auto-pending-card"><div class="dbu-auto-pending-title">🛡 Defesa pendente</div><div class="dbu-auto-pending-main">${esc(row.attack.attackerName||"Atacante")} — ${esc(row.attack.attackName||"Ataque")}</div><div class="dbu-auto-pending-sub">A mesma defesa continua disponível no card do chat.</div><button type="button" data-dbu-pending-action="defense" data-message-id="${row.message.id}" data-target-id="${row.targetId}"><i class="fas fa-shield-alt"></i> Defender</button></div>`;
     if(row.type==="intervene")return `<div class="dbu-auto-pending-card intervene"><div class="dbu-auto-pending-title">🤝 Intervene disponível</div><div class="dbu-auto-pending-main">${esc(row.target.name)} foi atingido por ${esc(row.attack.attackName||"um ataque")}</div><div class="dbu-auto-pending-sub">${esc(actor.name)} é elegível para intervir.</div><button type="button" data-dbu-pending-action="intervene" data-message-id="${row.message.id}" data-target-id="${row.targetId}"><i class="fas fa-people-arrows"></i> Intervene</button></div>`;
     if(row.type==="exploit")return `<div class="dbu-auto-pending-card"><div class="dbu-auto-pending-title">⚡ Exploit disponível</div><div class="dbu-auto-pending-main">${esc(row.reason||"Oportunidade de Exploit")}</div><div class="dbu-auto-pending-sub">Use um Basic Attack como Out-of-Sequence contra quem provocou o Exploit, ou ignore.</div><button type="button" data-dbu-pending-action="exploit" data-pending-id="${esc(row.id)}" data-choice="attack"><i class="fas fa-fist-raised"></i> Basic Attack</button><button type="button" data-dbu-pending-action="exploit" data-pending-id="${esc(row.id)}" data-choice="ignore"><i class="fas fa-times"></i> Ignorar</button></div>`;
@@ -247,10 +270,21 @@ async function chooseDefense(message,actor){
 
 async function runPendingAction(button,actor){
   const type=button.dataset.dbuPendingAction,targetId=button.dataset.targetId;
+  if (type === "steadfast") return promptSteadfast(actor, targetId);
   if(type==="grappleEscape")return respondGrappleEscape(actor,button.dataset.pendingId,button.dataset.choice);
   if(type==="grappleClash")return respondSyntheticGrappleClash(actor,button.dataset.pendingId,button.dataset.choice);
   if(type==="exploit")return respondExploitPending(actor,button.dataset.pendingId,button.dataset.choice||"attack");
   const message=game.messages.get(button.dataset.messageId);if(!message)return ui.notifications.warn("A carta do ataque não existe mais.");
+  if (type === "followUp") {
+    if (!hasPendingAttackFollowUp(message, actor)) return;
+    await ui.sidebar?.activateTab?.("chat");
+    if (typeof ui.chat?.scrollToMessage === "function") await ui.chat.scrollToMessage(message.id);
+    const card = document.querySelector(`[data-message-id="${CSS.escape(message.id)}"]`);
+    if (!card) return ui.notifications.info("O card ainda não está carregado. Role o histórico do chat.");
+    card.scrollIntoView({ block: "center" });
+    card.querySelector("button.dbu-pay-btn:not(:disabled)")?.focus({ preventScroll: true });
+    return;
+  }
   if(type==="defense"){
     const choice=await chooseDefense(message,actor);if(!choice)return;
     if(typeof globalThis.DBU?.defendFromPanel!=="function")return ui.notifications.error("DBU: defesa pelo painel não foi inicializada.");

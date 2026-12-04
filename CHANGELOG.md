@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.87] — HUD, pendências e transformação
+
+- A barra de combate reorganiza as abas pela largura do HUD. Steadfast e os efeitos secundários de ataque aparecem nas pendências.
+- O histórico de New Level of Power e Legend Realized tem controles explícitos em Ajustes avançados no menu Transformação.
+
 ## [1.0.12-rules093-alpha.86] — exclusão segura e navegação no HUD
 
 - A confirmação de exclusão relê a lista da ficha e remove a entrada pelo ID, preservando as edições feitas enquanto o diálogo estava aberto.

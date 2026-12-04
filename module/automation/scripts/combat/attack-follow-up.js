@@ -110,6 +110,21 @@ function participants(data) {
   };
 }
 
+export function attackFollowUpData(message) {
+  return message && author(message)?.isGM ? message.getFlag?.(SYSTEM_ID, channel) : null;
+}
+
+export function hasPendingAttackFollowUp(message, actor) {
+  const data = attackFollowUpData(message);
+  if (!data || message.visible === false || (data.combatId && !game.combats?.get(data.combatId)?.round)) return false;
+  const { attacker, defender } = participants(data);
+  if (!attacker || !defender) return false;
+  return data.effects.some(effect => !effect.result && effectIsCurrent(effect) && (
+    (attacker.uuid === actor.uuid && effect.clash && !effect.attacker)
+    || (defender.uuid === actor.uuid && (!effect.clash || (!effect.defender && (!effect.optional || effect.attacker))))
+  ));
+}
+
 function resolveAction(packet, requester) {
   const next = pendingActions.then(() => applyAction(packet, requester));
   pendingActions = next.catch(error => {

@@ -51,10 +51,11 @@ async function resolveSteadfast(actor, key, pending, choice) {
   }
 }
 
-async function promptSteadfast(actor, key) {
+export async function promptSteadfast(actor, key) {
+  if (!actor || (!game.user?.isGM && !actor.isOwner)) return;
   if (!['bruised', 'injured', 'critical'].includes(key) || resolvingSteadfast.has(actor)) return;
-  const threshold = actor.system.thresholds[key];
-  if (!threshold.crossed || !pendingSteadfast093(threshold)) return;
+  const threshold = actor.system.thresholds?.[key];
+  if (!threshold?.crossed || !pendingSteadfast093(threshold)) return;
   const pending = threshold.steadfast;
   const review = pending.startsWith('review:');
   resolvingSteadfast.add(actor);

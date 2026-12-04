@@ -87,6 +87,9 @@ test('the transformation menu lets a Tier 1 player select a form available throu
   await transformation({ actor });
   assert.match(body, /<option value="0" selected\s*>Monster Form<\/option>/);
   assert.match(body, /id="dbu-tf-prelude"/);
+  assert.match(body, /<summary>Ajustes avançados · histórico<\/summary>/);
+  assert.match(body, /id="dbu-tf-save-nlop"/);
+  assert.match(body, /id="dbu-tf-save-lr"/);
   assert.match(body, /id="dbu-tf-scales" disabled/);
   system.tier = 4;
   await transformation({ actor });

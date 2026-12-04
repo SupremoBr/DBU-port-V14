@@ -3,7 +3,7 @@ import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "../
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
-import { applyLegendRealized093 } from "../../rules/transformations-v093.mjs";
+import { applyLegendRealized093, legendRealizedKey093 } from "../../rules/transformations-v093.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { readAutomationFlag } from "../package.mjs";
 import { TRANSFORMATION_CONFIG } from "./transformation-config.js";
@@ -643,7 +643,9 @@ function newLevelOfPowerState(actor, trans, index) {
 function legendRealizedState(actor, trans) {
   const groupNames = legendRealizedGroupNames(actor, trans);
   const usedNames = actor?.system?.transformationMeta?.legendRealizedUsed || [];
-  const used = groupNames.some(name => usedNames.includes(name));
+  const groupKey = uses093(actor.system) && legendRealizedKey093(trans);
+  const used = groupKey ? (actor.system.rules093State?.legendRealizedGroups || []).includes(groupKey)
+    : groupNames.some(name => usedNames.includes(name));
   return {
     eligible: legendRealizedEligible(trans),
     used,
@@ -674,7 +676,14 @@ async function setLegendRealizedUsed(actor, trans, used) {
     : [];
   const without = current.filter(entry => !group.has(String(entry)));
   const next = used ? [...without, ...groupNames] : without;
-  await actor.update({ "system.transformationMeta.legendRealizedUsed": [...new Set(next)] });
+  const updates = { "system.transformationMeta.legendRealizedUsed": [...new Set(next)] };
+  const key = uses093(actor.system) && legendRealizedKey093(trans);
+  if (key) {
+    const groups = (actor.system.rules093State?.legendRealizedGroups || []).filter(value => value !== key);
+    if (used) groups.push(key);
+    updates["system.rules093State.legendRealizedGroups"] = groups;
+  }
+  await actor.update(updates);
   return true;
 }
 
@@ -1244,12 +1253,6 @@ export async function transformation(context = {}) {
         {label:"Draining na manutenção",valueHTML:`<strong data-dbua-tf-preview-drain>${first&&drainingLevel(first)?`${3*drainingLevel(first)*Math.max(1,tierRequirement(first)||number(actor.system.tier,1))} Ki/turno (base)`:"Sem Draining nesta forma"}</strong>`,icon:"fas fa-fire"},
         {label:"Teste de entrada",valueHTML:`<strong data-dbua-tf-preview-stress>${firstAspects.stressRequirement} (forma selecionada)</strong>`,icon:"fas fa-dice-d20"}
       ],
-      notes:[
-        "Entrar na transformação normalmente não cobra Ki; Long Transformation modifica o custo em Actions.",
-        "Draining é manutenção de turno: a escolha Manter/Sair permanece na carta privada do jogador.",
-        "Stress Test e seus modificadores, Ki Multiplier, New Level of Power e Legend Realized seguem as rotinas originais.",
-        "Tier insuficiente e No Energy continuam bloqueando entradas inválidas. Voluntary Revert respeita Rampaging/Compelled."
-      ],
       extra:`
       <div class="dbu-transform-manager" data-actor-id="${esc(actor.id)}">
         <div class="dbu-attack-meta" style="margin-bottom:8px;">
@@ -1260,7 +1263,7 @@ export async function transformation(context = {}) {
         </div>
 
         <div class="form-group">
-          <label><b>Transformation</b></label>
+          <label for="dbu-tf-select"><b>Transformação</b></label>
           <select id="dbu-tf-select" style="width:100%;">${options}</select>
         </div>
 
@@ -1272,10 +1275,6 @@ export async function transformation(context = {}) {
           <label style="display:block;margin:3px 0;"><input id="dbu-tf-same-line" type="checkbox"> Same Transformation Line (Step-by-Step −1 adicional)</label>
           <div id="dbu-tf-nlop-option" class="dbu-auto-rule-block" style="${firstNlop.eligible ? "" : "display:none;"}">
             <div class="dbu-auto-rule-title"><i class="fas fa-level-up-alt"></i> New Level of Power — DBU 0.9.2</div>
-            <label class="dbu-auto-checkline" title="Registro permanente: primeira vez ever desta Transformation."><input id="dbu-tf-nlop-used" type="checkbox" ${firstUsedEver ? "checked" : ""}> New Level of Power desta Transformation já foi utilizado na campanha</label>
-            <div id="dbu-tf-nlop-used-state" class="dbu-auto-rule-note">${firstUsedEver ? "✓ Já utilizado. Não reseta entre combates." : "Ainda não utilizado. Use o controle nativo de New Level of Power quando esta for a primeira entrada ever durante um Combat Encounter."}</div>
-            <div id="dbu-tf-nlop-native-state" class="dbu-auto-rule-note">${firstNlop.activeEncounter ? "⚡ NLoP está ativo para esta Transformation no encounter atual." : "O módulo sincroniza com newLevelOfPowerUsed / nlopActiveEncounter da ficha."}</div>
-
             <div class="dbu-auto-rule-subblock">
               <div class="dbu-auto-rule-title small"><i class="fas fa-redo-alt"></i> Stress Test de reentrada</div>
               <label class="dbu-auto-checkline" title="0.9.2: NLoP ativo no encounter permite reentrar nesta Transformation sem Stress Test, salvo conjunction."><input id="dbu-tf-skip" type="checkbox" ${autoSkip ? "checked" : ""}> Ignorar Stress Test nesta entrada por New Level of Power</label>
@@ -1287,7 +1286,6 @@ export async function transformation(context = {}) {
           <div id="dbu-tf-lr-option" class="dbu-auto-rule-block" style="${firstLegend.eligible ? "" : "display:none;"}">
             <div class="dbu-auto-rule-title"><i class="fas fa-star"></i> Legend Realized — DBU 0.9.2</div>
             <label class="dbu-auto-checkline"><input id="dbu-tf-lr-apply" type="checkbox" ${firstLegend.available ? "checked" : ""}> Aplicar Legend Realized nesta entrada</label>
-            <label class="dbu-auto-checkline" title="Rastreio nativo por Transformation e por Combat Encounter. O jogador pode corrigir manualmente."><input id="dbu-tf-lr-used" type="checkbox" ${firstLegend.used ? "checked" : ""}> Legend Realized desta Transformation já foi utilizado neste Combat Encounter</label>
             <div id="dbu-tf-lr-state" class="dbu-auto-rule-note">${firstLegend.available ? "Disponível: 2d10(T) + Power Level; restaura o resultado em Life Points e Ki Points. Variants compartilham o uso com a Transformation listada." : firstLegend.used ? "✓ Já utilizado nesta Transformation neste encounter." : "Disponível somente durante um Combat Encounter e em Alternate/Legendary Forms elegíveis."}</div>
           </div>
           <div id="dbu-tf-lr-unavailable" class="dbu-auto-rule-note" style="${firstLegend.eligible ? "display:none;" : ""}"><i class="fas fa-ban"></i> Legend Realized não se aplica a esta Transformation.</div>
@@ -1298,6 +1296,19 @@ export async function transformation(context = {}) {
             <div id="dbu-tf-kimult-state" class="dbu-auto-rule-note">${firstKiMult.available ? `Primeira entrada em ${firstKiMult.type === "form_alternate" ? "Alternate Form" : "Legendary Form"} neste encounter: recupera Ki igual à base Max Capacity.` : firstKiMult.used ? "A recuperação de primeira entrada deste tipo de Form já ocorreu neste encounter. Você ainda pode marcar a caixa como override manual." : "Ki Multiplier de entrada não está disponível fora de um Combat Encounter."}</div>
             <div class="dbu-auto-rule-note">Os máximos (Max Ki ×2 e Max Capacity +1/2) continuam sendo calculados <b>nativamente pelo DBU</b>. A automação só trata a recuperação de Ki da primeira entrada. Surging Strength não deve aplicar Ki Multiplier.</div>
           </div>
+
+          <details class="dbu-auto-rule-block">
+            <summary>Ajustes avançados · histórico</summary>
+            <div id="dbu-tf-nlop-history">
+            <label class="dbu-auto-checkline" title="Registro permanente: primeira vez ever desta Transformation."><input id="dbu-tf-nlop-used" type="checkbox" ${firstUsedEver ? "checked" : ""}> New Level of Power desta Transformation já foi utilizado na campanha</label>
+              <button type="button" id="dbu-tf-save-nlop">Salvar New Level of Power</button>
+            </div>
+            <div id="dbu-tf-lr-history">
+            <label class="dbu-auto-checkline" title="Rastreio nativo por Transformation e por Combat Encounter. O jogador pode corrigir manualmente."><input id="dbu-tf-lr-used" type="checkbox" ${firstLegend.used ? "checked" : ""}> Legend Realized desta Transformation já foi utilizado neste Combat Encounter</label>
+              <button type="button" id="dbu-tf-save-lr">Salvar Legend Realized</button>
+            </div>
+            <p id="dbu-tf-history-status" role="status"></p>
+          </details>
 
         ${activeGradedCosts(actor).length ? `<div style="margin-top:8px;border-top:1px solid rgba(0,0,0,.25);padding-top:7px;"><b>Custos LP ativos</b>${activeGradedCosts(actor).map(g => `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;"><span>${esc(g.name)} G${esc(g.grade)} — ${esc(g.lpCostNum)} LP (${esc(g.lpCostFormula)})</span><button type="button" data-dbu-tf-dialog-pay-lp data-catalog-key="${esc(g.catalogKey)}">Pagar LP</button></div>`).join("")}</div>` : ""}
       </div>
@@ -1316,9 +1327,7 @@ export async function transformation(context = {}) {
           replace: html.find("#dbu-tf-replace").prop("checked"),
           sameLine: html.find("#dbu-tf-same-line").prop("checked"),
           skipTest: html.find("#dbu-tf-skip").prop("checked"),
-          nlopUsed: html.find("#dbu-tf-nlop-used").prop("checked"),
           applyLegendRealized: html.find("#dbu-tf-lr-apply").prop("checked"),
-          legendRealizedUsed: html.find("#dbu-tf-lr-used").prop("checked"),
           applyKiMultiplier: html.find("#dbu-tf-kimult-apply").prop("checked")
         })
       },
@@ -1346,10 +1355,8 @@ export async function transformation(context = {}) {
       const skipBox = html.find("#dbu-tf-skip");
       const entryState = html.find("#dbu-tf-entry-state");
       const nlopUsedBox = html.find("#dbu-tf-nlop-used");
-      const nlopUsedState = html.find("#dbu-tf-nlop-used-state");
       const nlopOption = html.find("#dbu-tf-nlop-option");
       const nlopUnavailable = html.find("#dbu-tf-nlop-unavailable");
-      const nlopNativeState = html.find("#dbu-tf-nlop-native-state");
       const lrApplyBox = html.find("#dbu-tf-lr-apply");
       const lrUsedBox = html.find("#dbu-tf-lr-used");
       const lrStateEl = html.find("#dbu-tf-lr-state");
@@ -1431,26 +1438,8 @@ export async function transformation(context = {}) {
           }
         }
 
-        if (nlopUsedState?.length && state.eligible) {
-          const boxUsed = !!nlopUsedBox.prop("checked");
-          if (boxUsed === usedEver) {
-            nlopUsedState.html(usedEver
-              ? "✓ New Level of Power desta Transformation já foi utilizado nesta campanha. Este registro é persistente e não reseta entre combates."
-              : "Ainda não utilizado nesta campanha. Esta Transformation continua elegível ao New Level of Power quando a regra for acionada."
-            );
-          } else if (boxUsed) {
-            nlopUsedState.html("Salvando: marcar como New Level of Power já utilizado nesta campanha…");
-          } else {
-            nlopUsedState.html("Salvando: remover a marca persistente de New Level of Power desta Transformation…");
-          }
-        }
-
-        if (nlopNativeState?.length && state.eligible) {
-          const encounterText = state.activeEncounter
-            ? " <b>O benefício de NLoP está ativo neste encounter.</b>"
-            : "";
-          nlopNativeState.html(`Registro persistente nativo: <b>newLevelOfPowerUsed</b>. Estado do encounter: <b>nlopActiveEncounter</b>.${encounterText}`);
-        }
+        html.find("#dbu-tf-nlop-history").toggle(state.eligible);
+        html.find("#dbu-tf-lr-history").toggle(lr.eligible);
 
         if (lr.eligible) {
           lrOption.show(); lrUnavailable.hide(); lrUsedBox.prop("disabled", false); lrApplyBox.prop("disabled", false);
@@ -1458,7 +1447,7 @@ export async function transformation(context = {}) {
           if (lrStateEl?.length) {
             const apply = !!lrApplyBox.prop("checked");
             lrStateEl.html(lr.used
-              ? (apply ? "⚠ Override solicitado, mas marque 'já utilizado' como NÃO se o rastreio estiver incorreto." : "✓ Já utilizado nesta Transformation neste Combat Encounter.")
+              ? (apply ? "Já utilizado. Corrija o histórico em Ajustes avançados, se necessário." : "✓ Já utilizado nesta Transformation neste Combat Encounter.")
               : lr.inCombat
                 ? (apply ? "✓ Será aplicado após a Transformation ser ativada: 2d10(T)+PL, recuperando LP e KP." : "Legend Realized está disponível, mas foi desativado para esta entrada.")
                 : "Legend Realized só é aplicado durante um Combat Encounter.");
@@ -1488,43 +1477,28 @@ export async function transformation(context = {}) {
       aspectControls.on("change", "input, select", () => updateDetail());
       updateDetail();
       html.find("#dbu-tf-replace,#dbu-tf-same-line,#dbu-tf-skip,#dbu-tf-lr-apply,#dbu-tf-kimult-apply").on("change", () => updateDetail());
-      nlopUsedBox.on("change", async () => {
-        const idx = Number(select.val());
-        const trans = list.find(t => t.transIndex === idx);
-        if (!trans || !isNewLevelOfPowerEligible(trans)) return;
-
-        const desired = !!nlopUsedBox.prop("checked");
-        nlopUsedBox.prop("disabled", true);
-        try {
-          await setNewLevelOfPowerUsed(actor, trans, desired);
-          updateDetail({ syncLifetime: true });
-          ui.notifications.info(`${trans.name}: New Level of Power ${desired ? "marcado como já utilizado na campanha" : "marcado como ainda não utilizado"}.`);
-        } catch (error) {
-          console.error("DBU Automation | New Level of Power persistent marker:", error);
-          ui.notifications.error(error?.message || "Não foi possível atualizar New Level of Power.");
-          updateDetail({ syncLifetime: true });
-        } finally {
-          nlopUsedBox.prop("disabled", false);
-        }
-      });
-      lrUsedBox.on("change", async () => {
-        const idx = Number(select.val());
-        const trans = list.find(t => t.transIndex === idx);
-        if (!trans || !legendRealizedEligible(trans)) return;
-        const desired = !!lrUsedBox.prop("checked");
-        lrUsedBox.prop("disabled", true);
-        try {
-          await setLegendRealizedUsed(actor, trans, desired);
-          updateDetail({ syncLegend: true });
-          ui.notifications.info(`${trans.name}: Legend Realized ${desired ? "marcado como já utilizado neste encounter" : "marcado como disponível neste encounter"}.`);
-        } catch (error) {
-          console.error("DBU Automation | Legend Realized marker:", error);
-          ui.notifications.error(error?.message || "Não foi possível atualizar Legend Realized.");
-          updateDetail({ syncLegend: true });
-        } finally {
-          lrUsedBox.prop("disabled", false);
-        }
-      });
+      const historyStatus = html.find("#dbu-tf-history-status");
+      for (const [selector, checkbox, save, sync] of [
+        ["#dbu-tf-save-nlop", nlopUsedBox, setNewLevelOfPowerUsed, { syncLifetime: true }],
+        ["#dbu-tf-save-lr", lrUsedBox, setLegendRealizedUsed, { syncLegend: true }]
+      ]) {
+        html.find(selector).on("click", async event => {
+          const trans = actor.system.transformations?.[Number(select.val())];
+          if (!trans) return;
+          const button = event.currentTarget;
+          button.disabled = true;
+          historyStatus.text("Salvando…");
+          try {
+            const saved = await save(actor, trans, !!checkbox.prop("checked"));
+            updateDetail(sync);
+            historyStatus.text(saved ? `Histórico salvo para ${trans.name}.` : "A forma não aceita este ajuste.");
+          } catch (error) {
+            historyStatus.text(error.message || "O histórico não pôde ser salvo.");
+          } finally {
+            button.disabled = false;
+          }
+        });
+      }
 
       html.find("[data-dbu-tf-dialog-pay-lp]").on("click", async ev => {
         ev.preventDefault();
@@ -1538,12 +1512,6 @@ export async function transformation(context = {}) {
   if (!result) return null;
   if (result.action === "activate") {
     const selected = actor.system.transformations?.[result.index];
-    if (selected && isNewLevelOfPowerEligible(selected) && typeof result.nlopUsed === "boolean") {
-      await setNewLevelOfPowerUsed(actor, selected, result.nlopUsed);
-    }
-    if (selected && legendRealizedEligible(selected) && typeof result.legendRealizedUsed === "boolean") {
-      await setLegendRealizedUsed(actor, selected, result.legendRealizedUsed);
-    }
     if (selected?.active) {
       ui.notifications.info(`${selected.name}: já está ativa.`);
       return true;

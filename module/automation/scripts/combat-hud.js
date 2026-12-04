@@ -17,7 +17,7 @@ import { listenRequests, sendRequest } from "./core/authorized-request.js";
 // do Argon. Os botões apenas encaminham ações para a API pública do módulo.
 // ============================================================
 
-import { getPendingActions } from "./combat-panel.js";
+import { getPendingActions, isRelevantCombatMessage } from "./combat-panel.js";
 import { hudV2Panel, hudV2Tabs, hudV2Action, hudTabsForActor, hudTabHidden, HUD_TAB_OPTIONS, DEFAULT_HIDDEN_HUD_TABS } from "./hud-v2-menu.js";
 import { getTerrainLiftState } from "./maneuvers.js";
 import { getStandardFavorites, resolveManeuverAction, StandardActions, openManeuverCategoryPreview } from "./standard-actions.js";
@@ -492,7 +492,7 @@ function hudContent(actor, token) {
         <span title="Demonic Fatigue"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Fatigue <b>${pressure.fatigue}</b></span>
       </div>` : ""}
       <div class="dbua-v2-vital-tags">
-        ${pendingSteadfast ? `<span title="Resolva em Combat na ficha"><i class="fas fa-dice-d10" aria-hidden="true"></i>Steadfast pendente</span>` : ""}
+        ${pendingSteadfast ? `<button type="button" class="dbua-v2-weather-tag" data-dbu-hud-action="panel" title="Abrir pendências de combate"><i class="fas fa-dice-d10" aria-hidden="true"></i>Steadfast pendente</button>` : ""}
         ${weatherLabel ? `<button type="button" class="dbua-v2-weather-tag" data-dbu-hud-action="weather-details" aria-haspopup="dialog"
           title="Ver efeitos de ${esc(weatherLabel)}"><i class="fas fa-cloud" aria-hidden="true"></i>${esc(weatherLabel)} · Tier ${esc(weather.effectiveTier)}</button>` : ""}
         ${actor.system._battleRegion?.environment ? `<span title="Battle Environment${actor.system._battleRegion.hardness == null ? "" : ` · Hardness ${esc(actor.system._battleRegion.hardness)}`}"><i class="fas fa-mountain" aria-hidden="true"></i>${esc(environmentNames[actor.system._battleRegion.environment])}</span>` : ""}
@@ -545,7 +545,7 @@ function hudContent(actor, token) {
           limitBonus: def.modifiers?.actionLimitBonus || 0, notify: false }).ok;
       }}):""}
       <div class="dbua-v2-dock-row${dockActions ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
-        ${dockActions ? `<div class="dbua-v2-dock-tabs" style="--dbua-dock-actions:${dockActions}">
+        ${dockActions ? `<div class="dbua-v2-dock-tabs">
           ${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}
           ${pressureActions.map(action => `<button type="button" class="dbua-v2-tab" data-dbu-hud-action="hud-pressure-${action.source}"
             title="${action.title}" ${action.available ? "" : "disabled"}><i class="fas fa-${action.icon}" aria-hidden="true"></i>
@@ -1217,21 +1217,6 @@ function addTokenHudButton(app, html, data) {
     else openCombatHud({ actor, token });
   });
   column.appendChild(control);
-}
-
-function isRelevantCombatMessage(message) {
-  if (!message) return false;
-  try {
-    return !!(
-      message.getFlag?.("world", "dbuAttackData")
-      || message.getFlag?.("world", "dbuDefenseStates")
-      || message.getFlag?.("world", "dbuCombatRevealed")
-      || message.getFlag?.("world", "dbuDeflectReflectOpportunity")
-      || message.getFlag?.("world", "dbuReflectUses")
-    );
-  } catch {
-    return false;
-  }
 }
 
 function isHudRelevantActorId(actorId) {
