@@ -107,20 +107,22 @@
     Main Progression
   </div>
 
-  <div class="progression-table-container">
+  <div data-dbu-compact-table="progression">
+  <button type="button" data-dbu-compact-toggle="Mostrar atributos" aria-expanded="false">Mostrar atributos</button>
+  <div class="progression-table-container dbu-sheet-table-scroll" role="region" aria-label="Tabela de progressão" tabindex="0">
     <table class="progression-table main-progression">
       <thead>
         <tr>
           <th class="col-level">Level</th>
           <th class="col-perk">Character Perk</th>
           <th class="col-talent">Talents</th>
-          <th class="col-attr">AG</th>
-          <th class="col-attr">FO</th>
-          <th class="col-attr">TE</th>
-          <th class="col-attr">SC</th>
-          <th class="col-attr">IN</th>
-          <th class="col-attr">MA</th>
-          <th class="col-attr">PE</th>
+          <th class="col-attr dbu-sheet-compact-extra">AG</th>
+          <th class="col-attr dbu-sheet-compact-extra">FO</th>
+          <th class="col-attr dbu-sheet-compact-extra">TE</th>
+          <th class="col-attr dbu-sheet-compact-extra">SC</th>
+          <th class="col-attr dbu-sheet-compact-extra">IN</th>
+          <th class="col-attr dbu-sheet-compact-extra">MA</th>
+          <th class="col-attr dbu-sheet-compact-extra">PE</th>
           <th class="col-tp">TP</th>
           <th class="col-skill" colspan="6">Skill Ranks</th>
           <th class="col-del"></th>
@@ -133,13 +135,13 @@
           <td class="col-level">1</td>
           <td class="col-perk"><span style="opacity:0.6;">Racial Stats</span></td>
           <td class="col-talent dim">—</td>
-          <td class="col-attr"><input type="number" name="system.attributes.ag.racial" value="{{system.attributes.ag.racial}}" /></td>
-          <td class="col-attr"><input type="number" name="system.attributes.fo.racial" value="{{system.attributes.fo.racial}}" /></td>
-          <td class="col-attr"><input type="number" name="system.attributes.te.racial" value="{{system.attributes.te.racial}}" /></td>
-          <td class="col-attr"><input type="number" name="system.attributes.sc.racial" value="{{system.attributes.sc.racial}}" /></td>
-          <td class="col-attr"><input type="number" name="system.attributes.in.racial" value="{{system.attributes.in.racial}}" /></td>
-          <td class="col-attr"><input type="number" name="system.attributes.ma.racial" value="{{system.attributes.ma.racial}}" /></td>
-          <td class="col-attr"><input type="number" name="system.attributes.pe.racial" value="{{system.attributes.pe.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.ag.racial" value="{{system.attributes.ag.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.fo.racial" value="{{system.attributes.fo.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.te.racial" value="{{system.attributes.te.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.sc.racial" value="{{system.attributes.sc.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.in.racial" value="{{system.attributes.in.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.ma.racial" value="{{system.attributes.ma.racial}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.attributes.pe.racial" value="{{system.attributes.pe.racial}}" /></td>
           <td class="col-tp dim">—</td>
           <td class="col-skill dim" colspan="6">—</td>
           <td class="col-del"></td>
@@ -153,13 +155,13 @@
           <td class="col-level">1</td>
           <td class="col-perk"><span style="opacity:0.6;">Racial Skills</span></td>
           <td class="col-talent dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
           <td class="col-tp dim">—</td>
           {{#each skillSlots}}
             {{#if active}}
@@ -204,21 +206,21 @@
           {{/if}}
           {{!-- Attributes: visible for attribute_addition --}}
           {{#if showAttrs}}
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.ag" value="{{ag}}" /></td>
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.fo" value="{{fo}}" /></td>
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.te" value="{{te}}" /></td>
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.sc" value="{{sc}}" /></td>
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.in" value="{{in}}" /></td>
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.ma" value="{{ma}}" /></td>
-          <td class="col-attr"><input type="number" name="system.progressionRows.{{formIndex}}.pe" value="{{pe}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.ag" value="{{ag}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.fo" value="{{fo}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.te" value="{{te}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.sc" value="{{sc}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.in" value="{{in}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.ma" value="{{ma}}" /></td>
+          <td class="col-attr dbu-sheet-compact-extra"><input type="number" name="system.progressionRows.{{formIndex}}.pe" value="{{pe}}" /></td>
           {{else}}
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
-          <td class="col-attr dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
+          <td class="col-attr dbu-sheet-compact-extra dim">—</td>
           {{/if}}
           {{!-- TP: visible for skill_improvement --}}
           {{#if showTP}}
@@ -261,6 +263,7 @@
         {{/each}}
       </tbody>
     </table>
+  </div>
   </div>
   <div class="progression-controls">
     <button type="button" class="add-row-btn" data-action="add-progression-row"><i class="fas fa-plus"></i> Add Row</button>

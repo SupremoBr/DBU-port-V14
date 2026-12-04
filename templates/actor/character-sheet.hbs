@@ -87,23 +87,26 @@
       <button type="button" class="tab-item" data-tab="skills"><i class="fas fa-book"></i> Skills</button>
       <button type="button" class="tab-item" data-tab="techniques"><i class="fas fa-bolt"></i> Techniques</button>
       <button type="button" class="tab-item" data-tab="transformations"><i class="fas fa-dragon"></i> Transformations</button>
-      <button type="button" class="tab-item" data-tab="trait"><i class="fas fa-dna"></i> Traits</button>
-      <button type="button" class="tab-item" data-tab="talent"><i class="fas fa-star"></i> Talents</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="trait"><i class="fas fa-dna"></i> Traits</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="talent"><i class="fas fa-star"></i> Talents</button>
       {{#unless rules093}}
-      <button type="button" class="tab-item" data-tab="aura"><i class="fas fa-fire"></i> Auras</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="aura"><i class="fas fa-fire"></i> Auras</button>
       {{/unless}}
-      <button type="button" class="tab-item" data-tab="unique"><i class="fas fa-gem"></i> Unique Abilities</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="unique"><i class="fas fa-gem"></i> Unique Abilities</button>
       <button type="button" class="tab-item" data-tab="equipment"><i class="fas fa-shield-alt"></i> Equipment</button>
       <button type="button" class="tab-item" data-tab="attackRef"><i class="fas fa-fist-raised"></i> Attack Ref</button>
-      <button type="button" class="tab-item" data-tab="progression"><i class="fas fa-chart-line"></i> Progression</button>
-      <button type="button" class="tab-item" data-tab="bio"><i class="fas fa-scroll"></i> Bio</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="progression"><i class="fas fa-chart-line"></i> Progression</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="bio"><i class="fas fa-scroll"></i> Bio</button>
       <button type="button" class="tab-item" data-tab="combat"><i class="fas fa-crosshairs"></i> Combat</button>
-      <button type="button" class="tab-item" data-tab="fusion"><i class="fas fa-atom"></i> Fusion</button>
-      <button type="button" class="tab-item" data-tab="adversary"><i class="fas fa-skull-crossbones"></i> Adversary</button>
-      <button type="button" class="tab-item" data-tab="minion"><i class="fas fa-users"></i> Minion</button>
-      <button type="button" class="tab-item" data-tab="downtime"><i class="fas fa-hourglass-half"></i> Downtime</button>
-      <button type="button" class="tab-item" data-tab="tfCustomize"><i class="fas fa-sliders-h"></i> TF Customize</button>
-      <button type="button" class="tab-item" data-tab="battleJacket"><i class="fas fa-robot"></i> Battle Jacket</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="fusion"><i class="fas fa-atom"></i> Fusion</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="adversary"><i class="fas fa-skull-crossbones"></i> Adversary</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="minion"><i class="fas fa-users"></i> Minion</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="downtime"><i class="fas fa-hourglass-half"></i> Downtime</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="tfCustomize"><i class="fas fa-sliders-h"></i> TF Customize</button>
+      <button type="button" class="tab-item" data-dbu-secondary-tab data-tab="battleJacket"><i class="fas fa-robot"></i> Battle Jacket</button>
+      <label class="dbu-sheet-more-tabs" hidden>
+        <select data-dbu-more-tabs aria-label="Mais abas da ficha"><option value="">Mais abas</option></select>
+      </label>
     </nav>
 
     {{!-- ==================== TAB CONTENT ==================== --}}

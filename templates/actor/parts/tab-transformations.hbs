@@ -168,7 +168,9 @@
   </div>
 
   {{!-- Transformations Table --}}
-  <div class="tf-table-container">
+  <div data-dbu-compact-table="transformations">
+  <button type="button" data-dbu-compact-toggle="Mostrar bônus de atributo" aria-expanded="false">Mostrar bônus de atributo</button>
+  <div class="tf-table-container dbu-sheet-table-scroll" role="region" aria-label="Tabela de transformações" tabindex="0">
     <table class="tf-table">
       <thead>
         <tr>
@@ -179,13 +181,13 @@
           <th class="tf-th-check">Maestria</th>
           <th class="tf-th-small">Stress</th>
           <th class="tf-th-type">Type</th>
-          <th class="tf-th-attr">AG</th>
-          <th class="tf-th-attr">FO</th>
-          <th class="tf-th-attr">TE</th>
-          <th class="tf-th-attr">SC</th>
-          <th class="tf-th-attr">IN</th>
-          <th class="tf-th-attr">MA</th>
-          <th class="tf-th-attr">PE</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">AG</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">FO</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">TE</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">SC</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">IN</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">MA</th>
+          <th class="tf-th-attr dbu-sheet-compact-extra">PE</th>
           <th class="tf-th-traits">Traits</th>
           <th class="tf-th-del"></th>
         </tr>
@@ -234,13 +236,13 @@
               {{selectOptions ../transformationTypeOptions selected=transformationType}}
             </select>
           </td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.ag" value="{{attrBonuses.ag}}" /></td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.fo" value="{{attrBonuses.fo}}" /></td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.te" value="{{attrBonuses.te}}" /></td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.sc" value="{{attrBonuses.sc}}" /></td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.in" value="{{attrBonuses.in}}" /></td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.ma" value="{{attrBonuses.ma}}" /></td>
-          <td><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.pe" value="{{attrBonuses.pe}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.ag" value="{{attrBonuses.ag}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.fo" value="{{attrBonuses.fo}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.te" value="{{attrBonuses.te}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.sc" value="{{attrBonuses.sc}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.in" value="{{attrBonuses.in}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.ma" value="{{attrBonuses.ma}}" /></td>
+          <td class="dbu-sheet-compact-extra"><input type="text" class="tf-input tf-attr" data-trans-index="{{transIndex}}" data-field="attrBonuses.pe" value="{{attrBonuses.pe}}" /></td>
           <td class="tf-cell-traits">
             {{#if hasStructuredTraits}}
             <div class="tf-structured-traits-preview">
@@ -262,6 +264,7 @@
         {{/each}}
       </tbody>
     </table>
+  </div>
   </div>
 
   {{!-- Token Album --}}

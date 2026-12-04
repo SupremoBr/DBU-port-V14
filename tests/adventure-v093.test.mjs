@@ -3,6 +3,32 @@ import assert from 'node:assert/strict';
 import { hungerEffects093, applyHunger093, craftingCost093 } from '../module/rules/adventure-v093.mjs';
 import { bindAdventureActivities } from '../module/sheets/character/adventure.mjs';
 
+function simulateActivityDialog(values, { checked = [], verify } = {}) {
+  globalThis.Dialog = class {
+    constructor(config) { this.config = config; }
+    render() {
+      const handlers = new Map();
+      const errors = [];
+      const focused = [];
+      const form = {
+        on(type, fn) { if (type === 'submit') handlers.set(type, fn); return this; },
+        find: key => ({
+          0: { focus: () => focused.push(key) },
+          on() { return this; }, attr() { return this; }, removeAttr() { return this; },
+          text: message => { if (key === '[data-dbu-adventure-error]') errors.push(message); },
+          val: () => values[key],
+          prop: () => checked.includes(key)
+        })
+      };
+      this.config.render({ find: () => form });
+      const submit = () => handlers.get('submit')({ preventDefault() {}, stopPropagation() {} });
+      if (verify) verify({ dialog: this, submit, errors, focused, content: this.config.content });
+      else submit();
+    }
+    close() { this.closed = true; this.config.close(); }
+  };
+}
+
 test('Hunger applies the listed Surgency, Soak and combat penalties', () => {
   assert.deepEqual([0, 1, 2, 3].map(stage => hungerEffects093(stage, 2, 11)), [
     { penalty: 0, surgency: 11 }, { penalty: 0, surgency: 5 },
@@ -29,10 +55,7 @@ test('Cook uses rarity for DC and sums different portions in the sheet skill rol
   const sheet = { actor, isEditable: true, _onRollSkill: async event => checks.push(event) };
   globalThis.game = {};
   globalThis.foundry = { utils: { escapeHTML: String } };
-  globalThis.Dialog = { wait: async dialog => {
-    const inputs = { '#portions-1': '3', '#portions-2': '1', '#portions-3': '0', '#rarity': '2' };
-    return dialog.buttons.apply.callback({ find: key => ({ val: () => inputs[key], prop: () => key === '#kitchen' }) });
-  } };
+  simulateActivityDialog({ '#portions-1': '3', '#portions-2': '1', '#portions-3': '0', '#rarity': '2' }, { checked: ['#kitchen'] });
   bindAdventureActivities(sheet, { on: (_, selector, listener) => handlers.set(selector, listener) });
   await handlers.get('[data-adventure-activity]')({ preventDefault() {}, currentTarget: { dataset: { adventureActivity: 'cook' } } });
   assert.equal(checks[0].currentTarget.dataset.skill, 'cooking');
@@ -53,13 +76,17 @@ test('Fabricar lets a materializer accelerate Grandmaster with Use Magic and Pow
   };
   globalThis.game = {};
   globalThis.foundry = { utils: { escapeHTML: String } };
-  globalThis.Dialog = { wait: async dialog => {
-    assert.match(dialog.content, /Use Magic · 1 minuto/);
-    const inputs = { '#project': 'Arma', '#project-type': 'weapon', '#target': '26', '#materialization': 'accelerated' };
-    return dialog.buttons.apply.callback({ find: key => ({
-      val: () => inputs[key], prop: () => ['#power-builder', '#blueprint'].includes(key)
-    }) });
-  } };
+  const values = { '#project': 'Arma', '#project-type': 'weapon', '#target': '', '#materialization': 'accelerated' };
+  simulateActivityDialog(values, { checked: ['#power-builder', '#blueprint'], verify: ({ dialog, submit, errors, focused, content }) => {
+    assert.match(content, /Use Magic · 1 minuto/);
+    submit();
+    assert.equal(dialog.closed, undefined);
+    assert.equal(focused.at(-1), '#target');
+    assert.match(errors.at(-1), /Craft DC/);
+    values['#target'] = '26';
+    submit();
+    assert.equal(dialog.closed, true);
+  } });
   bindAdventureActivities(sheet, { on: (_, selector, listener) => handlers.set(selector, listener) });
   await handlers.get('[data-adventure-activity]')({ preventDefault() {}, currentTarget: { dataset: { adventureActivity: 'craft' } } });
   assert.equal(checks[0].currentTarget.dataset.skill, 'use_magic');
@@ -76,11 +103,7 @@ test('Treinar registers a rulebook training bonus and its description without ch
   const sheet = { actor, isEditable: true };
   globalThis.game = {};
   globalThis.foundry = { utils: { escapeHTML: String } };
-  globalThis.Dialog = { wait: async dialog => {
-    assert.match(dialog.content, /Post-Training Confidence/);
-    const inputs = { '#train-bonus': 'speed', '#train-goal': 'Corrida', '#train-duration': 'Próximo combate' };
-    return dialog.buttons.apply.callback({ find: key => ({ val: () => inputs[key] }) });
-  } };
+  simulateActivityDialog({ '#train-bonus': 'speed', '#train-goal': 'Corrida', '#train-duration': 'Próximo combate' });
   bindAdventureActivities(sheet, { on: (_, selector, listener) => handlers.set(selector, listener) });
   await handlers.get('[data-adventure-activity]')({ preventDefault() {}, currentTarget: { dataset: { adventureActivity: 'train' } } });
   const [record] = updates[0]['system.rules093State.adventureTraining'];

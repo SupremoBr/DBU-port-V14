@@ -33,7 +33,8 @@ const RUNTIME_LOCKS = [
   "DBU_DUEL_VISUAL_RESOLVE_LOCKS"
 ];
 
-const OPEN = { dialog: null, root: null };
+const attackPageSize = 12;
+const OPEN = { dialog: null, root: null, attackLimit: attackPageSize, attackCombatId: null };
 let refreshTimer = null;
 
 function esc(value) {
@@ -182,6 +183,7 @@ function attackState(message) {
     resolved,
     waiting: Math.max(0, targets.length - selected),
     revealed: !!message.getFlag("world", "dbuCombatRevealed"),
+    waitingIntervene: Object.values(states).some(state => state?.damagePending && !state.damageResolved),
     revealLock: !!message.getFlag("world", "dbuCombatRevealInProgress"),
     unitedLock: !!message.getFlag("world", "dbuUnitedAttackLocked")
   };
@@ -247,8 +249,10 @@ function actorRowHTML(state) {
 function attackRowHTML(row) {
   const attack = row.attack;
   const lock = row.revealLock || row.unitedLock;
-  const status = row.revealed
-    ? chip("Revelado", "good")
+  const status = row.waitingIntervene
+    ? chip("Aguardando Intervene", "warn")
+    : row.revealed
+      ? chip("Revelado", "good")
     : row.waiting
       ? chip(`Aguardando ${row.waiting}`, "warn")
       : chip("Defesas escolhidas", "good");
@@ -276,7 +280,15 @@ function diagnosticsHTML() {
 function buildPanelContent() {
   const combat = game.combat;
   const states = uniqueCombatActors(combat).map(actorState);
-  const attacks = attackMessagesForCombat(combat).map(attackState);
+  const combatId = combat?.id || null;
+  if (OPEN.attackCombatId !== combatId) {
+    OPEN.attackCombatId = combatId;
+    OPEN.attackLimit = attackPageSize;
+  }
+  const unresolved = row => row.revealLock || row.waitingIntervene || (row.targets > 0 && !row.revealed);
+  const attacks = attackMessagesForCombat(combat).map(attackState)
+    .sort((a, b) => Number(unresolved(b)) - Number(unresolved(a)));
+  const visibleAttacks = attacks.slice(0, OPEN.attackLimit);
   const pending = states.reduce((sum, state) => sum + state.pending.length, 0);
   const charges = states.filter(state => state.charge).length;
   const locks = attacks.filter(row => row.revealLock || row.unitedLock).length
@@ -308,8 +320,10 @@ function buildPanelContent() {
     </div>
 
     <div class="dbu-auto-section">
-      <div class="dbu-auto-section-title orange"><span><i class="fas fa-shield-alt"></i> Ataques e defesas</span><span>${attacks.length}</span></div>
-      <div class="dbu-auto-section-body dbu-gm-list">${attacks.length ? attacks.slice(0, 12).map(attackRowHTML).join("") : `<div class="dbu-auto-empty"><i class="fas fa-check-circle"></i> Nenhum ataque registrado neste combate.</div>`}</div>
+      <div class="dbu-auto-section-title orange"><span><i class="fas fa-shield-alt"></i> Ataques e defesas</span><span>${visibleAttacks.length} de ${attacks.length}</span></div>
+      <div class="dbu-auto-section-body dbu-gm-list">${visibleAttacks.length ? visibleAttacks.map(attackRowHTML).join("") : `<div class="dbu-auto-empty"><i class="fas fa-check-circle"></i> Nenhum ataque registrado neste combate.</div>`}
+        ${visibleAttacks.length < attacks.length ? '<button type="button" data-dbu-gm-action="more-attacks">Ver mais ataques</button>' : ""}
+      </div>
     </div>
 
     <div class="dbu-auto-section">
@@ -598,6 +612,12 @@ async function runAction(button) {
   const actor = button.dataset.actorId ? game.actors?.get?.(button.dataset.actorId) : null;
   const message = button.dataset.messageId ? game.messages?.get?.(button.dataset.messageId) : null;
 
+  if (action === "more-attacks") {
+    OPEN.attackLimit += attackPageSize;
+    await refreshOpenPanel();
+    OPEN.root?.querySelector('[data-dbu-gm-action="more-attacks"]')?.focus();
+    return;
+  }
   if (action === "refresh") return refreshOpenPanel();
   if (action === "sheet") return actor?.sheet?.render?.(true);
   if (action === "focus") return focusActor(actor);

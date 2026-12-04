@@ -21,6 +21,9 @@
                         {{/if}}
                         <button type="button" class="attack-ref-remove" data-action="remove-attack-ref" data-index="{{_idx}}" title="Remove"><i class="fas fa-trash"></i></button>
                     </div>
+                    <div data-dbu-compact-table="attackRef-{{id}}">
+                    <button type="button" data-dbu-compact-toggle="Mostrar dados e descrição" aria-expanded="false">Mostrar dados e descrição</button>
+                    <div class="dbu-sheet-table-scroll" role="region" aria-label="Campos de {{attackName}}" tabindex="0">
                     <table class="ar-table">
                         <colgroup>
                             <col class="ar-col-label"><col class="ar-col-val">
@@ -146,7 +149,7 @@
                                 </td>
                             </tr>
                             {{!-- Row: Dice Pool Breakdown --}}
-                            <tr class="ar-dice-pool-row">
+                            <tr class="ar-dice-pool-row dbu-sheet-compact-extra">
                                 <td class="ar-lbl">Strike ToP</td>
                                 <td class="ar-val ar-dice-val">{{strikeTopDiceDisplay}}</td>
                                 <td class="ar-lbl">Strike Greater</td>
@@ -156,7 +159,7 @@
                                 <td class="ar-lbl">Wound Greater</td>
                                 <td class="ar-val ar-dice-val">{{woundGreaterDiceDisplay}}</td>
                             </tr>
-                            <tr class="ar-dice-pool-row">
+                            <tr class="ar-dice-pool-row dbu-sheet-compact-extra">
                                 <td class="ar-lbl">Dodge ToP</td>
                                 <td class="ar-val ar-dice-val">{{dodgeTopDiceDisplay}}</td>
                                 <td class="ar-lbl">Dodge Greater</td>
@@ -207,7 +210,7 @@
                                 </td>
                             </tr>
                             {{#if weaponNotes.length}}
-                            <tr class="ar-weapon-notes-row">
+                            <tr class="ar-weapon-notes-row dbu-sheet-compact-extra">
                                 <td colspan="8" class="ar-weapon-notes">
                                     <i class="fas fa-khanda"></i>
                                     {{#each weaponNotes}}<span class="ar-weapon-note">{{this}}</span>{{/each}}
@@ -230,7 +233,7 @@
                                 </td>
                             </tr>
                             {{!-- Row 8: Description --}}
-                            <tr>
+                            <tr class="dbu-sheet-compact-extra">
                                 <td class="ar-lbl">Description</td>
                                 <td colspan="7">
                                     <textarea class="ar-description" name="system.attackRefs.{{_idx}}.description" rows="2">{{description}}</textarea>
@@ -238,6 +241,8 @@
                             </tr>
                         </tbody>
                     </table>
+                    </div>
+                    </div>
                     {{#if ../rules093}}
                     <div class="ar-footer">
                         <span class="ar-effect-label">Vantagens concedidas</span>

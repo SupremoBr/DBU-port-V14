@@ -9,15 +9,45 @@ const field = (label, input) => `<label class="dbua-dialog-field">${label}${inpu
 const select = (id, options) => `<select id="${id}">${options.map(([value, label]) =>
   `<option value="${esc(value)}">${esc(label)}</option>`).join("")}</select>`;
 
-function ask(title, content, callback, render) {
-  return Dialog.wait({
-    title,
-    content: `<div class="dbua-sheet-content">${content}</div>`,
-    buttons: { apply: { label: "Confirmar", callback }, cancel: { label: "Cancelar", callback: () => null } },
-    default: "apply",
-    close: () => null,
-    render
-  }, { width: 480 });
+function ask(title, content, read, render, validate) {
+  return new Promise(resolve => {
+    const dialog = new Dialog({
+      title,
+      content: `<form class="dbua-sheet-content" data-dbu-adventure novalidate>
+        ${content}
+        <p data-dbu-adventure-error role="alert"></p>
+        <button type="submit">Confirmar</button>
+      </form>`,
+      buttons: { cancel: { label: "Cancelar", callback: () => resolve(null) } },
+      default: "none",
+      close: () => resolve(null),
+      render: html => {
+        const form = html.find("[data-dbu-adventure]");
+        const errorId = `dbu-adventure-error-${dialog.appId}`;
+        const message = form.find("[data-dbu-adventure-error]").attr("id", errorId);
+        form.on("keydown", event => {
+          if (event.key === "Enter") event.stopPropagation();
+        });
+        form.on("submit", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          const values = read(form);
+          const error = validate(values);
+          form.find("[aria-invalid]").removeAttr("aria-invalid aria-describedby");
+          if (error) {
+            const [selector, text] = error;
+            message.text(text);
+            form.find(selector).attr({ "aria-invalid": "true", "aria-describedby": errorId })[0]?.focus();
+            return;
+          }
+          resolve(values);
+          void dialog.close();
+        });
+        render?.(form);
+      }
+    }, { width: 480 });
+    dialog.render(true);
+  });
 }
 
 function skillCheck(sheet, skill, specialty, activityCheck) {
@@ -48,13 +78,16 @@ async function cook(sheet) {
       const refresh = () => html.find("#cook-preview").text(`${ingredientTotal(portions(html))} ingrediente(s) · DC ${target(html)}`);
       html.find("input, select").on("input change", refresh);
       refresh();
+    }, ({ kitchen, amounts }) => {
+      if (!kitchen) return ["#kitchen", "Confirme o acesso a uma cozinha ou ao Chef’s Satchel."];
+      const invalid = amounts.findIndex(n => !Number.isInteger(n) || n < 0 || n > 999);
+      if (invalid >= 0 || !ingredientTotal(amounts)) {
+        return [`#portions-${Math.max(0, invalid) + 1}`, "Informe um número válido de pessoas por porção."];
+      }
+      return null;
     });
   if (!result || !canUse(sheet)) return;
-  if (!result.kitchen) return ui.notifications.warn("Confirme o acesso a uma cozinha ou ao Chef’s Satchel.");
   const ingredients = ingredientTotal(result.amounts);
-  if (!ingredients || !result.amounts.every(n => Number.isInteger(n) && n >= 0 && n <= 999)) {
-    return ui.notifications.warn("Informe um número válido de pessoas por porção.");
-  }
   return skillCheck(sheet, "cooking", "", {
     label: "Cozinhar", target: result.target, detail: `1 hora · ${ingredients} ingrediente(s) · descontar mesmo na falha.`
   });
@@ -108,11 +141,23 @@ async function craft(sheet) {
       html.find("#project-type").val(gearTypes[item.system.equipmentType]);
       html.find("#target").val(label.match(/\((\d+)\)$/)?.[1] || "");
       html.find("#tech").prop("checked", !!CONFIG.DBU?.basicItemsCatalog?.[item.system.basicItemKey]?.isTech);
-    }));
+    }), values => {
+      if (!values.name) return ["#project", "Informe o nome do projeto."];
+      const skill = values.type === "basic" ? values.skill : "crafting";
+      if (!craftingCost093(values.type, values.target, { tech: values.tech, food: skill === "cooking" })) {
+        return ["#target", "Escolha o Craft DC para este projeto."];
+      }
+      if (values.materialization && skill !== "crafting") {
+        return ["#skill", "Magical Materialization substitui Craft por Use Magic."];
+      }
+      if (values.materialization === "accelerated" && !["basic", "weapon", "apparel"].includes(values.type)) {
+        return ["#project-type", "A criação em 1 minuto é para itens básicos, armas e vestimentas."];
+      }
+      return null;
+    });
   if (!result || !canUse(sheet)) return;
   let skill = result.type === "basic" ? result.skill : "crafting";
   const cost = craftingCost093(result.type, result.target, { tech: result.tech, food: skill === "cooking" });
-  if (!cost || !result.name) return ui.notifications.warn("Informe o projeto e o Craft DC antes de fabricar.");
 
   const system = sheet.actor.system;
   let target = result.target;
@@ -129,9 +174,6 @@ async function craft(sheet) {
     skill = "use_magic";
     if (result.powerBuilder && materializationAdvancement(abilities, "power_builder")) attribute = "fo";
     if (accelerated) {
-      if (!["basic", "weapon", "apparel"].includes(result.type)) {
-        return ui.notifications.warn("A criação em 1 minuto é para itens básicos, armas e vestimentas.");
-      }
       const rules = acceleratedCraft093(target, system.baseTier || 1);
       target = rules.target;
       penalty = rules.penalty;
@@ -175,9 +217,13 @@ async function train(sheet) {
       };
     }, html => html.find("#train-bonus").on("change", () => {
       html.find("#train-bonus-effect").text(trainingBonuses093[html.find("#train-bonus").val()]?.effect || "");
-    }));
+    }), values => {
+      if (!values.goal) return ["#train-goal", "Informe o objetivo do treino."];
+      if (!values.reward && !values.bonus) return ["#train-reward", "Escolha um bônus ou informe a recompensa."];
+      if (!values.duration) return ["#train-duration", "Informe quando o treino termina."];
+      return null;
+    });
   if (!result || !canUse(sheet)) return;
-  if (!result.goal || (!result.reward && !result.bonus) || !result.duration) return ui.notifications.warn("Informe o objetivo, a recompensa e a duração do treino.");
   const history = sheet.actor.system.rules093State?.adventureTraining || [];
   await sheet.actor.update({ "system.rules093State.adventureTraining": [...history, result] });
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.88] — Downtime, painel do mestre e ficha compacta
+
+- Cozinhar, Fabricar e Treinar validam os campos no próprio formulário e preservam os valores preenchidos.
+- O painel do mestre prioriza ataques pendentes, mostra quantos estão visíveis e permite carregar os demais.
+- Em janelas estreitas, a ficha agrupa abas secundárias em Mais abas, contém a rolagem das tabelas e recolhe campos detalhados de transformação, progressão e referências de ataque.
+
 ## [1.0.12-rules093-alpha.87] — HUD, pendências e transformação
 
 - A barra de combate reorganiza as abas pela largura do HUD. Steadfast e os efeitos secundários de ataque aparecem nas pendências.
