@@ -2,12 +2,18 @@ import { racialEffectEnabled093 } from './runtime-v093.mjs';
 
 const thresholds = [['bruised', 2], ['injured', 4], ['critical', 10]];
 
-export function healthThresholdChanges093(system, nextLP, damage, eventId) {
-  const active = thresholds.filter(([key]) => !system._minionThresholdsNA || key === 'injured');
-  const crossed = active.filter(([key]) => {
-    const limit = system.thresholds[key].value;
+const applicableThresholds = system => thresholds.filter(([key]) => !system._minionThresholdsNA || key === 'injured');
+
+export function crossedHealthThresholds093(system, nextLP) {
+  return applicableThresholds(system).filter(([key]) => {
+    const limit = system.thresholds?.[key]?.value;
     return system.lifePoints.value > limit && nextLP <= limit;
   });
+}
+
+export function healthThresholdChanges093(system, nextLP, damage, eventId) {
+  const active = applicableThresholds(system);
+  const crossed = crossedHealthThresholds093(system, nextLP);
   const lowest = crossed.at(-1)?.[0];
   const massive = crossed.length > 1;
   const defeated = damage === 'attack' && nextLP <= 0 && massive;

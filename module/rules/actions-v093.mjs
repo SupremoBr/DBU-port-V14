@@ -1,3 +1,4 @@
+import { effectiveCondition } from "./attack-conditions-v093.mjs";
 import { adversaryRound093 } from './adversaries-v093.mjs';
 import { actionPools, canConvertAction } from './v093.mjs';
 const num = value => Math.max(0, Number(value) || 0);
@@ -23,7 +24,7 @@ export function roundPools093(actor, { excludeIndex = -1, standardBonus = 0, cou
     else standardSpent += rowCost093(row);
   });
   const conditions = actor.system?.conditions || [];
-  const slowed = conditions.find(c => c.id === 'slowed' && c.active);
+  const slowed = effectiveCondition(actor.system, 'slowed');
   const pinned = conditions.some(c => c.id === 'pinned' && c.active);
   const state = round.rules093 || {};
   // Native and integrated defenses share roundCounterCount. It is the SAME
@@ -33,7 +34,7 @@ export function roundPools093(actor, { excludeIndex = -1, standardBonus = 0, cou
   const grant = army?.actions || 0;
   const pools = actionPools({ standardSpent, counterSpent, converted: state.converted, counterBase: grant ? 0 : 1,
     standardBonus: standardBonus + num(state.standardBonus), counterBonus: counterBonus + num(state.counterBonus),
-    bonusMomentum: state.bonusMomentum, reducedMomentum: state.reducedMomentum, slowed: slowed?.stacks || 0, pinned });
+    bonusMomentum: state.bonusMomentum, reducedMomentum: state.reducedMomentum, slowed: slowed?.active ? slowed.stacks || 1 : 0, pinned });
   if (grant) {
     const instantSpent = actor.system.rules093State?.adversaryInstant?.key === army.key
       ? num(actor.system.rules093State.adversaryInstant.spent) : 0;

@@ -1,3 +1,4 @@
+import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { roundPools093, isOwnTurn093 } from "../../rules/actions-v093.mjs";
 // DBU Automation — Action economy informativa (DBU 0.9.2)
@@ -11,7 +12,7 @@ function number(value, fallback = 0) {
 }
 
 export function conditionState(actor, id) {
-  return (actor?.system?.conditions || []).find(condition => condition?.id === id) || null;
+  return actor ? effectiveCondition(actor.system, id) || null : null;
 }
 
 export function conditionActive(actor, id) {
@@ -123,6 +124,7 @@ export function validateActionUse(actor, {
   let message = "";
   if (budget.pinned && attacking) message = "Pinned impede Attacking Maneuvers.";
   else if (budget.pinned && movement) message = "Pinned impede Movement.";
+  else if (movement && conditionActive(actor, "staggered")) message = "Staggered impede Movement.";
   else if (budget.pinned && !allowPinnedEscape && budget.limit <= 0) message = "Pinned impede esta Maneuver neste Round.";
 
   // The tracker reports costs even when a table-managed effect permits overdraft or a different timing.

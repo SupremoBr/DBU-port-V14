@@ -1,3 +1,4 @@
+import { prepareAttackFollowUp, recordAttackFollowUp } from "./combat/attack-follow-up.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { defenseAdjustments } from "./combat/defense-adjustments.js";
@@ -483,6 +484,8 @@ async function applyPreparedDamage(actor, attack, {
     throw new Error(`Não foi possível aplicar dano em ${actor?.name || "Actor"}.`);
   }
 
+  const followUp = prepareAttackFollowUp(actor, attack);
+  attack = followUp.attack;
   const adjustments = defenseAdjustments(incomingDamage);
   const category = normalizeDamageCategory(adjustments.category || categoryOverride || attack.damageCategory || attack.damageCat || "standard");
   const beforeLP = Number(actor.system.lifePoints?.value || 0);
@@ -505,7 +508,8 @@ async function applyPreparedDamage(actor, attack, {
   const dbuDamageCalc = actor._calculateDamageCalc(system, system.tier, system.baseTier,
     { ...attack, defenseDamageReduction: adjustments.reduction }, extraSoak + adjustments.soak);
   const predicted = Math.max(0, Number(dbuDamageCalc?.healthReduction || 0));
-  await sheet._onApplyDamage({ preventDefault() {}, stopPropagation() {}, dbuAttackingManeuver: true, dbuDamageCalc });
+  const damage = await sheet._onApplyDamage({ preventDefault() {}, stopPropagation() {}, dbuAttackingManeuver: true, dbuDamageCalc });
+  await recordAttackFollowUp(actor, followUp, damage);
 
   const afterLP = Number(actor.system.lifePoints?.value || 0);
   const actual = Math.max(0, beforeLP - afterLP);
@@ -513,9 +517,9 @@ async function applyPreparedDamage(actor, attack, {
   return { beforeLP, afterLP, predicted, actual };
 }
 
-async function applyDefenseWall(intervener, protectedActor, attack, incomingDamage) {
+async function applyDefenseWall(intervener, protectedActor, attack, incomingDamage, intervenerId) {
   const extraSoak = Math.ceil(Math.max(0, Number(intervener.system.status?.soak || 0)) / 2);
-  const result = await applyPreparedDamage(intervener, attack, {
+  const result = await applyPreparedDamage(intervener, { ...attack, damageTargetKey: intervenerId }, {
     defense: "none",
     extraSoak
   });
@@ -550,7 +554,7 @@ async function finalizePendingDamageIfReady(message) {
   }
 
   for (const [targetId, state] of unresolved) {
-    const attack = attackForCombinationTarget(baseAttack, targetId);
+    const attack = { ...attackForCombinationTarget(baseAttack, targetId), damageTargetKey: targetId };
     const target = resolveParticipant(targetId, attack);
     const outcome = state.hiddenOutcome;
     const resolution = state.intervention || { status: "declined" };
@@ -564,7 +568,7 @@ async function finalizePendingDamageIfReady(message) {
       if (resolution.status === "wall") {
         const intervener = resolveParticipant(resolution.intervenerId, attack);
         if (intervener) {
-          const wall = await applyDefenseWall(intervener, target, attack, outcome.incomingDamage);
+          const wall = await applyDefenseWall(intervener, target, attack, outcome.incomingDamage, resolution.intervenerId);
           state.text = `🛡 Defense Wall — ${intervener.name} protege ${target.name}${wall.spill ? ` · excesso ${wall.spill} passou ao aliado` : ""}`;
         } else {
           await globalThis.DBU.applyDamage(target, attack, outcome.damageDefense, outcome.incomingDamage);
@@ -573,7 +577,7 @@ async function finalizePendingDamageIfReady(message) {
         const intervener = resolveParticipant(resolution.intervenerId, attack);
         if (intervener) {
           const upgraded = upgradeDamageCategory(attack.damageCategory || attack.damageCat);
-          await applyPreparedDamage(intervener, attack, { defense: "none", categoryOverride: upgraded });
+          await applyPreparedDamage(intervener, { ...attack, damageTargetKey: resolution.intervenerId }, { defense: "none", categoryOverride: upgraded });
           state.text = `❌ Deflect falhou — ${intervener.name} recebeu o ataque em ${upgraded.toUpperCase()}`;
         } else {
           await globalThis.DBU.applyDamage(target, attack, outcome.damageDefense, outcome.incomingDamage);

@@ -913,7 +913,7 @@ function onDuelActorUpdate(actor, changes) {
 /* DEFENDER ("Defender Wins", core-rules.txt:14-17).                   */
 /* ------------------------------------------------------------------ */
 
-async function evalClashRoll(actor, formula, ct) {
+export async function evalClashRoll(actor, formula, ct) {
   const sheet = actor.sheet;
   const tier = actor.system.tier || 1;
   const baseTier = actor.system.baseTier || 1;

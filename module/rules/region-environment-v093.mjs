@@ -1,3 +1,4 @@
+import { effectiveCondition } from './attack-conditions-v093.mjs';
 import { uses093 } from './v093.mjs';
 import { setSurgency093 } from './adventure-v093.mjs';
 
@@ -109,6 +110,10 @@ export function actorRegionContext(actor, system) {
   return regionContext(tokens[0], system, actor.items);
 }
 
+export function hasImpediment093(system, context = system._battleRegion) {
+  return !!(context?.lightningImpediment || effectiveCondition(system, 'impediment')?.active);
+}
+
 export function applyRegionCombatStats(system, context) {
   const { weather, effectiveTier: wt = 0, environment, highRank } = context;
   const { status, aptitudes } = system;
@@ -119,7 +124,7 @@ export function applyRegionCombatStats(system, context) {
     const key = roll + 'BuffTotal';
     const categories = system.dicePools?.topCatBonus;
     const hasTierDice = (system.tier || 1) + (categories?.global || 0) + (categories?.[roll] || 0) > 1;
-    const impedimentPenalty = context.lightningImpediment && !system.combatStates?.superior && !hasTierDice ? 2 * baseTier : 0;
+    const impedimentPenalty = hasImpediment093(system, context) && !system.combatStates?.superior && !hasTierDice ? 2 * baseTier : 0;
     const penalty = combatPenalty + impedimentPenalty;
     if (penalty) aptitudes[key] = (aptitudes[key] || 0) - penalty;
   }
@@ -166,5 +171,5 @@ export function weatherSteadfastPenalty(system) {
 }
 
 export function superiorDiceAvailable(system) {
-  return system.combatStates?.superior && !system._battleRegion?.lightningImpediment;
+  return system.combatStates?.superior && !hasImpediment093(system);
 }

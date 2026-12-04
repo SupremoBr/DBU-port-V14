@@ -881,6 +881,7 @@ export const combatDamageMethods = {
     if (divineKiGuardSpent > 0) {
       await this._applyDivineKiSpendSideEffects(divineKiGuardSpent, divineKiGuardSource || "Divine Ki Guard");
     }
+    return damage;
   },
 
   async _onApplyHeal(event) {
@@ -922,7 +923,10 @@ export const combatDamageMethods = {
     let cond = conditions.find(c => c.id === conditionId);
     if (cond) {
       cond.active = event.currentTarget.checked;
-      if (!cond.active) cond.stacks = 0;
+      if (!cond.active) {
+        cond.stacks = 0;
+        cond.attackSources = [];
+      }
     } else {
       conditions.push({ id: conditionId, active: event.currentTarget.checked, stacks: 0 });
     }
@@ -952,6 +956,8 @@ export const combatDamageMethods = {
     let cond = conditions.find(c => c.id === conditionId);
     if (cond) {
       cond.stacks = rawStacks;
+      cond.active = rawStacks > 0;
+      cond.attackSources = [];
     } else {
       conditions.push({ id: conditionId, active: true, stacks: rawStacks });
     }

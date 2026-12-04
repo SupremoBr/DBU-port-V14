@@ -1,3 +1,4 @@
+import { updateAttackConditionTurns } from "../combat/attack-follow-up.js";
 import { applyBattleRegionCombat } from "../../../rules/region-environment-foundry.mjs";
 // DBU Automation — integração de novo Round com o Combat Tracker
 import { actorIdentity } from "./token-identity.js";
@@ -145,6 +146,7 @@ const combatHookId = Hooks.on(
     const turnChanged = Object.prototype.hasOwnProperty.call(changes, "turn");
     if (!roundChanged && !turnChanged) return;
     await applyBattleRegionCombat(combat, changes);
+    await updateAttackConditionTurns(combat);
     const round = Number(combat.round || 0);
     if (round <= 0) return;
 

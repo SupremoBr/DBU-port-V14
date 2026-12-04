@@ -1,3 +1,4 @@
+import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { confirmSelectedAttackTargets } from "./core/player-preferences.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
@@ -1334,7 +1335,8 @@ const wager = Number(selection.wager || 0);
 // fluxo original do DBU e o interceptor Ki + Capacity do módulo.
 // ============================================================
 
-const attackKiCost = Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0);
+const attackKiCost = Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0)
+  + (uses093(actor.system) && effectiveCondition(actor.system, "drained")?.active ? 2 * tier : 0);
 const attackTotalCost = attackKiCost + Math.max(0, wager);
 if (uses093(actor.system)) {
   const technique = (actor.system.signatureTechniques || []).find(t => 'tech_'+t.id === source.key);
@@ -1743,6 +1745,11 @@ const reflectAdvantages = Array.isArray(source.advantages) ? source.advantages :
 const attackHasAoE = !!areaEnabled
   || /\bAoE\b/i.test(String(reflectProfileInfo?.range || source.profileRange || ""))
   || reflectAdvantages.some(adv => /widespread assault/i.test(String(adv?.name || adv || "")));
+const selectedWeapon = source.weaponId ? actor.items.get?.(source.weaponId) : null;
+const followUpAdvantages = reflectAdvantages.filter(advantage => [
+  "Condition", "Forceful Launch", "Hefty Stagger", "Knockback", "Penetration",
+  "Pinpoint Precision", "Precise Strike", "Staggering Attack"
+].includes(advantage.name)).map(({ name, ranks, notes }) => ({ name, ranks: ranks || 1, notes: notes || "" }));
 const suddenBlast = reflectAdvantages.some(adv => /sudden blast/i.test(String(adv?.name || adv || "")));
 
 const attackData = {
@@ -1781,6 +1788,10 @@ const attackData = {
   foundation: source.foundation || "",
   profile: source.profile || "",
   profileRules093: uses093(actor.system),
+  followUpAdvantages,
+  calledShot: !!selection.calledShot,
+  staggeringWeapon: !!selectedWeapon && (source.weaponCategory === "bludgeoning"
+    || selectedWeapon.system.qualities?.some(quality => quality.qualityKey === "staggering")),
   weaponCategory: source.weaponCategory,
   pinpointInsight,
   armorPiercing: isPinpoint && source.advantages?.some(advantage => advantage.name === "Armor-Piercing"),

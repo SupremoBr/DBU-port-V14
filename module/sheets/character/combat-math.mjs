@@ -1,4 +1,5 @@
-import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
+import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
+import { hasImpediment093, superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
 import { stateLevel } from "../../rules/states-v093.mjs";
 import { attackWeapon093, weaponRollModifiers093, wieldingStrikePenalty093 } from "../../helpers/weapon-state.mjs";
@@ -13,7 +14,7 @@ import { attackPowerShot093, attackReferenceKiCost093, grantedAdvantageRanks093 
 export const combatMathMethods = {
 
   _getConditionStacks(system, id) {
-    const c = (system.conditions || []).find(c => c.id === id);
+    const c = effectiveCondition(system, id);
     return (c && c.active) ? (c.stacks || 1) : 0;
   },
 
@@ -164,10 +165,10 @@ export const combatMathMethods = {
 
     // --- Combat State Modifiers ---
     const combatStates = system.combatStates || {};
-    const isImpediment = (system.conditions || []).some(c => c.id === "impediment" && c.active);
+    const isImpediment = effectiveCondition(system, "impediment")?.active;
 
     const getGreaterDice = (rollType) => {
-      if (isImpediment) return "";
+      if (!uses093(system) && isImpediment) return "";
       const hasGreater = superiorDiceAvailable(system) || (grApply.global || 0) > 0 || (grApply[rollType] || 0) > 0;
       if (!hasGreater) return "";
       const catBonus = greaterDiceCategoryBonus(system, rollType);
@@ -224,11 +225,11 @@ export const combatMathMethods = {
 
     // Check conditions
     const isCondActive = (id) => {
-      const c = (system.conditions || []).find(c => c.id === id);
+      const c = effectiveCondition(system, id);
       return c?.active ?? false;
     };
     const condStacks = (id) => {
-      const c = (system.conditions || []).find(c => c.id === id);
+      const c = effectiveCondition(system, id);
       return c?.stacks ?? 0;
     };
     const isProne = isCondActive("prone");
@@ -568,7 +569,7 @@ export const combatMathMethods = {
   _applyTopCount(system, rollType, topDice, signatureBonus = 0) {
     const ta = system.dicePools?.topApplyCount || {};
     const applies = Math.max(0, Math.trunc((ta.global ?? 1) + (ta[rollType] || 0) + signatureBonus));
-    const impediment = system._battleRegion?.lightningImpediment && !system.combatStates?.superior ? 1 : 0;
+    const impediment = uses093(system) && hasImpediment093(system) && !system.combatStates?.superior ? 1 : 0;
     return topDice && applies > impediment ? Array(applies - impediment).fill(topDice).join("+") : "";
   },
 
@@ -745,7 +746,7 @@ export const combatMathMethods = {
     }
 
     // Check if active on this actor
-    const stored = (this.actor.system.conditions || []).find(c => c.id === cond.id);
+    const stored = effectiveCondition(this.actor.system, cond.id);
     const isActive = stored?.active ?? false;
     const stacks = stored?.stacks ?? 0;
 

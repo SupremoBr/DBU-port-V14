@@ -1,3 +1,4 @@
+import { effectiveCondition } from "./attack-conditions-v093.mjs";
 /** Current Defend costs are independent of temporary Tier increases. */
 export function defendKiCost093(system, option, incomingCharges = 0) {
   if (option !== 'guard') return 0;
@@ -6,6 +7,6 @@ export function defendKiCost093(system, option, incomingCharges = 0) {
   const powerHigh = (system.aspectEffects?.powerHighLevel || 0) * (system.tier || tier);
   let cost = (8 + extra) * tier + powerHigh;
   cost = Math.max(0, cost - (Number(system.aptitudes?.guardKPReduction) || 0));
-  if (system.conditions?.some(c => c.id === 'guardDown' && c.active)) cost = Math.floor(cost * 1.5);
+  if (effectiveCondition(system, 'guardDown')?.active) cost = Math.floor(cost * 1.5);
   return cost;
 }

@@ -1,3 +1,4 @@
+import { prepareAttackFollowUp, recordAttackFollowUp } from "./attack-follow-up.js";
 import { racialPassiveBonuses093 } from "../../../rules/racial-passives-v093.mjs";
 import { rollBreakdown as defenseRollBreakdown, rollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 export { defenseRollBreakdown };
@@ -411,6 +412,9 @@ async function dbuApplyDamage(
     category = "lethal";
   }
 
+  const followUp = prepareAttackFollowUp(defender, attack);
+  attack = followUp.attack;
+
   // Terrain Lift 0.9.2 — Shielding é automático quando o personagem é atingido.
   // A redução altera o Dice Score do Wound ANTES do cálculo nativo de Damage.
   const terrainShield = prepareTerrainShield(
@@ -463,7 +467,7 @@ async function dbuApplyDamage(
     sizeDamage = roll.total;
     await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: attacker }), flavor: "Punching Down" });
   }
-  await sheet._onApplyDamage({
+  const damage = await sheet._onApplyDamage({
     preventDefault() {},
     stopPropagation() {},
     dbuSizeDamage: sizeDamage,
@@ -496,6 +500,8 @@ async function dbuApplyDamage(
       });
     }
   }
+
+  await recordAttackFollowUp(defender, followUp, (damage || 0) + appliedFlatDamage);
 
   // O Terrain Shield precisa avaliar somente o Damage causado pelo Attacking
   // Maneuver/Collision. A perda posterior de LP recuperados pelo Combat Recovery

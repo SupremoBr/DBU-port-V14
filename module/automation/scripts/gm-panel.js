@@ -1,3 +1,4 @@
+import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
@@ -114,7 +115,7 @@ function activeAura(actor) {
 
 function activeConditions(actor) {
   return (actor?.system?.conditions || [])
-    .filter(entry => entry?.active)
+    .filter(entry => effectiveCondition(actor.system, entry.id)?.active)
     .map(entry => String(entry?.name || entry?.label || entry?.id || "Condição"));
 }
 

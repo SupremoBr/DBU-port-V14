@@ -284,6 +284,14 @@
                   <option value="Strike" {{#if (eq notes "Strike")}}selected{{/if}}>Strike</option>
                   <option value="Wound" {{#if (eq notes "Wound")}}selected{{/if}}>Wound</option>
                 </select>
+                {{else if (eq name "Condition")}}
+                <select class="adv-input" data-tech-id="{{../id}}" data-adv-index="{{@index}}" data-field="notes" aria-label="Condição da técnica">
+                  <option value="">Selecione</option>
+                  <option value="Guard Down" {{#if (eq notes "Guard Down")}}selected{{/if}}>Guard Down</option>
+                  <option value="Drained" {{#if (eq notes "Drained")}}selected{{/if}}>Drained</option>
+                  <option value="Shaken" {{#if (eq notes "Shaken")}}selected{{/if}}>Shaken</option>
+                  <option value="Poisoned" {{#if (eq notes "Poisoned")}}selected{{/if}}>Poisoned</option>
+                </select>
                 {{else if (eq name "Magical Flavor")}}
                 <select class="adv-input" data-tech-id="{{../id}}" data-adv-index="{{@index}}" data-field="notes" title="Magical Flavor: select an Energy Profile — this Spell ST gains that Profile's effects, is treated as that Profile, and uses its Ki Point Cost (still a Magic ST)">
                   <option value="">-- Energy Profile --</option>

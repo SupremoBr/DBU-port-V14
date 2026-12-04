@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.84] — condições de ataque e Launching
+
+- O chat mostra as condições confirmadas por alvo após a resolução do ataque. As condições temporárias expiram no turno previsto, preservando os ajustes manuais.
+- Launching, Knockback e efeitos de Staggering oferecem um Might Clash por alvo, com rolagens de ataque e defesa no próprio card. Launching informa a distância e o multiplicador de colisão.
+
 ## [1.0.12-rules093-alpha.83] — cartões recolhíveis na ficha
 
 - Habilidades Únicas, Técnicas Assinatura e Referências de Ataque podem ser recolhidas por cartão ou por lista. A ficha preserva o estado durante as atualizações.

@@ -1,3 +1,4 @@
+import { effectiveCondition } from "../rules/attack-conditions-v093.mjs";
 import { actorRegionContext, applyRegionCombatStats } from "../rules/region-environment-v093.mjs";
 import { currentRegionEffects } from "../rules/region-environment-foundry.mjs";
 import { ignoresBulky093, transformationAspects } from "../rules/transformation-aspects-v093.mjs";
@@ -1319,11 +1320,14 @@ export class DBUActor extends Actor {
     const insight = Math.max(1, system.attributes.in?.totalScore ?? 0);
     const racialSurgency = (racialBonuses.surgency || 0) + (racialBonuses.surgencyHalfInsight || 0) * Math.ceil(insight / 2);
     const surgeModifier = system.surgencyAttribute === "ma" && canChooseSurgencyAttribute093(system) ? maTotal : foTotal;
-    const surgency = surgeModifier + (talents.includes("archetype_focus") ? 2 * tier : 0)
+    let surgency = surgeModifier + (talents.includes("archetype_focus") ? 2 * tier : 0)
       + talentPassiveBonus093(system, "surgency", tier)
       + (!(system.transformations || []).some(row => row.active && /^(form|enhancement)/.test(row.transformationType || ''))
         ? talentPassiveBonus093(system, "normalStateSurgency", tier) : 0) + racialSurgency;
-    if (uses093(system)) system.status.surgency = surgency;
+    if (uses093(system)) {
+      if (this._isConditionActive(system, "drained")) surgency = Math.floor(surgency / 2);
+      system.status.surgency = surgency;
+    }
 
     // --- Healing Surge ---
     // Base: "2d10(T) Life Points" + Surgency (Force Modifier) (actions-combat.txt)
@@ -1803,9 +1807,8 @@ export class DBUActor extends Actor {
     }
 
     const slowedStacks = this._getConditionStacks(system, "slowed");
-    for (let i = 0; i < slowedStacks; i++) {
-      normalSpeed = normalSpeed - Math.floor(normalSpeed / 3);
-    }
+    if (uses093(system)) normalSpeed = Math.floor(normalSpeed * (1 - slowedStacks / 4));
+    else for (let i = 0; i < slowedStacks; i++) normalSpeed -= Math.floor(normalSpeed / 3);
     // Custom buffs: Normal Speed, Both Speeds, ±1/4, Halve
     normalSpeed += this._getBuffTotal(system, "Normal Speed");
     normalSpeed += this._getBuffTotal(system, "Both Speeds");
@@ -1839,9 +1842,8 @@ export class DBUActor extends Actor {
       }
     }
 
-    for (let i = 0; i < slowedStacks; i++) {
-      boostedSpeed = boostedSpeed - Math.floor(boostedSpeed / 3);
-    }
+    if (uses093(system)) boostedSpeed = Math.floor(boostedSpeed * (1 - slowedStacks / 4));
+    else for (let i = 0; i < slowedStacks; i++) boostedSpeed -= Math.floor(boostedSpeed / 3);
     // Custom buffs: Boosted Speed, Both Speeds, ±1/4, Halve
     boostedSpeed += this._getBuffTotal(system, "Boosted Speed");
     boostedSpeed += this._getBuffTotal(system, "Both Speeds");
@@ -3615,13 +3617,13 @@ export class DBUActor extends Actor {
 
   _isConditionActive(system, id) {
     if (["impaired", "fatigued"].includes(id) && ignoresSaiyanPenalties093(system)) return false;
-    const c = (system.conditions || []).find(c => c.id === id);
+    const c = effectiveCondition(system, id);
     return c ? c.active : false;
   }
 
   _getConditionStacks(system, id) {
     if (["impaired", "fatigued"].includes(id) && ignoresSaiyanPenalties093(system)) return 0;
-    const c = (system.conditions || []).find(c => c.id === id);
+    const c = effectiveCondition(system, id);
     return (c && c.active) ? (c.stacks || 1) : 0;
   }
 

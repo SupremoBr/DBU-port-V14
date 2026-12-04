@@ -1,3 +1,4 @@
+import { initializeAttackFollowUps } from "./combat/attack-follow-up.js";
 import { chatRenderHook } from "../package.mjs";
 // DBU Automation v1.8.1 — Core de Inicialização
 import { getDefenseVisualSettings, getCombatVisualSettings } from "./visual-config.js";
@@ -674,6 +675,7 @@ initializeNativeDBUBridge({
   dbuUnitedAttackStorageId, dbuGMRefreshUnitedAttackCard
 });
 
+initializeAttackFollowUps();
 initializeRoundHooks({ dbuIsPrimaryGM });
 
 

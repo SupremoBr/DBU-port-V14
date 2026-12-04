@@ -56,18 +56,19 @@
       "hash": "06ab9c03615bc27cdfa4c3b05034697622c20c0be61879199a5a23a3bbd8802b",
       "length": 3,
       "async": false,
-      "rules093Hash": "15b451cc8ae2b7fa93b4f6b2739303d876054dfc9b622a617cb35ed7d9d45092"
+      "rules093Hash": "7e4cbf650997540cb7eb837ffc7657384f30a7b880df89465118a96e6ecb394a"
     },
     "_calcTechWound": {
       "hash": "e308a52e83f36bdb9b183a9b5664da04a72ca64bd60e99d890f907d08136fb91",
       "length": 3,
       "async": false,
-      "rules093Hash": "fbbb1f75822a06c6d91f879377da4a2965facbf8b400f9ecc7038dc92ac19086"
+      "rules093Hash": "cf089124f3814d29076e673a8d367060e3cf646b009674722ab277161e2036eb"
     },
     "_getConditionStacks": {
       "hash": "964b9ca13b969c730f79d0bfca19af3bed37678dad10750f0ed2c0f0f9b18e1b",
       "length": 2,
-      "async": false
+      "async": false,
+      "rules093Hash": "91afd094aefcd954f0d7ad24fcd464de28acd2b761b9892625b55b26c4ac03e0"
     },
     "_diceCategoryFormula": {
       "hash": "9c8c2ad6bf1d959a98903ecab77b5f487dcea9af7d83f5fb8baccb196941ce7f",
@@ -268,7 +269,7 @@
       "hash": "89a3fcc378f5d72b1e0236f0297e33d53a27477fa663eafc312b38a9c5849c47",
       "length": 2,
       "async": false,
-      "rules093Hash": "7eafd385b9efb0f7fd4c846529b9ab36873f6f158729af1416859e5d1ab0b71e"
+      "rules093Hash": "50edd1c954b6acff24a1b9f11b53584d64251d11949fd891b1eda68957d9a490"
     },
     "_resolveExtraDice": {
       "hash": "49fedc480071c6fdf0676894e505a0a70a194ba5df7bdcca8f256e2ba01ea58d",
@@ -285,7 +286,7 @@
       "hash": "a99f80dd85734ea21ff61a8e937c07ac44986a8de3f6aecd9f5dc9e2b179495c",
       "length": 3,
       "async": false,
-      "rules093Hash": "22b9699325db8e99f882886ac48bac6a59640c6cf41dc9200b23328db56017aa"
+      "rules093Hash": "b664c612d8a4b17a4e680508106bd5d92153a6dcc08ec190432742096e7ad161"
     },
     "_buildFormula": {
       "hash": "7eb79f160d54769714f4f3f65aba23a8c52601f38a42f9d8b75068782df53395",
@@ -306,7 +307,7 @@
       "hash": "0d9ef838c77a8a873e804dc48b0865c0129730a5abf3ec4375ca86f32129d3d8",
       "length": 2,
       "async": false,
-      "rules093Hash": "a35cd3481581f182814c3bea8a630f7216a9b6bb654efb95c320f84225534138"
+      "rules093Hash": "8a56b4b483c65326d2026aecc86c03e0f0d2791e41c46985ffc29ca6ce66b795"
     },
     "_prepareFusionData": {
       "hash": "90a362f26626f6c73eca74a9bef323a326206b9c3f3efe2f35b8fdc29e8ef330",
@@ -325,7 +326,7 @@
     },
     "_getCombatConditions": {
       "hash": "8a72d60abeea04ffe8e0bc6173ea3e1422b7468635d504864a9071c2b0b49e96",
-      "rules093Hash": "79559719a11e288ed2b6aee6650ffd32681b87b5788b3092e58180a0b803213f",
+      "rules093Hash": "b7f60528a24b633ec1e7234889c48fd039f2fc8d4d70cae33ba935c1419d3821",
       "length": 1,
       "async": false
     },
@@ -1522,7 +1523,7 @@
       "hash": "58e37260a6916d639c512572f7c8f2c1d8f9716b9c922427ff45ae8a5acfdb6a",
       "length": 1,
       "async": true,
-      "rules093Hash": "990a26e2266b6e59b6eebb0fc3fb4b209243555dcaeec98901a032767a2c302e"
+      "rules093Hash": "f6ec7119849fa872fd3f0b16103d9762ae40c575cdb9ca8e3650c9441d23742a"
     },
     "_onApplyHeal": {
       "hash": "0767cb4e37ce69b853934cf05b903a62f2af0520038aefb4063254048abb2e47",
@@ -1537,7 +1538,8 @@
     "_onConditionToggle": {
       "hash": "da8172be228d321ff09eda2574c6de7c357b257ef19e4d04414969b00eaf9e89",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "4404f904376da9bf0d982d308a963f121ace80f527ad1c9d32ec0a7c2619dc33"
     },
     "_addSelfConditions": {
       "hash": "ca53bf5ece0d9dfd810b5c9217ea8d328915e1ca15fd1dda9086751276f1c894",
@@ -1547,7 +1549,8 @@
     "_onConditionStack": {
       "hash": "7647448e39308c6827a2a33b48242984954170e1191fb11f8f6a78305c7874c0",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "590b0a8161a2b21ef091d4647884521c0e99dfe7e082c7ed2da228deb8282b88"
     },
     "_onTrackerAddAction": {
       "hash": "e0bf60d6e9dfe49c2a25bb8e61a214d9f0369d533239a80757fff0c1726c2aeb",
@@ -2001,7 +2004,7 @@
       "hash": "4248435bd276166d923ca5a57e8d1e41f7453d44b964e510f4cebc46d2023892",
       "length": 1,
       "async": false,
-      "rules093Hash": "331a0d348a4fc597375e9d7bcab0ea8170b02da80d3b60bda258790579b9f608"
+      "rules093Hash": "557d92e67c56309e5c4dd796c04b1ba8c339d52a34afdc042c29abe61093f769"
     }
   },
   "defaultOptionsHash": "800aee4d703303d97b6b3482978d227c9716b64d0d6328292db1a5a045393f4f",

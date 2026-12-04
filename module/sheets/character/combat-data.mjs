@@ -1,3 +1,4 @@
+import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { perfectKiControlTier093 } from "../../rules/transformation-aspects-v093.mjs";
 import { defendKiCost093 } from "../../rules/defenses-v093.mjs";
@@ -804,9 +805,9 @@ export const combatDataMethods = {
       const catBonus = (topCat.global || 0) + (topCat[rollType] || 0);
       return this._applyTopCount(system, rollType, this._resolveExtraDice(tier, 0, catBonus));
     };
-    const isImpediment = (system.conditions || []).some(c => c.id === "impediment" && c.active);
+    const isImpediment = effectiveCondition(system, "impediment")?.active;
     const resolveGreater = (rollType) => {
-      if (isImpediment) return "";
+      if (!uses093(system) && isImpediment) return "";
       const hasGreater = superiorDiceAvailable(system) || (grApply.global || 0) > 0 || (grApply[rollType] || 0) > 0;
       if (!hasGreater) return "";
       const catBonus = greaterDiceCategoryBonus(system, rollType);
@@ -831,24 +832,26 @@ export const combatDataMethods = {
       { id: "blinded", name: "Blinded", maxStacks: 1, effect: "No Sight. Illuminating Aura cannot reduce or remove this." },
       { id: "broken", name: "Broken", maxStacks: 3, effect: uses093(system) ? "Soak −2(bT)/stack after other reductions. Excess over available Soak adds damage." : "Soak \u22122(T)/stack. If Soak=0, +2(T) damage received/stack." },
       { id: "compelled", name: "Compelled", maxStacks: 1, effect: "Must target assigned character. Ki Wager 6(bT) min. 2 Actions/turn attacking target. Combat Rolls become Urgent. Fail = lose 6(bT) LP." },
+      ...(uses093(system) ? [
+        { id: "drained", name: "Drained", maxStacks: 1, effect: "Halve Surgency. Attacking Maneuvers cost +2(T) KP." },
+        { id: "staggered", name: "Staggered", maxStacks: 1, effect: "Cannot use Movement, Soar, or move through your own effects." }
+      ] : []),
       { id: "fatigued", name: "Fatigued", maxStacks: 2, effect: "Halve Max Capacity per stack." },
       { id: "guardDown", name: "Guard Down", maxStacks: 1, effect: "Defense Value & Defend Strike \u22122(T). Guard KP cost +50%." },
-      { id: "impediment", name: "Impediment", maxStacks: 1, effect: "Reduce Dice Score of Combat Rolls by Greater Dice (roll separately, subtract). Cancels with Greater Dice." },
+      { id: "impediment", name: "Impediment", maxStacks: 1, effect: uses093(system) ? "Remove one set of Tier of Power Extra Dice or apply −2(bT). With Superior, remove its Greater Dice instead." : "Reduce Dice Score of Combat Rolls by Greater Dice (roll separately, subtract). Cancels with Greater Dice." },
       { id: "oblivious", name: "Oblivious", maxStacks: 1, effect: "Assign to character. Can\u2019t target them (except AoE). Soak \u22122(T), Dodge \u22121(T), Strike \u22123(T) vs them. Lose if hit or targeted 2+ times/round." },
       { id: "pinned", name: "Pinned", maxStacks: 1, effect: "Actions reduced to 1/round. No Attacking Maneuvers or Movement. 1 Action: Might Clash to escape." },
       { id: "poisoned", name: "Poisoned", maxStacks: 1, effect: "Lose 1/10 Max LP at end of turn. Double Health Threshold Penalties." },
       { id: "prone", name: "Prone", maxStacks: 1, effect: "Speed, Defense, Haste halved. Damage Category +1 step. 1 Action to stand." },
       { id: "shaken", name: "Shaken", maxStacks: 1, effect: "Can\u2019t move toward source. Strike Rolls \u22122(T)." },
       { id: "sleeping", name: "Sleeping", maxStacks: 1, effect: "Can\u2019t use Maneuvers. Auto-hit by attacks. Lose condition if hit. Karma Point to defend normally." },
-      { id: "slowed", name: "Slowed", maxStacks: 3, effect: "\u22121 Action/round and Speed \u22121/3 per stack. 3 stacks: turn skipped, no Maneuvers." },
+      { id: "slowed", name: "Slowed", maxStacks: 3, effect: uses093(system) ? "−1 Action/round and −¼ Speed per stack. 3 stacks: turn skipped, no Maneuvers." : "−1 Action/round and −⅓ Speed per stack. 3 stacks: turn skipped, no Maneuvers." },
       { id: "stressExhaustion", name: "Stress Exhaustion", maxStacks: 1, effect: "Leave all Transformations. KP halved if in Core Trans. Can\u2019t transform." },
       { id: "suffocating", name: "Suffocating", maxStacks: 1, effect: "Lose 1/5 Max LP at end of each turn." }
     ];
 
-    const conditions = system.conditions || [];
-
     return defaults.map(def => {
-      const stored = conditions.find(c => c.id === def.id);
+      const stored = effectiveCondition(system, def.id);
       return {
         ...def,
         active: stored?.active ?? false,

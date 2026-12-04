@@ -26,7 +26,8 @@ function conditionField() {
   return new SchemaField({
     id: new StringField({ required: true, blank: false }),
     active: new BooleanField({ initial: false }),
-    stacks: new NumberField({ required: true, nullable: false, initial: 0, integer: true })
+    stacks: new NumberField({ required: true, nullable: false, initial: 0, integer: true }),
+    attackSources: new ArrayField(new ObjectField())
   });
 }
 
