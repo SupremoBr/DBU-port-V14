@@ -24,7 +24,8 @@ test('the HUD rules tab shares only the current actor’s entries, edits and cho
   assert.match(panel, /data-dbu-share-rule="Divine Magic"/);
   assert.match(panel, /data-dbu-share-rule="Alert"/);
   assert.match(panel, /Descrição editada na ficha\./);
-  assert.match(panel, /Peace · Domínio escolhido\./);
+  assert.match(panel, /class="dbua-rule-choice" data-dbu-share-text><strong>Peace<\/strong> · Domínio escolhido\./);
+  assert.match(panel, /class="dbua-rule-effect-label"><strong>Lv\.3<\/strong> <span>\[Option\]<\/span>/);
   assert.match(panel, /data-dbu-share-source="https:\/\/dbu-rpg\.com\/shinjin\//);
   assert.doesNotMatch(panel, /Resumo original|Opção ausente|Talento que não está na ficha|data-dbu-hud-action="hud-run"/);
   assert.match(hudV2Panel({ tab: 'rules', actor: { name: 'Outro', system: {} } }), /Nenhuma entrada na ficha/);

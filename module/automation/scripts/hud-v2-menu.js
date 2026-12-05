@@ -83,26 +83,37 @@ function effectText(effect) {
   return template.content.textContent;
 }
 
+function ruleEffect(effect) {
+  const body = effectText(effect);
+  const level = effect.level == null ? "" : `<strong>Lv.${esc(effect.level)}</strong>`;
+  const kind = effect.keyword ? `<span>[${esc(effect.keyword)}]</span>` : "";
+  const choices = (effect.options || []).filter(option => option.selected).map(option => {
+    const element = option.elementalProfiles?.find(profile => profile.selected)?.name;
+    const text = [effectText(option), element].filter(Boolean).join(" · ");
+    return `<p class="dbua-rule-choice" data-dbu-share-text><strong>${esc(option.name)}</strong>${text ? ` · ${esc(text)}` : ""}</p>`;
+  }).join("");
+  if (!body?.trim() && !level && !kind && !choices) return "";
+  return `<div class="dbua-rule-effect">
+    ${level || kind || body?.trim() ? `<p data-dbu-share-text>${level || kind ? `<span class="dbua-rule-effect-label">${level} ${kind}</span> ` : ""}${body ? `<span>${esc(body)}</span>` : ""}</p>` : ""}
+    ${choices}
+  </div>`;
+}
+
 function ruleEntry(entry, group, action = "") {
-  const parts = [
+  const intro = [
     entry.prerequisites ? `Pré-requisitos: ${entry.prerequisites}` : "",
-    entry.description,
-    ...(entry.effects || []).flatMap(effect => [
-      [effect.level == null ? "" : `Lv.${effect.level}`, effect.keyword ? `[${effect.keyword}]` : "", effectText(effect)].filter(Boolean).join(" "),
-      ...(effect.options || []).filter(option => option.selected).map(option => {
-        const element = option.elementalProfiles?.find(profile => profile.selected)?.name;
-        return [option.name, effectText(option), element].filter(Boolean).join(" · ");
-      })
-    ])
-  ].filter(text => text?.trim());
+    entry.description
+  ].filter(text => text?.trim()).map(text => `<p class="dbua-rule-intro" data-dbu-share-text>${esc(text)}</p>`).join("");
+  const effects = (entry.effects || []).map(ruleEffect).join("");
+  const content = intro + effects;
   const name = entry.name || entry.id;
   return `<div class="dbua-v2-rule-entry" data-hud-rule="${esc(group)}:${esc(entry.id || name)}" data-dbu-share-scope data-dbu-share-source="${esc(entry.source)}">
     <details data-hud-rule="${esc(group)}:${esc(entry.id || name)}"><summary>${esc(name)}</summary>
-      ${parts.length ? parts.map(text => `<p data-dbu-share-text>${esc(text)}</p>`).join("") : "<p>Sem descrição cadastrada.</p>"}
+      ${content || "<p>Sem descrição cadastrada.</p>"}
       ${group === "adventure" ? `<p><a href="${esc(entry.source)}" target="_blank" rel="noopener noreferrer">Regra completa no site</a></p>` : ""}
     </details>
     ${action}
-    ${parts.length ? ruleShareButton(name) : ""}
+    ${content ? ruleShareButton(name) : ""}
   </div>`;
 }
 

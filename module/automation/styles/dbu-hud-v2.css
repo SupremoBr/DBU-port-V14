@@ -153,6 +153,51 @@
   overflow-wrap: anywhere;
   font: 400 12px/1.45 'Segoe UI', sans-serif;
 }
+[data-dbu-hud-view="rules"] .dbua-v2-rules-body h3 {
+  padding: 5px 7px;
+  border-bottom: 1px solid #345068;
+  font-size: 12px;
+}
+
+[data-dbu-hud-view="rules"] .dbua-v2-rule-entry {
+  margin-bottom: 6px;
+  border-radius: 4px;
+}
+
+[data-dbu-hud-view="rules"] .dbua-v2-rule-entry summary {
+  font-size: 13px;
+}
+
+[data-dbu-hud-view="rules"] .dbua-v2-rule-entry details[open] summary {
+  color: #77ddf5;
+}
+
+.dbua-rule-effect {
+  margin: 7px 4px;
+  padding: 5px 6px;
+  border-inline-start: 2px solid #47738e;
+  border-radius: 3px;
+  background: #122131;
+}
+
+.dbua-rule-effect-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin-bottom: 4px;
+  color: #8bdff5;
+}
+
+.dbua-rule-effect-label strong,
+.dbua-rule-choice strong { color: #ffe0a6; }
+
+.dbua-v2-rule-entry .dbua-rule-choice {
+  margin-block: 6px 3px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid #af884b;
+}
+
 .dbua-hud-v2 :is(.dbua-v2-rule-entry, .dbua-v2-reference-panel) .dbu-share-rule {
   width: 30px;
   min-height: 30px;

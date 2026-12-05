@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.98] — Leitura de Traços e Talentos no HUD
+
+- Os cartões destacam o nome, os níveis dos efeitos e as escolhas do personagem.
+
 ## [1.0.12-rules093-alpha.97] — Descanso e Painel do Mestre no HUD
 
 - Rest e Take a Breather recuperam LP e KP após confirmação. A aba Mestre abre o painel existente para o GM.
