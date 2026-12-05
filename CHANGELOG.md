@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.94] — Posição dos indicadores do HUD
+
+- A linha com Limiar, Karma e os indicadores de combate aparece abaixo dos botões do HUD.
+
 ## [1.0.12-rules093-alpha.93] — Aba Ações
 
 - Padrão, Counter e Instant ficam na mesma aba, com busca, filtro por tipo e indicador de pendências.
