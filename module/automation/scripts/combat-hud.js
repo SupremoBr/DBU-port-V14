@@ -8,8 +8,10 @@ import { calculateMovement } from "./standard-actions/movement.js";
 import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
-import { uses093 } from "../../rules/v093.mjs";
-import { validateActionUse } from "./action-economy.js";
+import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093 } from "../../rules/chaos-die-v093.mjs";
+import { convertStandardToCounter093, roundPools093 } from "../../rules/actions-v093.mjs";
+import { canConvertAction, uses093 } from "../../rules/v093.mjs";
+import { standardActionBudget, validateActionUse } from "./action-economy.js";
 import { listenRequests, sendRequest } from "./core/authorized-request.js";
 // ============================================================
 // DBU Automation v1.8.12 DEV — HUD de Combate
@@ -435,7 +437,10 @@ function hudContent(actor, token) {
     { visible: pressure.hasDefenseCheck, source: "defense", label: "Pressure Defesa", icon: "shield-alt",
       available: pressure.canDefend, title: `Ao ser alvo de um ataque · ${pressure.defenseChecks}/2 nesta rodada` }
   ].filter(action => action.visible);
-  const dockActions = tabs.length + pressureActions.length;
+  const budget = standardActionBudget(actor);
+  const chaos = uses093(actor.system) && chaosDieView093(actor);
+  const threshold = [["critical", "Crítico"], ["injured", "Ferido"], ["bruised", "Machucado"]]
+    .find(([key]) => actor.system.thresholds?.[key]?.crossed)?.[1] || "Saudável";
   const pendingActions = safeCall(() => getPendingActions(actor), [], "pending actions");
   const pending = pendingActions.length;
   const targets = game.user?.targets?.size || 0;
@@ -545,23 +550,37 @@ function hudContent(actor, token) {
           movement: def.movement, attacking: def.attacking, allowPinnedEscape: def.allowPinnedEscape,
           limitBonus: def.modifiers?.actionLimitBonus || 0, notify: false }).ok;
       }}):""}
-      <div class="dbua-v2-dock-row${dockActions ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
-        ${dockActions ? `<div class="dbua-v2-dock-tabs">
-          ${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}
-          ${pressureActions.map(action => `<button type="button" class="dbua-v2-tab" data-dbu-hud-action="hud-pressure-${action.source}"
-            title="${action.title}" ${action.available ? "" : "disabled"}><i class="fas fa-${action.icon}" aria-hidden="true"></i>
-            <span>${action.label}</span></button>`).join("")}
-        </div>` : ""}
+      <div class="dbua-dock-status" data-dbu-hud-region="round-status" role="group" aria-label="Estado do personagem">
+        ${budget.inCombat ? `<span>Padrão <b>${budget.remaining}/${budget.limit}</b></span>
+          ${budget.counter ? `<span>Counter <b>${budget.counter.remaining}/${budget.counter.granted}</b></span>
+          <button type="button" data-dbu-hud-action="convert-counter" ${canConvertAction(roundPools093(actor)) ? "" : "disabled"} title="Converter uma ação padrão em Counter">Padrão → Counter</button>` : ""}` : ""}
+        <span>Limiar <b>${threshold}</b></span>
+        ${pendingSteadfast ? '<button type="button" data-dbu-hud-action="panel">Steadfast pendente</button>' : ""}
+        ${budget.inCombat ? `<span>Ataques <b>${number(actor.system.combatTabState?.roundAttackCount, 0)}</b></span>
+          <span>Esquivas <b>${number(actor.system.combatTabState?.roundDodgeCount, 0)}</b></span>
+          ${actor.system.transformationMeta?.burstLimitUsed ? "<span>Burst Limit <b>usado</b></span>" : ""}` : ""}
+        <span>Karma <b>${number(actor.system.zsoul?.karma, 0)}</b></span>
+      </div>
+      <div class="dbua-v2-dock-row${tabs.length ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
+        ${tabs.length ? `<div class="dbua-v2-dock-tabs">${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}</div>` : ""}
         <div class="dbua-v2-dock-tools">
+        ${pressureActions.length ? `<div class="dbua-racial-tools" role="group" aria-label="Demonic Pressure"><strong>Pressure</strong>
+          ${pressureActions.map(action => `<button type="button" class="dbua-v2-utility" data-dbu-hud-action="hud-pressure-${action.source}"
+            aria-label="${action.label}" title="${action.title}" ${action.available ? "" : "disabled"}><i class="fas fa-${action.icon}" aria-hidden="true"></i>
+            ${action.source === "attack" ? `Ataque ${pressure.attackChecks}/3` : `Defesa ${pressure.defenseChecks}/2`}</button>`).join("")}</div>` : ""}
+        ${chaos ? `<div class="dbua-racial-tools" role="group" aria-label="Chaos Die"><strong>Chaos Die</strong>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="chaos-opening" ${chaos.canRoll ? "" : "disabled"}>Rolar</button>
+          ${chaos.canReroll ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="chaos-reroll">Rerrolar</button>' : ""}
+          ${chaos.extras.length ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="chaos-extra">Extra</button>' : ""}</div>` : ""}
         ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
         <button type="button" class="dbua-v2-utility" data-dbu-hud-action="spend-ki" title="Gastar Ki" aria-label="Gastar Ki">
-          <i class="fas fa-bolt" aria-hidden="true"></i>
+          <i class="fas fa-bolt" aria-hidden="true"></i> Gastar Ki
         </button>
         <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
           <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
         </button>
         <button type="button" class="dbua-v2-utility" data-dbu-hud-action="panel" title="Pendências e reações" aria-label="Pendências e reações">
-          <i class="fas fa-shield-alt"></i>${pending?`<sup>${pending}</sup>`:""}
+          <i class="fas fa-shield-alt"></i> Pendências ${pending?`<sup>${pending}</sup>`:""}
         </button>
         <button type="button" class="dbua-v2-utility" data-dbu-hud-action="visualConfig"
           title="Configurar macros visuais, animações e efeitos do personagem" aria-label="Macros visuais">
@@ -676,6 +695,13 @@ async function dispatchHudAction(button, actor, token) {
   if (action === "spend-ki") return promptHudKi(actor);
   if (action === "hud-clash")return rollHudClash(actor,token);
   if (action === "weather-details") return openBattleWeatherDetails(actor);
+  if (action === "convert-counter" && canControl(actor) && uses093(actor.system) && standardActionBudget(actor).inCombat) {
+    const result = await convertStandardToCounter093(actor);
+    if (!result.ok) ui.notifications.warn(result.reason);
+    return;
+  }
+  if (action === "chaos-opening" || action === "chaos-reroll") return rollChaosDie093(actor, game.combat, action === "chaos-opening" ? "opening" : "reroll");
+  if (action === "chaos-extra") return promptChaosDieExtra093(actor);
   if (action === "hud-pressure-attack") return promptPressureCheck093(actor, "attack");
   if (action === "hud-pressure-defense") return promptPressureCheck093(actor, "defense");
   if (action === "hud-allies-detach" || action === "hud-allies-attach") {

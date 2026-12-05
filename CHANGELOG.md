@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.90] — Barra do HUD
+
+- A barra separa estado, abas e atalhos. Pressure e Chaos Die aparecem de acordo com os traços do personagem.
+
 ## [1.0.12-rules093-alpha.89] — Ações de Aventura no HUD
 
 - A aba Aventura reúne as manobras universais e as opções liberadas pelas perícias, habilidades e equipamentos do personagem. A disponibilidade é verificada fora de combate.
