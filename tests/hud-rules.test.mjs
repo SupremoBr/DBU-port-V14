@@ -356,3 +356,27 @@ test('only the GM sees the direct link to the GM panel', () => {
   game.user.isGM = true;
   assert.match(hudV2Tabs(null, 0, tabs()), /data-hud-tab="gm-panel" aria-haspopup="dialog"/);
 });
+
+test('the HUD condition button applies an inactive sheet condition to its own actor', async () => {
+  const { attachHudListeners } = await import('../module/automation/scripts/combat-hud.js');
+  const applied = [];
+  globalThis.game = { user: { isGM: false } };
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /<option value="shaken">Shaken<\/option>/);
+    assert.doesNotMatch(dialog.content, /Slowed/);
+    return dialog.buttons.apply.callback({ find: () => ({ val: () => 'shaken' }) });
+  } };
+  const actor = { name: 'Keiko', system: {}, isOwner: true, sheet: {
+    _getCombatConditions: () => [{ id: 'shaken', name: 'Shaken' }, { id: 'slowed', name: 'Slowed', active: true }],
+    _addSelfConditions: ids => applied.push(ids)
+  } };
+  const button = { dataset: { dbuHudAction: 'add-condition' },
+    addEventListener(_, listener) { this.click = listener; } };
+  const root = { querySelectorAll: selector => selector === '[data-dbu-hud-action]' ? [button] : [], querySelector: () => null };
+  attachHudListeners(root, actor);
+  const event = { preventDefault() {}, stopPropagation() {} };
+  await button.click(event);
+  actor.isOwner = false;
+  await button.click(event);
+  assert.deepEqual(applied, [['shaken']]);
+});

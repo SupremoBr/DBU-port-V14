@@ -571,6 +571,9 @@ function hudContent(actor, token) {
           <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
             <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
           </button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="add-condition" aria-haspopup="dialog">
+            <i class="fas fa-plus" aria-hidden="true"></i> Condição
+          </button>
           <button type="button" class="dbua-v2-utility" data-dbu-hud-action="panel" title="Pendências e reações" aria-label="Pendências e reações">
             <i class="fas fa-shield-alt"></i> Pendências ${pending?`<sup>${pending}</sup>`:""}
           </button>
@@ -646,6 +649,33 @@ async function promptHudKi(actor) {
   return payHudKi(actor, amount);
 }
 
+async function promptSelfCondition(actor) {
+  if (!canControl(actor)) return;
+  const sheet = actor.sheet;
+  if (!sheet?._getCombatConditions || !sheet._addSelfConditions) {
+    return ui.notifications.warn("Este personagem não tem controles de condições na ficha.");
+  }
+
+  const available = () => sheet._getCombatConditions(actor.system).filter(condition => !condition.active);
+  const choices = available();
+  if (!choices.length) return ui.notifications.info("Todas as condições da ficha já estão ativas.");
+
+  const selected = await Dialog.wait({
+    title: `Adicionar condição · ${actor.name}`,
+    content: `<div class="dbua-dialog-field"><label for="dbua-condition-select">Condição</label>
+      <select id="dbua-condition-select">${choices.map(({ id, name }) => `<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select></div>`,
+    buttons: {
+      apply: { label: "Aplicar", callback: html => html.find("#dbua-condition-select").val() },
+      cancel: { label: "Cancelar", callback: () => null }
+    },
+    default: "cancel",
+    close: () => null
+  }, { width: 360, height: "auto" });
+  if (selected && canControl(actor) && available().some(condition => condition.id === selected)) {
+    await sheet._addSelfConditions([selected]);
+  }
+}
+
 async function dispatchHudAction(button, actor, token) {
   const action = button.dataset.dbuHudAction;
   const api = globalThis.DBUAutomation;
@@ -690,6 +720,7 @@ async function dispatchHudAction(button, actor, token) {
   }
   if (action === "spend-ki") return promptHudKi(actor);
   if (action === "hud-clash")return rollHudClash(actor,token);
+  if (action === "add-condition") return promptSelfCondition(actor);
   if (action === "weather-details") return openBattleWeatherDetails(actor);
   if (action === "convert-counter" && canControl(actor) && uses093(actor.system) && standardActionBudget(actor).inCombat) {
     const result = await convertStandardToCounter093(actor);

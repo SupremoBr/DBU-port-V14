@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.99] — Condições no HUD
+
+- O botão Condição permite aplicar uma condição da ficha ao personagem selecionado.
+
 ## [1.0.12-rules093-alpha.98] — Leitura de Traços e Talentos no HUD
 
 - Os cartões destacam o nome, os níveis dos efeitos e as escolhas do personagem.
