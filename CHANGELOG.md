@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.101] — Texto nas janelas de manobras
+
+- As estrelas da janela de manobras e do HUD passam a usar a mesma lista de Favoritos por personagem.
+- Instant e Counter dão espaço aos nomes e descrições. As descrições dos catálogos quebram em linhas.
+
 ## [1.0.12-rules093-alpha.100] — Atalhos do HUD
 
 - Os atalhos da barra inferior ficam alinhados à direita.

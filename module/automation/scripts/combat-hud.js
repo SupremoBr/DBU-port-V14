@@ -1,3 +1,4 @@
+import { hudFavorites, toggleHudFavorite } from "./hud-favorites.js";
 import { openGmPanel } from "./gm-panel.js";
 import { hudRacialResources } from "./hud-racial-resources.js";
 import { adventureActionsForHud, runAdventureActivity } from "../../sheets/character/adventure.mjs";
@@ -354,23 +355,19 @@ function standardFavoriteButtons(actor) {
   }).join("");
 }
 
-function favoritesForHud(actor, token) {
-  const all = setting("combatHudV2Favorites", {}) || {};
-  const key = actorIdentity(actor, token) || String(actor?.id || "unknown");
-  const stored = all[key];
-  return Array.isArray(stored) ? stored.filter(id => !!hudV2Action(id) || /^(special|villain):/.test(id)) : ["attack","transform"];
+function resolveHudFavorite(id, actor) {
+  if (!id.startsWith("maneuver:")) return null;
+  const maneuver = id.slice("maneuver:".length);
+  const definition = resolveManeuverAction(maneuver, actor);
+  if (!definition) return null;
+  return {
+    id, maneuver, tab: definition.effectiveType, label: definition.label, icon: definition.icon,
+    cost: definition.cost, mode: "integrada", detail: typeof definition.detail === "function" ? definition.detail(actor) || definition.limit : definition.detail || definition.limit
+  };
 }
-async function toggleHudFavorite(actor, token, id) {
-  if (!hudV2Action(id) && !/^(special|villain):/.test(id)) return;
-  const key = actorIdentity(actor, token) || String(actor?.id || "unknown");
-  const current = favoritesForHud(actor, token);
-  const next = current.includes(id) ? current.filter(x => x !== id) : [...current,id];
-  const all = setting("combatHudV2Favorites", {}) || {};
-  await saveHudPreferences({ combatHudV2Favorites: {...all, [key]:next} });
-  return renderCombatHud();
-}
+
 async function runV2Action(id, actor, token) {
-  const entry = hudV2Action(id);
+  const entry = hudV2Action(id) || resolveHudFavorite(id, actor);
   if (!entry || (id === "aura" && uses093(actor.system))) return ui.notifications.warn("HUD: ação indisponível.");
   const api = globalThis.DBUAutomation;
   const context = {actor,token};
@@ -467,7 +464,7 @@ function hudContent(actor, token) {
   const independentAllies = showAllies && !!setting("combatHudAlliesIndependent", false);
 
 
-  const favoriteIds=favoritesForHud(actor,token);
+  const favoriteIds=hudFavorites(actor, token, getStandardFavorites());
   return `<section id="${HUD_ID}" class="dbu-combat-hud dbua-hud-v2" data-actor-id="${esc(actor.id)}" data-token-id="${esc(token?.id||"")}"
       data-dbu-hud-subject="${esc(actorIdentity(actor, token))}" aria-label="DBU Automation — HUD DBZ 2.0">
     <aside class="dbu-hud-player-card" data-dbu-hud-region="vitals" ${placementAttrs("combatHudVitals",{anchor:"top-left",x:72,y:82,scale:100,opacity:100})}>
@@ -534,7 +531,7 @@ function hudContent(actor, token) {
     </aside>`:""}
 
     <div class="dbu-hud-dock" data-dbu-hud-region="dock">
-      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,query:state.query,type:state.type,selected:state.hudSelected,favorites:favoriteIds,pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
+      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,query:state.query,type:state.type,selected:state.hudSelected,favorites:favoriteIds,resolveFavorite:id => resolveHudFavorite(id, actor),pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
         if (entry.id === "aura" && uses093(actor.system)) return false;
         if (entry.id === "defend") return pendingActions.some(row => row.type === "defense");
         if (entry.id === "intervene") return pendingActions.some(row => ["reflect", "intervene"].includes(row.type));
@@ -707,7 +704,12 @@ async function dispatchHudAction(button, actor, token) {
     }
     return runAdventureActivity(actor.sheet, id);
   }
-  if (action === "hud-favorite")return toggleHudFavorite(actor,token,button.dataset.hudId);
+  if (action === "hud-favorite") {
+    const id = button.dataset.hudId || "";
+    if (!hudV2Action(id) && !resolveHudFavorite(id, actor) && !/^(special|villain):/.test(id)) return;
+    await toggleHudFavorite(actor, token, id, getStandardFavorites());
+    return renderCombatHud();
+  }
   if (action === "hud-run")return runV2Action(button.dataset.hudId,actor,token);
   if (action === "skip-turn") {
     const request = turnRequest(actor, token);

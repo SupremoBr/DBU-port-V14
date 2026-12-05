@@ -1,3 +1,4 @@
+import { favoriteIdForManeuver, hudFavorites, toggleHudFavorite } from "./hud-favorites.js";
 import { rollBreakdown, rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { openMovementCalculator } from "./standard-actions/movement.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -1615,7 +1616,8 @@ function modeLabel(mode) {
 export async function openStandardMenu(context = {}) {
   const actor = actorFromContext(context);
   if (!actor || !canControl(actor)) return ui.notifications.warn("DBU Standard: selecione seu personagem.");
-  const favorites = getStandardFavorites();
+  const token = tokenFromContext(context, actor);
+  const favorites = hudFavorites(actor, token, getStandardFavorites());
   const actions = listManeuverActions("standard", actor);
   const gr = currentGrapple(actor);
   const power = Math.max(0, num(actor.system?.tracking?.powerStacks, 0));
@@ -1623,7 +1625,7 @@ export async function openStandardMenu(context = {}) {
   const terrain = getTerrainLiftState(actor);
 
   const rows = actions.map(a => {
-    const fav = favorites.includes(a.key);
+    const fav = favorites.includes(favoriteIdForManeuver(a.key));
     const detail = typeof a.detail === "function" ? a.detail(actor) : "";
     let stateText = detail || "";
     if (a.key === "powerUp") stateText = inActiveCombat(actor)
@@ -1643,14 +1645,15 @@ export async function openStandardMenu(context = {}) {
   return new Promise(resolve => {
     const dialog = new Dialog({
       title: `${actor.name} — Standard Maneuvers`,
-      content: `<div class="dbua-system-dialog-content dbua-standard-menu"><div class="combat-panel combat-conditions-panel"><div class="section-header"><span><i class="fas fa-circle"></i> Standard Maneuvers</span><span>DBU 0.9.2</span></div><div class="combat-panel-body"><p class="dbua-system-note">Standard Maneuvers normalmente são usadas no próprio turno e gastam Standard Actions. O módulo não bloqueia uso fora do turno, pois Traits, Talents, Transformations e outros efeitos podem mudar o timing para Instant/Out-of-Sequence. ★ salva até 5 atalhos pessoais na HUD.</p><div class="dbua-standard-list">${rows}</div></div></div></div>`,
+      content: `<div class="dbua-system-dialog-content dbua-standard-menu"><div class="combat-panel combat-conditions-panel"><div class="section-header"><span><i class="fas fa-circle"></i> Standard Maneuvers</span><span>DBU 0.9.2</span></div><div class="combat-panel-body"><p class="dbua-system-note">Standard Maneuvers normalmente são usadas no próprio turno e gastam Standard Actions. O módulo não bloqueia uso fora do turno, pois Traits, Talents, Transformations e outros efeitos podem mudar o timing para Instant/Out-of-Sequence. ★ adiciona ou remove a manobra da aba Favoritos do HUD.</p><div class="dbua-standard-list">${rows}</div></div></div></div>`,
       buttons: { close: { label: "Fechar", callback: () => resolve(null) } },
       close: () => resolve(null),
       render: html => {
         const root = html instanceof HTMLElement ? html : html?.[0];
         root?.querySelectorAll?.("[data-dbua-standard-fav]").forEach(btn => btn.addEventListener("click", async ev => {
           ev.preventDefault(); ev.stopPropagation();
-          await toggleStandardFavorite(btn.dataset.dbuaStandardFav);
+          await toggleHudFavorite(actor, token, favoriteIdForManeuver(btn.dataset.dbuaStandardFav), getStandardFavorites());
+          globalThis.DBU_COMBAT_HUD_AUTOMATION?.render?.();
           dialog.close();
           setTimeout(() => openStandardMenu(context), 30);
         }));
@@ -1673,10 +1676,14 @@ export async function openManeuverCategoryPreview(type, context = {}) {
   const normalized = String(type || "").toLowerCase();
 
   const row = ({ icon, label, detail, action = "", disabled = false, badge = "" }) => `
-    <div class="dbua-standard-row ${disabled ? "disabled" : ""}">
+    <div class="dbua-standard-row dbua-category-row ${disabled ? "disabled" : ""}">
       <span class="dbua-standard-icon"><i class="${esc(icon)}"></i></span>
-      <span class="dbua-standard-copy"><b>${esc(label)}</b><small>${detail}</small></span>
-      ${badge ? `<span class="dbua-standard-mode assisted">${esc(badge)}</span>` : ""}
+      <div class="dbua-standard-copy">
+        <div class="dbua-category-heading"><b>${esc(label)}</b>
+          ${badge ? `<span class="dbua-standard-mode assisted">${esc(badge)}</span>` : ""}
+        </div>
+        <small>${esc(detail)}</small>
+      </div>
       ${action ? `<button type="button" class="dbua-standard-use" data-dbua-category-action="${esc(action)}" ${disabled ? "disabled" : ""}>ABRIR</button>` : ""}
     </div>`;
 

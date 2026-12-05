@@ -173,7 +173,7 @@ function hudAdventurePanel(actor) {
   </section>`;
 }
 
-export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false,hiddenSpecial={},query="",type=""}={}){
+export function hudV2Panel({tab,actor,selected,favorites=[],resolveFavorite=()=>null,pending=0,available=()=>true,showVillain=false,hiddenSpecial={},query="",type=""}={}){
   if(!tab)return "";
   if (tab === "resources" && uses093(actor?.system)) {
     const groups = new Map();
@@ -199,10 +199,10 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
         favoriteKey: group + ":" + id, source: panel.source, mode: "consulta" }));
   });
   const catalog = reference ? references.filter(entry => entry.group === tab)
-    : tab === "favorites" ? favorites.map(key => hudV2Action(key) || references.find(entry => entry.favoriteKey === key))
+    : tab === "favorites" ? favorites.map(key => hudV2Action(key) || references.find(entry => entry.favoriteKey === key) || resolveFavorite(key))
       .filter(entry => entry && (entry.source || available(entry))) : hudV2Actions(tab, favorites).filter(available);
   const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const actionType = entry => entry.source ? entry.cost.split(" · ")[0] : actionTypes[entry.tab];
+  const actionType = entry => entry.source ? entry.cost.split(" · ")[0] : (actionTypes[entry.tab] || entry.tab);
   const types = tab === "actions" ? Object.values(actionTypes) : [...new Set(catalog.map(actionType))];
   const actions = catalog.filter(entry => (!type || actionType(entry) === type)
     && normalize([actionType(entry), entry.tab, entry.label, entry.cost, entry.detail].join(" ")).includes(normalize(query.trim())));

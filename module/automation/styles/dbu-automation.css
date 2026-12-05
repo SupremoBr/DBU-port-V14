@@ -1544,6 +1544,17 @@ body.dbu-combat-hud-hotbar-hidden .hotbar {
   background: rgba(12,25,37,.72);
 }
 
+.dbua-standard-row.dbua-category-row {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+
+.dbua-category-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+}
+
 .dbua-standard-row:hover {
   border-color: rgba(0,191,255,.55);
   background: rgba(17,36,50,.88);
@@ -1607,11 +1618,11 @@ body.dbu-combat-hud-hotbar-hidden .hotbar {
 }
 
 .dbua-standard-copy small {
-  overflow: hidden;
   color: var(--text-secondary);
-  font-size: 8.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .dbua-standard-mode {

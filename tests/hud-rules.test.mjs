@@ -380,3 +380,22 @@ test('the HUD condition button applies an inactive sheet condition to its own ac
   await button.click(event);
   assert.deepEqual(applied, [['shaken']]);
 });
+
+test('legacy maneuver favorites merge once and can be removed from the HUD', async () => {
+  const { favoriteIdForManeuver, hudFavorites, toggleHudFavorite } = await import('../module/automation/scripts/hud-favorites.js');
+  let preferences = { combatHudV2Favorites: { 'Actor.one': ['special:absorb', 'energy'] } };
+  globalThis.game = { settings: {
+    get: () => preferences,
+    set: async (_, __, value) => { preferences = value; }
+  } };
+  const actor = { id: 'one' };
+  const legacy = ['energyCharge', 'command'];
+  const command = favoriteIdForManeuver('command');
+  assert.deepEqual(hudFavorites(actor, null, legacy), ['special:absorb', 'energy', command]);
+  const panel = hudV2Panel({ tab: 'favorites', actor, favorites: [command], resolveFavorite: id => ({
+    id, label: 'Command', tab: 'standard', mode: 'integrada', cost: '1 Action'
+  }) });
+  assert.match(panel, /data-dbu-hud-action="hud-run" data-hud-id="maneuver:command"/);
+  await toggleHudFavorite(actor, null, command, legacy);
+  assert.deepEqual(hudFavorites(actor, null, legacy), ['special:absorb', 'energy']);
+});
