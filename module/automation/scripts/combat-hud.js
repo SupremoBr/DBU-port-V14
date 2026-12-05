@@ -8,6 +8,7 @@ import { calculateMovement } from "./standard-actions/movement.js";
 import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
+import { attackConditionNames, effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093 } from "../../rules/chaos-die-v093.mjs";
 import { convertStandardToCounter093, roundPools093 } from "../../rules/actions-v093.mjs";
 import { canConvertAction, uses093 } from "../../rules/v093.mjs";
@@ -40,6 +41,8 @@ const state = {
   collapsed: false,
   hudTab: null,
   hudSelected: null,
+  query: "",
+  type: "",
   actorId: null,
   tokenId: null,
   sceneId: null,
@@ -354,10 +357,10 @@ function favoritesForHud(actor, token) {
   const all = setting("combatHudV2Favorites", {}) || {};
   const key = actorIdentity(actor, token) || String(actor?.id || "unknown");
   const stored = all[key];
-  return Array.isArray(stored) ? stored.filter(id => !!hudV2Action(id)).slice(0,18) : ["attack","transform"];
+  return Array.isArray(stored) ? stored.filter(id => !!hudV2Action(id) || /^(special|villain):/.test(id)) : ["attack","transform"];
 }
 async function toggleHudFavorite(actor, token, id) {
-  if (!hudV2Action(id)) return;
+  if (!hudV2Action(id) && !/^(special|villain):/.test(id)) return;
   const key = actorIdentity(actor, token) || String(actor?.id || "unknown");
   const current = favoritesForHud(actor, token);
   const next = current.includes(id) ? current.filter(x => x !== id) : [...current,id];
@@ -537,7 +540,7 @@ function hudContent(actor, token) {
     </aside>`:""}
 
     <div class="dbu-hud-dock${pressureActions.length ? " dbua-pressure-dock" : ""}" data-dbu-hud-region="dock">
-      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,selected:state.hudSelected,favorites:favoriteIds,pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
+      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,query:state.query,type:state.type,selected:state.hudSelected,favorites:favoriteIds,pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
         if (entry.id === "aura" && uses093(actor.system)) return false;
         if (entry.id === "defend") return pendingActions.some(row => row.type === "defense");
         if (entry.id === "intervene") return pendingActions.some(row => ["reflect", "intervene"].includes(row.type));
@@ -559,6 +562,8 @@ function hudContent(actor, token) {
         ${budget.inCombat ? `<span>Ataques <b>${number(actor.system.combatTabState?.roundAttackCount, 0)}</b></span>
           <span>Esquivas <b>${number(actor.system.combatTabState?.roundDodgeCount, 0)}</b></span>
           ${actor.system.transformationMeta?.burstLimitUsed ? "<span>Burst Limit <b>usado</b></span>" : ""}` : ""}
+        ${(actor.system.conditions || []).map(row => effectiveCondition(actor.system, row.id)).filter(row => row?.active)
+          .map(row => `<span class="dbua-condition-tag">${esc(attackConditionNames[row.id] || row.name || row.id)}${row.stacks > 1 ? " ×" + number(row.stacks) : ""}</span>`).join("")}
         <span>Karma <b>${number(actor.system.zsoul?.karma, 0)}</b></span>
       </div>
       <div class="dbua-v2-dock-row${tabs.length ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
@@ -663,11 +668,13 @@ async function dispatchHudAction(button, actor, token) {
     if (!hudTabsForActor(actor.system, setting(HUD_TABS_SETTING)).some(entry => entry.id === tab)) return;
     state.hudTab=state.hudTab===tab?null:tab;
     state.hudSelected=null;
+    state.query = state.type = "";
     return renderCombatHud();
   }
   if (action === "hud-tab-close") {
     state.hudTab=null;
     state.hudSelected=null;
+    state.query = state.type = "";
     return renderCombatHud();
   }
   if (action === "hud-select") {
@@ -833,6 +840,31 @@ function hudActionKey(root, button) {
 export function attachHudListeners(root, actor, token) {
   if (!boundHudControls.has(root)) {
     bindRuleSharing(root, actor);
+    root.addEventListener?.("input", event => {
+      const input = event.target;
+      if (!input.matches("[data-hud-search], [data-hud-type]") || event.isComposing) return;
+      const search = input.hasAttribute("data-hud-search");
+      state[search ? "query" : "type"] = input.value;
+      const cursor = search ? input.selectionStart : null;
+      void renderCombatHud().then(() => {
+        const next = root.querySelector(search ? "[data-hud-search]" : "[data-hud-type]");
+        next?.focus({ preventScroll: true });
+        if (cursor != null) next?.setSelectionRange(cursor, cursor);
+      });
+    });
+    root.addEventListener?.("keydown", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.key === "Escape" && state.hudTab) {
+        event.preventDefault(); event.stopPropagation();
+        root.querySelector('[data-dbu-hud-action="hud-tab-close"]')?.click();
+      } else if (event.key === "/" && !event.target.matches("input,select,textarea")) {
+        const search = root.querySelector("[data-hud-search]");
+        if (search) { event.preventDefault(); search.focus(); }
+      } else if (!event.target.matches("input,select,textarea") && /^[1-9]$/.test(event.key)) {
+        const tab = root.querySelectorAll("[data-hud-tab]")[Number(event.key) - 1];
+        if (tab) { event.preventDefault(); tab.click(); }
+      }
+    });
     boundHudControls.add(root);
   }
   for (const button of root.querySelectorAll("[data-dbu-hud-action]")) {
@@ -941,6 +973,7 @@ export async function openCombatHud(context = {}) {
   }
 
   state.open = true;
+  state.query = state.type = "";
   state.hudTab = null;
   state.hudSelected = null;
   state.actorId = actor.id;

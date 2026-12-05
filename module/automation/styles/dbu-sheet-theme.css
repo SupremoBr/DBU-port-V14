@@ -514,3 +514,16 @@
 .dbua-hud-v2 .dbua-racial-tools { gap: 4px; border-color: #79516f; }
 .dbua-racial-tools strong { color: #ffacd5; }
 .dbua-racial-tools button:disabled { opacity: .6; }
+
+.dbua-menu-search { display:flex; gap:6px; padding:6px 8px; background:#101d2b; }
+.dbua-menu-search :is(input,select) { min-width:0; height:30px; border:1px solid #41617a; border-radius:4px; background:#182b3d; color:#eff7ff; padding-inline:8px; }
+.dbua-menu-search input { flex:2; }
+.dbua-menu-search select { flex:1; }
+.dbua-hud-v2 .dbua-v2-detail .dbu-share-rule { width:auto; padding-inline:.65rem; }
+.dbua-hud-v2 .dbua-v2-detail { min-height:0; }
+.dbua-condition-tag { color:#ffd096; border-inline-start:2px solid #fbac57; padding-inline-start:5px; }
+.dbua-hud-v2 .dbua-v2-panel button[data-dbu-hud-action="hud-favorite"] { align-self:stretch; }
+@container dbu-dock (min-width:621px) {
+  .dbua-hud-v2 .dbua-v2-panel-body { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); max-height:min(34vh,290px); }
+  .dbua-hud-v2 .dbua-v2-list { max-height:min(32vh,274px); }
+}

@@ -16,7 +16,7 @@ test('current adversaries get nine read-only maneuver cards in the combat HUD', 
   assert.match(render, /<span data-dbu-share-text>Out-of-Sequence · 1\/rodada/);
   assert.match(render, /<p data-dbu-share-text>Quando outro personagem termina o turno/);
   assert.match(render, /data-dbu-share-source href="https:\/\/dbu-rpg\.com\/adversaries\/"/);
-  assert.doesNotMatch(render, /data-dbu-hud-action="hud-(run|favorite)"/);
+  assert.doesNotMatch(render, /data-dbu-hud-action="hud-run"/);
   assert.equal(hudV2Action('act-again'), null);
 });
 
@@ -36,7 +36,12 @@ test('special maneuvers offer all 32 official entries as chat references', () =>
   assert.match(render, /<span data-dbu-share-text>Standard · 2 ações · 6\(T\) KP · 1\/rodada/);
   assert.match(render, /<p data-dbu-share-text>Contra um oponente em alcance corpo a corpo/);
   assert.match(render, /data-dbu-share-source href="https:\/\/dbu-rpg\.com\/special-maneuvers\/"/);
-  assert.doesNotMatch(render, /data-dbu-hud-action="hud-(run|favorite)"/);
+  assert.doesNotMatch(render, /data-dbu-hud-action="hud-run"/);
   assert.equal(hudV2Action('internal-attack'), null);
+  const filtered = hudV2Panel({ tab: 'special', actor, query: 'absorç', type: 'Out-of-Sequence' });
+  assert.doesNotMatch(filtered, /data-hud-id="analysis"/);
+  const pinned = hudV2Panel({ tab: 'favorites', actor, favorites: ['special:absorb'] });
+  assert.match(pinned, /Enviar ao chat/);
+  assert.doesNotMatch(pinned, /data-dbu-hud-action="hud-run"/);
   assert.match(hudV2Panel({ tab: 'special', actor, selected: 'unify' }), /data-dbu-share-rule="Unify"/);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.91] — Consulta de manobras no HUD
+
+- Busca, filtro por tipo e favoritos nas manobras. As referências especiais e vilanescas podem ser enviadas ao chat pela aba Favoritos. A barra mostra as condições ativas.
+
 ## [1.0.12-rules093-alpha.90] — Barra do HUD
 
 - A barra separa estado, abas e atalhos. Pressure e Chaos Die aparecem de acordo com os traços do personagem.

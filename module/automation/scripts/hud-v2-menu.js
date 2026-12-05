@@ -157,46 +157,60 @@ function hudAdventurePanel(actor) {
   </section>`;
 }
 
-export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false,hiddenSpecial={}}={}){
+export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false,hiddenSpecial={},query="",type=""}={}){
   if(!tab)return "";
   if (tab === "adventure") return uses093(actor?.system) ? hudAdventurePanel(actor) : "";
   if (tab === "rules" || tab === "unique") return actor ? hudRulePanel(actor, tab) : "";
   if ((tab === "villain" && !showVillain) || (tab === "special" && !uses093(actor?.system))) return "";
   const reference = Object.hasOwn(referencePanels, tab) ? referencePanels[tab] : null;
-  const actions = reference
-    ? reference.rows.filter(([id]) => tab !== "special" || !hiddenSpecial[id]).map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: reference.icon, mode: "consulta" }))
-    : hudV2Actions(tab, favorites).filter(available);
+  const references = Object.entries(referencePanels).flatMap(([group, panel]) => {
+    if (group === "special" ? !uses093(actor?.system) : !showVillain) return [];
+    return panel.rows.filter(([id]) => group !== "special" || !hiddenSpecial[id])
+      .map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: panel.icon, group,
+        favoriteKey: group + ":" + id, source: panel.source, mode: "consulta" }));
+  });
+  const catalog = reference ? references.filter(entry => entry.group === tab)
+    : tab === "favorites" ? favorites.map(key => hudV2Action(key) || references.find(entry => entry.favoriteKey === key))
+      .filter(entry => entry && (entry.source || available(entry))) : hudV2Actions(tab, favorites).filter(available);
+  const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const actionType = entry => entry.source ? entry.cost.split(" · ")[0] : HUD_V2_TABS.find(tab => tab.id === entry.tab)?.label;
+  const types = [...new Set(catalog.map(actionType))];
+  const actions = catalog.filter(entry => (!type || actionType(entry) === type)
+    && normalize([entry.label, entry.cost, entry.detail].join(" ")).includes(normalize(query.trim())));
+  if (reference) actions.sort((a,b) => Number(favorites.includes(b.favoriteKey)) - Number(favorites.includes(a.favoriteKey)));
   const active=actions.find(x=>x.id===selected)||actions[0]||null;
   const name = reference?.name ?? (HUD_V2_TABS.find(x => x.id === tab)?.label || "");
   const items=actions.map(a=>{
     const current=active?.id===a.id;
-    const favorite=favorites.includes(a.id);
+    const favorite=favorites.includes(a.favoriteKey || a.id);
     return `<div class="dbua-v2-entry${current?" selected":""}">
       <button type="button" class="dbua-v2-action-choice" data-dbu-hud-action="hud-select" data-hud-id="${esc(a.id)}" aria-pressed="${current}">
         <i class="${esc(a.icon)}"></i><span><b>${esc(a.label)}</b><small>${esc(a.cost)}</small></span>
       </button>
-      ${reference ? "" : `<button type="button" class="dbua-v2-star${favorite?" on":""}" data-dbu-hud-action="hud-favorite" data-hud-id="${esc(a.id)}"
-       aria-label="${favorite?"Remover dos":"Adicionar aos"} favoritos">${favorite?"★":"☆"}</button>`}
+      <button type="button" class="dbua-v2-star${favorite?" on":""}" data-dbu-hud-action="hud-favorite" data-hud-id="${esc(a.favoriteKey || a.id)}" aria-pressed="${favorite}"
+       aria-label="${favorite?"Remover dos":"Adicionar aos"} favoritos">${favorite?"★":"☆"}</button>
     </div>`;
   }).join("");
   return `<section class="dbua-v2-panel${reference ? " dbua-v2-reference-panel" : ""}" aria-label="${esc(name)}" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="${esc(tab)}">
-    <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
+    <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} de ${catalog.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu"><i class="fas fa-times"></i></button></div>
+    <div class="dbua-menu-search"><input type="search" data-hud-search value="${esc(query)}" aria-label="Buscar manobra" placeholder="Buscar manobra…">
+      <select data-hud-type aria-label="Filtrar por tipo"><option value="">Todos os tipos</option>${types.map(value => `<option value="${esc(value)}" ${value === type ? "selected" : ""}>${esc(value)}</option>`).join("")}</select></div>
     <div class="dbua-v2-panel-body">
-      <div class="dbua-v2-list">${items || (reference ? '<div class="dbua-v2-empty">Nenhuma manobra visível. Confira as preferências do HUD.</div>' : '<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>')}</div>
-      <aside class="dbua-v2-detail" data-hud-scroll-item="${esc(active?.id)}"${reference ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
+      <div class="dbua-v2-list">${items || (query || type ? '<div class="dbua-v2-empty">Nenhuma manobra corresponde ao filtro.</div>' : reference ? '<div class="dbua-v2-empty">Nenhuma manobra visível. Confira as preferências do HUD.</div>' : '<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>')}</div>
+      <aside class="dbua-v2-detail" data-hud-scroll-item="${esc(active?.id)}"${active?.source ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
         <div class="dbua-v2-detail-heading"><i class="${esc(active.icon)}"></i><div><b>${esc(active.label)}</b>
-        <small>${esc(active.mode)} · <span${reference ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
-        ${reference ? ruleShareButton(active.label) : ""}</div>
-        <p${reference ? " data-dbu-share-text" : ""}>${esc(active.detail)}</p>
-        ${reference ? `<a data-dbu-share-source href="${esc(reference.source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : `<button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="${esc(active.id)}">
+        <small>${esc(active.mode)} · <span${active?.source ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
+        </div>
+        <p${active?.source ? " data-dbu-share-text" : ""}>${esc(active.detail)}</p>
+        ${active?.source ? `${ruleShareButton(active.label).replace('</button>',' Enviar ao chat</button>')} <a data-dbu-share-source href="${esc(active.source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : `<button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="${esc(active.id)}">
         <i class="fas fa-play"></i> ${active.mode==="assistida"?"ABRIR RESOLUÇÃO":"EXECUTAR / ABRIR"}</button>`}`:
         '<p>Selecione uma ação para ver a descrição.</p>'}</aside>
     </div>
   </section>`;
 }
 export function hudV2Tabs(activeTab,pending=0,tabs=HUD_V2_TABS){
-  return tabs.map(t=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="counter"&&pending?" attention":""}"
-    data-dbu-hud-action="hud-tab" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
+  return tabs.map((t,index)=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="counter"&&pending?" attention":""}"
+    data-dbu-hud-action="hud-tab" title="${esc(t.label)} (${index+1})" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
     <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.id === "unique" ? "HABILIDADES<br>ÚNICAS" : t.label}</span>${t.id==="counter"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
 }
