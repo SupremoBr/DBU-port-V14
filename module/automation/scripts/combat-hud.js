@@ -548,37 +548,39 @@ function hudContent(actor, token) {
       }}):""}
       <div class="dbua-v2-dock-row${tabs.length ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
         ${tabs.length ? `<div class="dbua-v2-dock-tabs">${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}</div>` : ""}
-        <div class="dbua-v2-dock-tools">
-        ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
-        <button type="button" class="dbua-v2-utility" data-dbu-hud-action="spend-ki" title="Gastar Ki" aria-label="Gastar Ki">
-          <i class="fas fa-bolt" aria-hidden="true"></i> Gastar Ki
-        </button>
-        <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
-          <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
-        </button>
-        <button type="button" class="dbua-v2-utility" data-dbu-hud-action="panel" title="Pendências e reações" aria-label="Pendências e reações">
-          <i class="fas fa-shield-alt"></i> Pendências ${pending?`<sup>${pending}</sup>`:""}
-        </button>
-        <button type="button" class="dbua-v2-utility" data-dbu-hud-action="visualConfig"
-          title="Configurar macros visuais, animações e efeitos do personagem" aria-label="Macros visuais">
-          <i class="fas fa-palette"></i>
-        </button>
-        <button type="button" class="dbua-v2-utility" data-dbu-hud-action="settings" title="Configurar HUD" aria-label="Configurar HUD"><i class="fas fa-cog"></i></button>
-        <button type="button" class="dbua-v2-utility" data-dbu-hud-action="close" title="Fechar HUD" aria-label="Fechar HUD"><i class="fas fa-times"></i></button>
+        <div class="dbua-v2-dock-footer">
+          <div class="dbua-dock-status" role="group" aria-label="Estado do personagem">
+            ${budget.inCombat ? `<span>Padrão <b>${budget.remaining}/${budget.limit}</b></span>
+              ${budget.counter ? `<span>Counter <b>${budget.counter.remaining}/${budget.counter.granted}</b></span>
+              <button type="button" data-dbu-hud-action="convert-counter" ${canConvertAction(roundPools093(actor)) ? "" : "disabled"} title="Converter uma ação padrão em Counter">Padrão → Counter</button>` : ""}` : ""}
+            <span>Limiar <b>${threshold}</b></span>
+            ${pendingSteadfast ? '<button type="button" data-dbu-hud-action="panel">Steadfast pendente</button>' : ""}
+            ${budget.inCombat ? `<span>Ataques <b>${number(actor.system.combatTabState?.roundAttackCount, 0)}</b></span>
+              <span>Esquivas <b>${number(actor.system.combatTabState?.roundDodgeCount, 0)}</b></span>
+              ${actor.system.transformationMeta?.burstLimitUsed ? "<span>Burst Limit <b>usado</b></span>" : ""}` : ""}
+            ${(actor.system.conditions || []).map(row => effectiveCondition(actor.system, row.id)).filter(row => row?.active)
+              .map(row => `<span class="dbua-condition-tag">${esc(attackConditionNames[row.id] || row.name || row.id)}${row.stacks > 1 ? " ×" + number(row.stacks) : ""}</span>`).join("")}
+            <span>Karma <b>${number(actor.system.zsoul?.karma, 0)}</b></span>
+          </div>
+          <div class="dbua-v2-dock-tools">
+          ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="spend-ki" title="Gastar Ki" aria-label="Gastar Ki">
+            <i class="fas fa-bolt" aria-hidden="true"></i> Gastar Ki
+          </button>
+          <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
+            <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
+          </button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="panel" title="Pendências e reações" aria-label="Pendências e reações">
+            <i class="fas fa-shield-alt"></i> Pendências ${pending?`<sup>${pending}</sup>`:""}
+          </button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="visualConfig"
+            title="Configurar macros visuais, animações e efeitos do personagem" aria-label="Macros visuais">
+            <i class="fas fa-palette"></i>
+          </button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="settings" title="Configurar HUD" aria-label="Configurar HUD"><i class="fas fa-cog"></i></button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="close" title="Fechar HUD" aria-label="Fechar HUD"><i class="fas fa-times"></i></button>
+          </div>
         </div>
-      </div>
-      <div class="dbua-dock-status" data-dbu-hud-region="round-status" role="group" aria-label="Estado do personagem">
-        ${budget.inCombat ? `<span>Padrão <b>${budget.remaining}/${budget.limit}</b></span>
-          ${budget.counter ? `<span>Counter <b>${budget.counter.remaining}/${budget.counter.granted}</b></span>
-          <button type="button" data-dbu-hud-action="convert-counter" ${canConvertAction(roundPools093(actor)) ? "" : "disabled"} title="Converter uma ação padrão em Counter">Padrão → Counter</button>` : ""}` : ""}
-        <span>Limiar <b>${threshold}</b></span>
-        ${pendingSteadfast ? '<button type="button" data-dbu-hud-action="panel">Steadfast pendente</button>' : ""}
-        ${budget.inCombat ? `<span>Ataques <b>${number(actor.system.combatTabState?.roundAttackCount, 0)}</b></span>
-          <span>Esquivas <b>${number(actor.system.combatTabState?.roundDodgeCount, 0)}</b></span>
-          ${actor.system.transformationMeta?.burstLimitUsed ? "<span>Burst Limit <b>usado</b></span>" : ""}` : ""}
-        ${(actor.system.conditions || []).map(row => effectiveCondition(actor.system, row.id)).filter(row => row?.active)
-          .map(row => `<span class="dbua-condition-tag">${esc(attackConditionNames[row.id] || row.name || row.id)}${row.stacks > 1 ? " ×" + number(row.stacks) : ""}</span>`).join("")}
-        <span>Karma <b>${number(actor.system.zsoul?.karma, 0)}</b></span>
       </div>
     </div>
   </section>`;

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.96] — Alinhamento da barra do HUD
+
+- Limiar e Karma ficam junto dos atalhos do HUD. As abas que passam para a próxima fileira ficam centralizadas.
+
 ## [1.0.12-rules093-alpha.95] — Janela de Clash rápido
 
 - O formulário alinha os campos e ajusta a altura ao escolher um tipo de Clash.
