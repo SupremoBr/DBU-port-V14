@@ -1,3 +1,4 @@
+import { hudRacialResources } from "./hud-racial-resources.js";
 import { adventureActionsForHud } from "../../sheets/character/adventure.mjs";
 import { specialManeuvers093, specialManeuversSource093 } from "../../rules/special-maneuvers-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
@@ -15,8 +16,9 @@ export const HUD_V2_TABS=[
 ];
 const specialTab = { id: "special", label: "ESPECIAIS", icon: "fas fa-bookmark" };
 const villainTab = { id: "villain", label: "VILÃS", icon: "fas fa-skull-crossbones" };
+const resourcesTab = { id: "resources", label: "RECURSOS", icon: "fas fa-fire" };
 const adventureTab = { id: "adventure", label: "AVENTURA", icon: "fas fa-compass" };
-export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, adventureTab, specialTab, villainTab];
+export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, resourcesTab, adventureTab, specialTab, villainTab];
 export const DEFAULT_HIDDEN_HUD_TABS = { special: true };
 
 export function hudTabHidden(id, hiddenTabs) {
@@ -41,7 +43,7 @@ const referencePanels = {
 export function hudTabsForActor(system, hiddenTabs) {
   const tabs = [...HUD_V2_TABS];
   if (uses093(system)) {
-    tabs.push(adventureTab, specialTab);
+    tabs.push(resourcesTab, adventureTab, specialTab);
     if (system.adversary?.enabled && system.adversary.category !== "mook") tabs.push(villainTab);
   }
   return tabs.filter(tab => !hudTabHidden(tab.id, hiddenTabs));
@@ -159,6 +161,19 @@ function hudAdventurePanel(actor) {
 
 export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=()=>true,showVillain=false,hiddenSpecial={},query="",type=""}={}){
   if(!tab)return "";
+  if (tab === "resources" && uses093(actor?.system)) {
+    const groups = new Map();
+    for (const row of hudRacialResources(actor)) {
+      if (!groups.has(row.group)) groups.set(row.group, []);
+      groups.get(row.group).push(row);
+    }
+    return `<section class="dbua-v2-panel" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="resources" aria-label="Recursos raciais">
+      <div class="dbua-v2-panel-head"><strong>Recursos raciais</strong><span>${esc(actor.name)}</span>
+      <button type="button" data-dbu-hud-action="hud-tab-close" aria-label="Fechar menu">×</button></div>
+      <div class="dbua-resource-list">${[...groups].map(([name, rows]) => `<div class="dbua-racial-tools" role="group" aria-label="${esc(name)}"><strong>${esc(name)}</strong>
+        ${rows.map(row => `<button type="button" class="dbua-v2-utility" data-dbu-hud-action="racial-use" data-hud-id="${esc(row.id)}"
+          ${row.enabled ? "" : "disabled"}>${esc(row.label)}</button>`).join("")}</div>`).join("") || '<p>Nenhum recurso racial ativável disponível.</p>'}</div></section>`;
+  }
   if (tab === "adventure") return uses093(actor?.system) ? hudAdventurePanel(actor) : "";
   if (tab === "rules" || tab === "unique") return actor ? hudRulePanel(actor, tab) : "";
   if ((tab === "villain" && !showVillain) || (tab === "special" && !uses093(actor?.system))) return "";

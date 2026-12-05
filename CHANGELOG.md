@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.92] — Recursos raciais no HUD
+
+- A aba Recursos reúne controles raciais da ficha. As abas ganham espaço para exibir Habilidades Únicas por inteiro.
+
 ## [1.0.12-rules093-alpha.91] — Consulta de manobras no HUD
 
 - Busca, filtro por tipo e favoritos nas manobras. As referências especiais e vilanescas podem ser enviadas ao chat pela aba Favoritos. A barra mostra as condições ativas.

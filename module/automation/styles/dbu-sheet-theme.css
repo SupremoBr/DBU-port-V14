@@ -527,3 +527,10 @@
   .dbua-hud-v2 .dbua-v2-panel-body { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); max-height:min(34vh,290px); }
   .dbua-hud-v2 .dbua-v2-list { max-height:min(32vh,274px); }
 }
+
+.dbua-hud-v2 .dbua-v2-dock-tabs { grid-template-columns:repeat(auto-fit,minmax(min(100%, 8.5rem),1fr)); }
+.dbua-hud-v2 .dbua-v2-dock-tabs .dbua-v2-tab { height:auto; min-height:38px; }
+.dbua-hud-v2 .dbua-v2-dock-tabs button span { overflow-wrap:normal; white-space:normal; }
+.dbua-resource-list { display:grid; gap:5px; padding:8px; max-height:min(40vh,300px); overflow:auto; }
+.dbua-resource-list strong { margin-inline-end:auto; }
+.dbua-resource-list button { width:auto; padding-inline:.7rem; }

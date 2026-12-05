@@ -207,7 +207,7 @@ test('HUD preferences migrate client settings and save visible tabs per user', a
   await openCombatHudPreferences();
   assert.deepEqual(hiddenTabs(), { special: true });
   assert.deepEqual(hudTabsForActor(system, hiddenTabs()).map(tab => tab.id),
-    ['standard', 'counter', 'instant', 'favorites', 'rules', 'unique', 'adventure', 'villain']);
+    ['standard', 'counter', 'instant', 'favorites', 'rules', 'unique', 'resources', 'adventure', 'villain']);
 });
 
 test('Adventure lists universal maneuvers and checks individual specialties and effective abilities', () => {
@@ -319,4 +319,19 @@ test('HUD manual Ki payment validates the amount, the actor and available Capaci
   assert.equal(await payHudKi({ ...actor, isOwner: false }, 3), false);
   assert.equal(await payHudKi(actor, 3), true);
   assert.deepEqual(updates, [{ 'system.kiPool.value': 17, 'system.status.capacitySpent': 5 }]);
+});
+
+test('the resources panel opens the native Saiyan allocation only for Born for Battle', async () => {
+  const { CATALOGS_093 } = await import('../module/rules/catalogs-v093.mjs');
+  const { hudRacialResources } = await import('../module/automation/scripts/hud-racial-resources.js');
+  const trait = CATALOGS_093.racialTraits.saiyan.find(entry => entry.name === 'Born for Battle');
+  const actor = { system: { race: 'saiyan', rulesVersion: '0.9.3', racialTraits: [] },
+    sheet: { _battleBornGrantStack: source => source } };
+  assert.equal(hudRacialResources(actor).some(row => row.id === 'battle-born'), false);
+  actor.system.racialTraits.push(trait.id);
+  const row = hudRacialResources(actor).find(row => row.id === 'battle-born');
+  assert.equal(row.enabled, true);
+  assert.equal(row.run(), 'HUD');
+  actor.system.battleBorn = { strike: 2, dodge: 2, wound: 2 };
+  assert.match(hudV2Panel({ tab: 'resources', actor }), /data-hud-id="battle-born"\s+disabled/);
 });

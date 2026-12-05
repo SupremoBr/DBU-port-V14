@@ -1,3 +1,4 @@
+import { hudRacialResources } from "./hud-racial-resources.js";
 import { adventureActionsForHud, runAdventureActivity } from "../../sheets/character/adventure.mjs";
 import { invalidateHudRegion, refreshHudRegions, rememberHudRegions } from "./hud-render-state.js";
 import { specialManeuvers093 } from "../../rules/special-maneuvers-v093.mjs";
@@ -9,7 +10,6 @@ import { rollHudClash } from "./hud-clash.js";
 import { bindRuleSharing } from "../../helpers/rule-share.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { attackConditionNames, effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
-import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093 } from "../../rules/chaos-die-v093.mjs";
 import { convertStandardToCounter093, roundPools093 } from "../../rules/actions-v093.mjs";
 import { canConvertAction, uses093 } from "../../rules/v093.mjs";
 import { standardActionBudget, validateActionUse } from "./action-economy.js";
@@ -27,7 +27,7 @@ import { getTerrainLiftState } from "./maneuvers.js";
 import { getStandardFavorites, resolveManeuverAction, StandardActions, openManeuverCategoryPreview } from "./standard-actions.js";
 import { areAllies as areTeamAllies, combatantForActor, getCombatantTeam } from "./combat-teams.js";
 import { MODULE_ID } from "./core/module-id.js";
-import { promptPressureCheck093, racialResourceView093 } from "../../rules/racial-resources-v093.mjs";
+import { racialResourceView093 } from "../../rules/racial-resources-v093.mjs";
 import { actorIdentity, combatantForIdentity, resolveSceneToken, sameToken, tokenForActor, tokenIdentity, tokenSceneId } from "./core/token-identity.js";
 
 const VERSION = "1.9.18 DEV";
@@ -434,14 +434,7 @@ function hudContent(actor, token) {
   const powerStacks = Math.max(0, number(actor.system?.tracking?.powerStacks, 0));
   const pressure = racialResourceView093(actor);
   const pendingSteadfast = Object.values(actor.system?.thresholds || {}).some(threshold => threshold?.pending);
-  const pressureActions = [
-    { visible: pressure.hasAttackCheck, source: "attack", label: "Pressure Ataque", icon: "fist-raised",
-      available: pressure.canAttack, title: `Após atacar no próprio turno · ${pressure.attackChecks}/3 nesta rodada` },
-    { visible: pressure.hasDefenseCheck, source: "defense", label: "Pressure Defesa", icon: "shield-alt",
-      available: pressure.canDefend, title: `Ao ser alvo de um ataque · ${pressure.defenseChecks}/2 nesta rodada` }
-  ].filter(action => action.visible);
   const budget = standardActionBudget(actor);
-  const chaos = uses093(actor.system) && chaosDieView093(actor);
   const threshold = [["critical", "Crítico"], ["injured", "Ferido"], ["bruised", "Machucado"]]
     .find(([key]) => actor.system.thresholds?.[key]?.crossed)?.[1] || "Saudável";
   const pendingActions = safeCall(() => getPendingActions(actor), [], "pending actions");
@@ -539,7 +532,7 @@ function hudContent(actor, token) {
       <div class="dbu-hud-allies-list">${allies}</div>
     </aside>`:""}
 
-    <div class="dbu-hud-dock${pressureActions.length ? " dbua-pressure-dock" : ""}" data-dbu-hud-region="dock">
+    <div class="dbu-hud-dock" data-dbu-hud-region="dock">
       ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,query:state.query,type:state.type,selected:state.hudSelected,favorites:favoriteIds,pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
         if (entry.id === "aura" && uses093(actor.system)) return false;
         if (entry.id === "defend") return pendingActions.some(row => row.type === "defense");
@@ -569,14 +562,6 @@ function hudContent(actor, token) {
       <div class="dbua-v2-dock-row${tabs.length ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
         ${tabs.length ? `<div class="dbua-v2-dock-tabs">${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}</div>` : ""}
         <div class="dbua-v2-dock-tools">
-        ${pressureActions.length ? `<div class="dbua-racial-tools" role="group" aria-label="Demonic Pressure"><strong>Pressure</strong>
-          ${pressureActions.map(action => `<button type="button" class="dbua-v2-utility" data-dbu-hud-action="hud-pressure-${action.source}"
-            aria-label="${action.label}" title="${action.title}" ${action.available ? "" : "disabled"}><i class="fas fa-${action.icon}" aria-hidden="true"></i>
-            ${action.source === "attack" ? `Ataque ${pressure.attackChecks}/3` : `Defesa ${pressure.defenseChecks}/2`}</button>`).join("")}</div>` : ""}
-        ${chaos ? `<div class="dbua-racial-tools" role="group" aria-label="Chaos Die"><strong>Chaos Die</strong>
-          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="chaos-opening" ${chaos.canRoll ? "" : "disabled"}>Rolar</button>
-          ${chaos.canReroll ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="chaos-reroll">Rerrolar</button>' : ""}
-          ${chaos.extras.length ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="chaos-extra">Extra</button>' : ""}</div>` : ""}
         ${turnRequest(actor, token) ? '<button type="button" class="dbua-v2-utility" data-dbu-hud-action="skip-turn" title="Pular turno" aria-label="Pular turno"><i class="fas fa-forward-step"></i></button>' : ""}
         <button type="button" class="dbua-v2-utility" data-dbu-hud-action="spend-ki" title="Gastar Ki" aria-label="Gastar Ki">
           <i class="fas fa-bolt" aria-hidden="true"></i> Gastar Ki
@@ -707,10 +692,11 @@ async function dispatchHudAction(button, actor, token) {
     if (!result.ok) ui.notifications.warn(result.reason);
     return;
   }
-  if (action === "chaos-opening" || action === "chaos-reroll") return rollChaosDie093(actor, game.combat, action === "chaos-opening" ? "opening" : "reroll");
-  if (action === "chaos-extra") return promptChaosDieExtra093(actor);
-  if (action === "hud-pressure-attack") return promptPressureCheck093(actor, "attack");
-  if (action === "hud-pressure-defense") return promptPressureCheck093(actor, "defense");
+  if (action === "racial-use" && canControl(actor) && uses093(actor.system)) {
+    const resource = hudRacialResources(actor).find(row => row.id === button.dataset.hudId);
+    if (resource?.enabled) return resource.run();
+    return ui.notifications.warn("Recurso racial indisponível.");
+  }
   if (action === "hud-allies-detach" || action === "hud-allies-attach") {
     await saveHudPreferences({ combatHudAlliesIndependent: action === "hud-allies-detach" });
     return renderCombatHud();
