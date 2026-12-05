@@ -181,7 +181,7 @@ test('HUD preferences migrate client settings and save visible tabs per user', a
 
   const system = { rulesVersion: '0.9.3', adversary: { enabled: true, category: 'standard' } };
   globalThis.Dialog = { wait: async dialog => {
-    assert.match(dialog.content, /dbu-hud-pref-tab-standard" type="checkbox" checked/);
+    assert.match(dialog.content, /dbu-hud-pref-tab-actions" type="checkbox" checked/);
     assert.doesNotMatch(dialog.content, /dbu-hud-pref-tab-special" type="checkbox" checked/);
     return dialog.buttons.save.callback({ find: selector => ({
       prop: () => ['#dbu-hud-pref-enabled', '#dbu-hud-pref-tab-special', '#dbu-hud-pref-special-absorb'].includes(selector),
@@ -207,7 +207,7 @@ test('HUD preferences migrate client settings and save visible tabs per user', a
   await openCombatHudPreferences();
   assert.deepEqual(hiddenTabs(), { special: true });
   assert.deepEqual(hudTabsForActor(system, hiddenTabs()).map(tab => tab.id),
-    ['standard', 'counter', 'instant', 'favorites', 'rules', 'unique', 'resources', 'adventure', 'villain']);
+    ['actions', 'favorites', 'rules', 'unique', 'resources', 'adventure', 'villain']);
 });
 
 test('Adventure lists universal maneuvers and checks individual specialties and effective abilities', () => {
@@ -334,4 +334,16 @@ test('the resources panel opens the native Saiyan allocation only for Born for B
   assert.equal(row.run(), 'HUD');
   actor.system.battleBorn = { strike: 2, dodge: 2, wound: 2 };
   assert.match(hudV2Panel({ tab: 'resources', actor }), /data-hud-id="battle-born"\s+disabled/);
+});
+
+test('the Actions tab combines categories and supports type filtering and accentless searches', () => {
+  const render = options => hudV2Panel({ tab: 'actions', ...options });
+  for (const [type, id] of [['Padrão','attack'], ['Counter','defend'], ['Instant','surge']]) {
+    assert.match(render({ type }), new RegExp('data-hud-id="' + id + '"'));
+    assert.match(render({ query: type.normalize('NFD').replace(/\p{M}/gu, '') }), new RegExp('data-hud-id="' + id + '"'));
+  }
+  assert.doesNotMatch(render({ type: 'Counter' }), /data-hud-id="attack"/);
+  assert.doesNotMatch(render({ type: 'Instant', query: 'surge', available: () => false }), /data-hud-action="hud-run"/);
+  assert.match(hudV2Tabs('actions', 2), /AÇÕES<\/span><b>2<\/b>/);
+  assert.equal(hudTabsForActor({}, {standard:true, counter:true, instant:true}).some(tab => tab.id === 'actions'), false);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.93] — Aba Ações
+
+- Padrão, Counter e Instant ficam na mesma aba, com busca, filtro por tipo e indicador de pendências.
+
 ## [1.0.12-rules093-alpha.92] — Recursos raciais no HUD
 
 - A aba Recursos reúne controles raciais da ficha. As abas ganham espaço para exibir Habilidades Únicas por inteiro.

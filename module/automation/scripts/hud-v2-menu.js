@@ -6,10 +6,9 @@ import { applyCatalogDescriptions } from "../../rules/catalog-descriptions.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { prepareCharacterTalents, prepareCharacterTraits } from "../../sheets/character-data.mjs";
 
+const actionTypes = { standard: "Padrão", counter: "Counter", instant: "Instant" };
 export const HUD_V2_TABS=[
-  {id:"standard",label:"PADRÃO",icon:"fas fa-fist-raised"},
-  {id:"counter",label:"COUNTER",icon:"fas fa-shield-alt"},
-  {id:"instant",label:"INSTANT",icon:"fas fa-bolt"},
+  {id:"actions",label:"AÇÕES",icon:"fas fa-fist-raised"},
   {id:"favorites",label:"FAVORITOS",icon:"fas fa-star"},
   {id:"rules",label:"TRAÇOS E TALENTOS",icon:"fas fa-book-open"},
   {id:"unique",label:"HABILIDADES ÚNICAS",icon:"fas fa-gem"}
@@ -22,6 +21,7 @@ export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, resourcesTab, adventureTab, spec
 export const DEFAULT_HIDDEN_HUD_TABS = { special: true };
 
 export function hudTabHidden(id, hiddenTabs) {
+  if (id === "actions" && hiddenTabs?.actions == null) return Object.keys(actionTypes).every(key => hiddenTabs?.[key] === true);
   return hiddenTabs?.[id] ?? DEFAULT_HIDDEN_HUD_TABS[id] ?? false;
 }
 const villainActions = [
@@ -68,6 +68,7 @@ export const HUD_V2_ACTIONS=[
 const byId=new Map(HUD_V2_ACTIONS.map(x=>[x.id,x]));
 export const hudV2Action=id=>byId.get(String(id||""))||null;
 export function hudV2Actions(tab,favorites=[]){
+  if(tab==="actions")return HUD_V2_ACTIONS;
   if(tab==="favorites")return favorites.map(id=>byId.get(id)).filter(Boolean);
   return HUD_V2_ACTIONS.filter(a=>a.tab===tab);
 }
@@ -188,10 +189,10 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
     : tab === "favorites" ? favorites.map(key => hudV2Action(key) || references.find(entry => entry.favoriteKey === key))
       .filter(entry => entry && (entry.source || available(entry))) : hudV2Actions(tab, favorites).filter(available);
   const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const actionType = entry => entry.source ? entry.cost.split(" · ")[0] : HUD_V2_TABS.find(tab => tab.id === entry.tab)?.label;
-  const types = [...new Set(catalog.map(actionType))];
+  const actionType = entry => entry.source ? entry.cost.split(" · ")[0] : actionTypes[entry.tab];
+  const types = tab === "actions" ? Object.values(actionTypes) : [...new Set(catalog.map(actionType))];
   const actions = catalog.filter(entry => (!type || actionType(entry) === type)
-    && normalize([entry.label, entry.cost, entry.detail].join(" ")).includes(normalize(query.trim())));
+    && normalize([actionType(entry), entry.tab, entry.label, entry.cost, entry.detail].join(" ")).includes(normalize(query.trim())));
   if (reference) actions.sort((a,b) => Number(favorites.includes(b.favoriteKey)) - Number(favorites.includes(a.favoriteKey)));
   const active=actions.find(x=>x.id===selected)||actions[0]||null;
   const name = reference?.name ?? (HUD_V2_TABS.find(x => x.id === tab)?.label || "");
@@ -200,23 +201,22 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
     const favorite=favorites.includes(a.favoriteKey || a.id);
     return `<div class="dbua-v2-entry${current?" selected":""}">
       <button type="button" class="dbua-v2-action-choice" data-dbu-hud-action="hud-select" data-hud-id="${esc(a.id)}" aria-pressed="${current}">
-        <i class="${esc(a.icon)}"></i><span><b>${esc(a.label)}</b><small>${esc(a.cost)}</small></span>
+        <i class="${esc(a.icon)}"></i><span><b>${esc(a.label)}</b><small>${tab === "actions" ? esc(actionType(a)) + " · " : ""}${esc(a.cost)}</small></span>
       </button>
       <button type="button" class="dbua-v2-star${favorite?" on":""}" data-dbu-hud-action="hud-favorite" data-hud-id="${esc(a.favoriteKey || a.id)}" aria-pressed="${favorite}"
        aria-label="${favorite?"Remover dos":"Adicionar aos"} favoritos">${favorite?"★":"☆"}</button>
     </div>`;
   }).join("");
   return `<section class="dbua-v2-panel${reference ? " dbua-v2-reference-panel" : ""}" aria-label="${esc(name)}" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="${esc(tab)}">
-    <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} de ${catalog.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="counter"&&pending?` · ${pending} pendência(s)`:""}</span>
+    <div class="dbua-v2-panel-head"><strong>${esc(name)}</strong><span>${actions.length} de ${catalog.length} opções${tab==="special" ? " · exigem desbloqueio" : ""}${tab==="actions"&&pending?` · ${pending} pendência(s)`:""}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" title="Fechar menu"><i class="fas fa-times"></i></button></div>
     <div class="dbua-menu-search"><input type="search" data-hud-search value="${esc(query)}" aria-label="Buscar manobra" placeholder="Buscar manobra…">
       <select data-hud-type aria-label="Filtrar por tipo"><option value="">Todos os tipos</option>${types.map(value => `<option value="${esc(value)}" ${value === type ? "selected" : ""}>${esc(value)}</option>`).join("")}</select></div>
     <div class="dbua-v2-panel-body">
-      <div class="dbua-v2-list">${items || (query || type ? '<div class="dbua-v2-empty">Nenhuma manobra corresponde ao filtro.</div>' : reference ? '<div class="dbua-v2-empty">Nenhuma manobra visível. Confira as preferências do HUD.</div>' : '<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>')}</div>
+      <div class="dbua-v2-list">${items || (query || type ? '<div class="dbua-v2-empty">Nenhuma manobra corresponde ao filtro.</div>' : tab === "actions" ? '<div class="dbua-v2-empty">Nenhuma ação disponível.</div>' : reference ? '<div class="dbua-v2-empty">Nenhuma manobra visível. Confira as preferências do HUD.</div>' : '<div class="dbua-v2-empty">Nenhum favorito. Marque ☆ em outra aba.</div>')}</div>
       <aside class="dbua-v2-detail" data-hud-scroll-item="${esc(active?.id)}"${active?.source ? ' aria-live="polite" data-dbu-share-scope' : ""}>${active?`
         <div class="dbua-v2-detail-heading"><i class="${esc(active.icon)}"></i><div><b>${esc(active.label)}</b>
-        <small>${esc(active.mode)} · <span${active?.source ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div>
-        </div>
+        <small>${esc(active.mode)} · <span${active?.source ? " data-dbu-share-text" : ""}>${esc(active.cost)}</span></small></div></div>
         <p${active?.source ? " data-dbu-share-text" : ""}>${esc(active.detail)}</p>
         ${active?.source ? `${ruleShareButton(active.label).replace('</button>',' Enviar ao chat</button>')} <a data-dbu-share-source href="${esc(active.source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : `<button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="${esc(active.id)}">
         <i class="fas fa-play"></i> ${active.mode==="assistida"?"ABRIR RESOLUÇÃO":"EXECUTAR / ABRIR"}</button>`}`:
@@ -225,7 +225,7 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
   </section>`;
 }
 export function hudV2Tabs(activeTab,pending=0,tabs=HUD_V2_TABS){
-  return tabs.map((t,index)=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="counter"&&pending?" attention":""}"
+  return tabs.map((t,index)=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="actions"&&pending?" attention":""}"
     data-dbu-hud-action="hud-tab" title="${esc(t.label)} (${index+1})" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
-    <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.id === "unique" ? "HABILIDADES<br>ÚNICAS" : t.label}</span>${t.id==="counter"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
+    <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.id === "unique" ? "HABILIDADES<br>ÚNICAS" : t.label}</span>${t.id==="actions"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
 }
