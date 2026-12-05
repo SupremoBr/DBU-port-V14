@@ -433,8 +433,7 @@
 .dbua-hud-v2 .dbua-v2-dock-tabs button span { min-width: 0; overflow-wrap: anywhere; }
 @container dbu-dock (max-width: 620px) {
   .dbua-hud-v2 .dbua-v2-dock-row { grid-template-columns: minmax(0, 1fr); }
-  .dbua-hud-v2 .dbua-v2-dock-tools { justify-content: center; }
-}
+  }
 
 .dbua-hud-v2 .dbua-v2-tab.active,
 .dbua-hud-v2 .dbua-v2-execute {
@@ -531,7 +530,6 @@
 }
 .dbua-dock-status b { color: #77ddf5; }
 .dbua-dock-status button { width: auto; color: inherit; background: #21364a; }
-.dbua-hud-v2 .dbua-v2-dock-tools { justify-content: center; }
 .dbua-v2-dock-footer {
   display: flex;
   flex-wrap: wrap;
@@ -554,6 +552,7 @@
 
 .dbua-v2-dock-footer .dbua-v2-dock-tools {
   flex: 1 1 auto;
+  justify-content: flex-end;
 }
 .dbua-hud-v2 .dbua-v2-dock-row button { width: auto; min-height: 34px; padding-inline: 7px; }
 .dbua-hud-v2 .dbua-racial-tools { gap: 4px; border-color: #79516f; }

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.100] — Atalhos do HUD
+
+- Os atalhos da barra inferior ficam alinhados à direita.
+
 ## [1.0.12-rules093-alpha.99] — Condições no HUD
 
 - O botão Condição permite aplicar uma condição da ficha ao personagem selecionado.
