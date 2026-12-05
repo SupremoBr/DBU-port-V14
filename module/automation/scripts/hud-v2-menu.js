@@ -17,7 +17,8 @@ const specialTab = { id: "special", label: "ESPECIAIS", icon: "fas fa-bookmark" 
 const villainTab = { id: "villain", label: "VILÃS", icon: "fas fa-skull-crossbones" };
 const resourcesTab = { id: "resources", label: "RECURSOS", icon: "fas fa-fire" };
 const adventureTab = { id: "adventure", label: "AVENTURA", icon: "fas fa-compass" };
-export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, resourcesTab, adventureTab, specialTab, villainTab];
+const gmTab = { id: "gm-panel", label: "MESTRE", icon: "fas fa-user-shield", gmOnly: true };
+export const HUD_TAB_OPTIONS = [...HUD_V2_TABS, resourcesTab, adventureTab, specialTab, villainTab, gmTab];
 export const DEFAULT_HIDDEN_HUD_TABS = { special: true };
 
 export function hudTabHidden(id, hiddenTabs) {
@@ -46,6 +47,7 @@ export function hudTabsForActor(system, hiddenTabs) {
     tabs.push(resourcesTab, adventureTab, specialTab);
     if (system.adversary?.enabled && system.adversary.category !== "mook") tabs.push(villainTab);
   }
+  if (globalThis.game?.user?.isGM) tabs.push(gmTab);
   return tabs.filter(tab => !hudTabHidden(tab.id, hiddenTabs));
 }
 export const HUD_V2_ACTIONS=[
@@ -226,6 +228,6 @@ export function hudV2Panel({tab,actor,selected,favorites=[],pending=0,available=
 }
 export function hudV2Tabs(activeTab,pending=0,tabs=HUD_V2_TABS){
   return tabs.map((t,index)=>`<button type="button" class="dbua-v2-tab${activeTab===t.id?" active":""}${t.id==="actions"&&pending?" attention":""}"
-    data-dbu-hud-action="hud-tab" title="${esc(t.label)} (${index+1})" data-hud-tab="${t.id}" aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel" aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
+    data-dbu-hud-action="hud-tab" title="${esc(t.label)} (${index+1})" data-hud-tab="${t.id}" ${t.gmOnly ? 'aria-haspopup="dialog"' : `aria-expanded="${activeTab===t.id}" aria-controls="dbua-v2-action-panel"`} aria-label="${t.id === "special" ? "Manobras especiais" : t.label}">
     <i class="${t.icon}" aria-hidden="true"></i><span>${t.id === "rules" ? "TRAÇOS E<br>TALENTOS" : t.id === "unique" ? "HABILIDADES<br>ÚNICAS" : t.label}</span>${t.id==="actions"&&pending?`<b>${pending}</b>`:""}</button>`).join("");
 }

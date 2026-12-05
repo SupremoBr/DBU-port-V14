@@ -111,3 +111,30 @@ test('Treinar registers a rulebook training bonus and its description without ch
   assert.match(record.effect, /\+3\(bT\) em Boosted Speed/);
   assert.equal(record.duration, 'Próximo combate');
 });
+
+test('Rest and Take a Breather recover from current maxima and cap gains', async () => {
+  const { runAdventureActivity } = await import('../module/sheets/character/adventure.mjs');
+  const updates = [];
+  const actor = {
+    uuid: 'Actor.rest',
+    system: { rulesVersion: '0.9.3', lifePoints: { value: 3, max: 17 }, kiPool: { value: 20, max: 21 } },
+    update: async changes => updates.push(changes)
+  };
+  const sheet = { actor, isEditable: true };
+  globalThis.game = {};
+  globalThis.ChatMessage = { create: async () => {}, getSpeaker: () => ({}) };
+  globalThis.Dialog = { confirm: async () => true };
+  await runAdventureActivity(sheet, 'rest');
+  await runAdventureActivity(sheet, 'breather');
+  assert.deepEqual(updates, [
+    { 'system.lifePoints.value': 11, 'system.kiPool.value': 21 },
+    { 'system.lifePoints.value': 4, 'system.kiPool.value': 21 }
+  ]);
+  globalThis.ui = { notifications: { warn() {} } };
+  globalThis.Dialog.confirm = async () => {
+    game.combat = { started: true, combatants: [{ actor }] };
+    return true;
+  };
+  await runAdventureActivity(sheet, 'rest');
+  assert.equal(updates.length, 2);
+});

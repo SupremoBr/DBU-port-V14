@@ -1,3 +1,4 @@
+import { openGmPanel } from "./gm-panel.js";
 import { hudRacialResources } from "./hud-racial-resources.js";
 import { adventureActionsForHud, runAdventureActivity } from "../../sheets/character/adventure.mjs";
 import { invalidateHudRegion, refreshHudRegions, rememberHudRegions } from "./hud-render-state.js";
@@ -653,6 +654,7 @@ async function dispatchHudAction(button, actor, token) {
   if (action === "hud-tab") {
     const tab=String(button.dataset.hudTab||"");
     if (!hudTabsForActor(actor.system, setting(HUD_TABS_SETTING)).some(entry => entry.id === tab)) return;
+    if (tab === "gm-panel") return openGmPanel({ toggle: false });
     state.hudTab=state.hudTab===tab?null:tab;
     state.hudSelected=null;
     state.query = state.type = "";
@@ -1117,6 +1119,7 @@ export async function openCombatHudPreferences() {
     ["bottom-right", "Inferior direita"]
   ].map(([value, label]) => `<option value="${value}" ${selected === value ? "selected" : ""}>${label}</option>`).join("");
 
+  const visibleTabOptions = HUD_TAB_OPTIONS.filter(tab => !tab.gmOnly || game.user?.isGM);
   const result = await Dialog.wait({
     title: "DBU HUD — Preferências",
     content: `<div class="dbu-auto-window dbu-hud-preferences">
@@ -1127,7 +1130,7 @@ export async function openCombatHudPreferences() {
       </div></div>
 
       <div class="dbu-auto-section"><div class="dbu-auto-section-title"><span>Abas visíveis</span></div><div class="dbu-auto-section-body dbu-hud-pref-offsets">
-        ${HUD_TAB_OPTIONS.map(tab => `<div class="form-group"><label><input id="dbu-hud-pref-tab-${tab.id}" type="checkbox" ${hudTabHidden(tab.id, hiddenTabs) ? "" : "checked"}> ${tab.label}</label></div>`).join("")}
+        ${visibleTabOptions.map(tab => `<div class="form-group"><label><input id="dbu-hud-pref-tab-${tab.id}" type="checkbox" ${hudTabHidden(tab.id, hiddenTabs) ? "" : "checked"}> ${tab.label}</label></div>`).join("")}
       </div></div>
 
       <details class="dbu-auto-section dbu-hud-pref-special">
@@ -1189,7 +1192,7 @@ export async function openCombatHudPreferences() {
           enabled: !!html.find("#dbu-hud-pref-enabled").prop("checked"),
           autoOpen: !!html.find("#dbu-hud-pref-auto").prop("checked"),
           hideHotbar: !!html.find("#dbu-hud-pref-hotbar").prop("checked"),
-          hiddenTabs: Object.fromEntries(HUD_TAB_OPTIONS.map(tab => [
+          hiddenTabs: Object.fromEntries(visibleTabOptions.map(tab => [
             tab.id, !html.find(`#dbu-hud-pref-tab-${tab.id}`).prop("checked")
           ])),
           hiddenSpecial: Object.fromEntries(specialManeuvers093

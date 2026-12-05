@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.97] — Descanso e Painel do Mestre no HUD
+
+- Rest e Take a Breather recuperam LP e KP após confirmação. A aba Mestre abre o painel existente para o GM.
+
 ## [1.0.12-rules093-alpha.96] — Alinhamento da barra do HUD
 
 - Limiar e Karma ficam junto dos atalhos do HUD. As abas que passam para a próxima fileira ficam centralizadas.

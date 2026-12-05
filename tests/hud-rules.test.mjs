@@ -347,3 +347,11 @@ test('the Actions tab combines categories and supports type filtering and accent
   assert.match(hudV2Tabs('actions', 2), /AÇÕES<\/span><b>2<\/b>/);
   assert.equal(hudTabsForActor({}, {standard:true, counter:true, instant:true}).some(tab => tab.id === 'actions'), false);
 });
+
+test('only the GM sees the direct link to the GM panel', () => {
+  globalThis.game = { user: { isGM: false } };
+  const tabs = () => hudTabsForActor({ rulesVersion: '0.9.3' });
+  assert.doesNotMatch(hudV2Tabs(null, 0, tabs()), /gm-panel/);
+  game.user.isGM = true;
+  assert.match(hudV2Tabs(null, 0, tabs()), /data-hud-tab="gm-panel" aria-haspopup="dialog"/);
+});

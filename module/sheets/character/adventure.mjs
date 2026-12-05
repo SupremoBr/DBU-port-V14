@@ -1,4 +1,4 @@
-import { adventureManeuvers093 } from "../../rules/adventure-maneuvers-v093.mjs";
+import { adventureManeuvers093, adventureRestActions } from "../../rules/adventure-maneuvers-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { inCombat093 } from "../../rules/actions-v093.mjs";
 import { acceleratedCraft093, cookingTargets, craftingCost093, craftTargets, trainingBonuses093 } from "../../rules/adventure-v093.mjs";
@@ -233,6 +233,32 @@ async function train(sheet) {
   await sheet.actor.update({ "system.rules093State.adventureTraining": [...history, result] });
 }
 
+async function recoverFromRest(sheet, action) {
+  const actor = sheet.actor;
+  const confirmed = await Dialog.confirm({
+    title: action.name,
+    content: `<p>${action.description}</p>
+      <p>Confirme após completar ${action.time} de descanso. Limite de um uso por sessão de aventura.</p>`,
+    defaultYes: false
+  });
+  if (!confirmed || !sheet.isEditable || !canUse(sheet)) return;
+  const updates = {};
+  const gains = [];
+  for (const [key, label] of [["lifePoints", "LP"], ["kiPool", "KP"]]) {
+    const pool = actor.system[key];
+    if (!Number.isFinite(pool?.max) || !Number.isFinite(pool.value)) continue;
+    const gain = Math.max(0, Math.min(pool.max - pool.value, Math.floor(pool.max / action.divisor)));
+    if (gain > 0) updates[`system.${key}.value`] = pool.value + gain;
+    gains.push(`${gain} ${label}`);
+  }
+  if (!Object.keys(updates).length) return ui.notifications.info("Nenhum LP ou KP a recuperar.");
+  await actor.update(updates);
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<p><strong>${action.name}</strong> · Recuperou ${gains.join(" e ")}.</p>`
+  });
+}
+
 function canUse(sheet) {
   if (inCombat093(sheet.actor)) {
     ui.notifications.warn("Esta atividade está disponível fora de combate.");
@@ -242,7 +268,11 @@ function canUse(sheet) {
 }
 
 const running = new WeakSet();
-const activities = { cook, craft, train };
+const activities = {
+  cook, craft, train,
+  breather: sheet => recoverFromRest(sheet, adventureRestActions.breather),
+  rest: sheet => recoverFromRest(sheet, adventureRestActions.rest)
+};
 
 export function adventureActionsForHud(actor) {
   if (!uses093(actor?.system) || inCombat093(actor)) return [];

@@ -7,9 +7,13 @@ function maneuver(id, name, time, limit, description, skill, specialty) {
   return { id, name, time, limit, description, skill, specialty, source: adventureSource };
 }
 
+export const adventureRestActions = {
+  breather: { ...maneuver("breather", "Take a Breather", "1 hora", once, "Recupere 1/10 dos seus LP e KP máximos."), divisor: 10, activity: true },
+  rest: { ...maneuver("rest", "Rest", "8 horas", once, "Recupere metade dos seus LP e KP máximos."), divisor: 2, activity: true }
+};
+
 const maneuvers = [
-  maneuver("breather", "Take a Breather", "1 hora", once, "Recupere 1/10 dos seus LP e KP máximos."),
-  maneuver("rest", "Rest", "8 horas", once, "Recupere metade dos seus LP e KP máximos."),
+  ...Object.values(adventureRestActions),
   maneuver("stretch", "Stretch", "2 minutos", once, "Se entrar em combate na próxima hora, ganhe +1(T) nas rolagens de combate durante as três primeiras rodadas.", "acrobatics"),
   maneuver("pickpocket", "Pickpocket", "1 minuto", unlimited, "Dispute Thievery contra Perception ou Thievery para pegar um Basic Item. Cada tentativa contra o mesmo alvo na sessão dá −3 às próximas disputas contra ele.", "sleight_of_hand"),
   maneuver("obscure", "Obscure", "Sem custo de tempo", unlimited, "Dispute Stealth contra Perception dos presentes e de quem encontrar depois. Quem falhar ignora sua presença, o que pode permitir surpresa ou deixar você entrar mais tarde no combate.", "stealth"),
