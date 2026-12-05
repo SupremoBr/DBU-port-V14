@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.95] — Janela de Clash rápido
+
+- O formulário alinha os campos e ajusta a altura ao escolher um tipo de Clash.
+
 ## [1.0.12-rules093-alpha.94] — Posição dos indicadores do HUD
 
 - A linha com Limiar, Karma e os indicadores de combate aparece abaixo dos botões do HUD.

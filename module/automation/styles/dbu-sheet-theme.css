@@ -171,6 +171,27 @@
   inline-size: 100%;
 }
 
+.dbua-hud-clash-dialog {
+  /* Allow the legacy dialog to grow when a conditional field appears. */
+  height: auto !important;
+  max-inline-size: calc(100vw - 16px);
+  max-block-size: calc(100dvh - 48px);
+}
+
+.dbua-hud-clash-dialog .window-header {
+  flex-shrink: 0;
+}
+
+.dbua-hud-clash-fields {
+  display: grid;
+  gap: 10px;
+  padding: 4px 4px 10px;
+}
+
+.dbua-hud-clash-dialog .dbua-dialog-field[hidden] {
+  display: none;
+}
+
 .dbu-attack-dialog-body .dbu-called-shot {
   margin-block: 0 10px;
 }

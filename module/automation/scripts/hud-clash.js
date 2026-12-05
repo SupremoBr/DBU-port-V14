@@ -19,20 +19,20 @@ export async function rollHudClash(actor, token) {
   const esc = foundry.utils.escapeHTML;
   const chosen = await Dialog.wait({
     title: "Clash rápido",
-    content: `<div class="dbua-sheet-content">
-      <div class="form-group"><label for="dbua-clash-kind">Tipo de Clash</label><select id="dbua-clash-kind">
+    content: `<div class="dbua-hud-clash-fields">
+      <div class="dbua-dialog-field"><label for="dbua-clash-kind">Tipo de Clash</label><select id="dbua-clash-kind">
         <option value="might">Might Clash</option>
         ${skills.length ? '<option value="skill">Clash de Perícia</option>' : ""}
         <option value="save">Clash de Saving Throw</option>
         <option value="manual">Clash manual</option>
       </select></div>
-      <div data-clash-choice="skill" hidden><div class="form-group"><label for="dbua-clash-skill">Perícia</label>
+      <div class="dbua-dialog-field" data-clash-choice="skill" hidden><label for="dbua-clash-skill">Perícia</label>
         <select id="dbua-clash-skill">${skills.map((skill, index) => `<option value="${index}">${esc(skill.label)}</option>`).join("")}</select>
-      </div></div>
-      <div data-clash-choice="save" hidden><div class="form-group"><label for="dbua-clash-save">Saving Throw</label>
+      </div>
+      <div class="dbua-dialog-field" data-clash-choice="save" hidden><label for="dbua-clash-save">Saving Throw</label>
         <select id="dbua-clash-save">${Object.entries(saves).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select>
-      </div></div>
-      <div class="form-group"><label for="dbua-clash-bonus">Ajuste extra</label>
+      </div>
+      <div class="dbua-dialog-field"><label for="dbua-clash-bonus">Ajuste extra</label>
         <input type="number" step="1" id="dbua-clash-bonus" value="0" min="-999" max="999"></div>
     </div>`,
     buttons: {
@@ -53,7 +53,7 @@ export async function rollHudClash(actor, token) {
       kind.on("change", refresh);
       refresh();
     }
-  }, { width: 410 });
+  }, { width: 410, height: "auto", classes: ["dbua-hud-clash-dialog"] });
   if (!chosen) return;
   const { kind, skill, save } = chosen;
   const extra = Number.isFinite(chosen.extra) ? Math.trunc(Math.max(-999, Math.min(999, chosen.extra))) : 0;
