@@ -1,8 +1,12 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.104] — Referências do cálculo de Ki
+
+- A documentação cita as fontes oficiais da fórmula de Ki e da concessão de Weapon Assisted.
+
 ## [1.0.12-rules093-alpha.103] — Vantagens gratuitas em Técnicas Assinatura
 
-- Pela regra da campanha, ranks marcados como grátis ficam fora do custo de TP e da base de cálculo de Ki da técnica.
+- Ranks marcados como grátis ficam fora do custo de TP e da base de cálculo de Ki da técnica.
 
 ## [1.0.12-rules093-alpha.102] — Criação de personagens
 
