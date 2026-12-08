@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.103] — Vantagens gratuitas em Técnicas Assinatura
+
+- Pela regra da campanha, ranks marcados como grátis ficam fora do custo de TP e da base de cálculo de Ki da técnica.
+
 ## [1.0.12-rules093-alpha.102] — Criação de personagens
 
 - Personagens novos entram na 0.9.3 pelo próprio fluxo de criação. Ao abrir o mundo, o GM converte fichas legadas que ficaram de fora e guarda seus dados anteriores.

@@ -28,17 +28,19 @@ test('the actual sheet selects the reviewed Ultimate cost only for migrated acto
   assert.equal(techniquesMethods._calcTechTPCost.call(old, { type: 'ultimate' }), 14);
 });
 
-test('Granted ranks consume no cap; TP credits reduce expenditure while Ki uses nominal cost', () => {
+test('Granted ranks reduce both TP and Ki while general credits only reduce TP spent', () => {
   const system = { rulesVersion: '0.9.3', baseTier: 1 };
   const beam = { foundation: 'Energy', profile: 'Beam', advantages: [
     { name: 'Accurate', ranks: 2, freeRanks: 1, tpCost: 8 }
   ], freeTP: 3 };
   assert.equal(techniquePointCost(beam), 8);
-  assert.equal(techniquePointCost(beam, { includeFreeTP: false }), 16);
+  assert.equal(techniquePointCost(beam, { includeFreeTP: false }), 11);
   assert.equal(techniquePointCost({ ...beam, freeTP: 100 }), 0);
-  assert.equal(techniqueKiCost093(beam, { system }).finalKP, techniqueKiCost093({
+  assert.equal(techniqueKiCost093(beam, { system }).finalKP, 11);
+  assert.equal(techniqueKiCost093({ ...beam, freeTP: 0 }, { system }).finalKP, 11);
+  assert.equal(techniqueKiCost093({
     ...beam, freeTP: 0, advantages: [{ ...beam.advantages[0], freeRanks: 0 }]
-  }, { system }).finalKP);
+  }, { system }).finalKP, 12);
   const oversized = { ...beam, freeTP: 25, advantages: [
     { name: 'Accurate', ranks: 3, freeRanks: 3, tpCost: 15 },
     { name: 'Power Shot', ranks: 3, freeRanks: 3, tpCost: 18 }
@@ -54,6 +56,22 @@ test('Granted ranks consume no cap; TP credits reduce expenditure while Ki uses 
     { name: 'Efficiency', ranks: 1 }
   ] }, { ...system, tier: 3 }), 4);
 });
+test('Weapon Assisted changes Ki only when its saved rank is granted', () => {
+  const system = { rulesVersion: '0.9.3', race: 'android', baseTier: 1, talents: ['weapon_specialist'] };
+  const technique = { foundation: 'Physical', profile: 'Pinpoint', advantages: [{ name: 'Homing', ranks: 1 }] };
+  const weaponAssisted = { name: 'Weapon Assisted', ranks: 1 };
+  technique.advantages.push(weaponAssisted);
+  assert.equal(techniquePointCost(technique), 16);
+  assert.equal(techniqueKiCost093(technique, { system }).finalKP, 8);
+  Object.assign(weaponAssisted, { freeRanks: 1, grantSource: 'Weapon Style' });
+  const copy = JSON.parse(JSON.stringify(structuredClone(technique)));
+  assert.equal(techniquePointCost(copy), 14);
+  assert.equal(techniqueKiCost093(copy, { system }).finalKP, 7);
+  assert.equal(validateTechnique093({ ...copy, isWeapon: true }, system).ok, true);
+  copy.advantages[1].freeRanks = 0;
+  assert.equal(techniqueKiCost093(copy, { system }).finalKP, 8);
+});
+
 test('racial creation facts include nineteen races, dual saves, new races and explicit attribute choices', () => {
   assert.equal(Object.keys(RACES_093).length, 19);
   assert.deepEqual(RACES_093.nekoMajin.saves, ['cognitive', 'morale']);

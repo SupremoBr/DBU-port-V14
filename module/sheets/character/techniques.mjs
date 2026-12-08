@@ -303,7 +303,8 @@ export const techniquesMethods = {
    * Signature Technique KP Cost (signature.txt:18-20, 162, 930):
    * profile base + ceil(fullTP/5), −4(T)/Efficiency rank, +4(T)/Inefficiency
    * rank, floored at the Profile's listed KP Cost (the Minimum Ki Cost).
-   * Free TP never lowers the KP Cost — it only reduces the TP the player pays.
+   * In 0.9.3, granted advantage ranks are excluded from the TP used for KP.
+   * General Free TP credits only reduce the TP the player pays.
    * Magical Flavor swaps in the chosen Energy Profile's KP cost/minimum.
    */
   _calcTechKP(tech) {

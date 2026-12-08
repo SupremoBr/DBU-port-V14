@@ -47,12 +47,10 @@ export function paidAdvantageTP093(row, profile) {
   return modifierPointCost(SIGNATURE_MODIFIERS_093.Advantages[row.name], paidRanks) ?? cost;
 }
 
-/** Return the amount spent or, with credits excluded, the nominal cost used for KP. */
+/** Granted advantage ranks cost no TP. Exclude general TP credits when deriving KP. */
 export function techniquePointCost(technique, { includeFreeTP = true } = {}) {
   const advantages = (technique.advantages || []).reduce((sum, row) =>
-    sum + (PROFILES_093[technique.profile]?.freeAdvantages?.includes(row.name)
-      ? paidAdvantageTP093(row, technique.profile)
-      : includeFreeTP ? paidAdvantageTP093(row) : signatureModifierTP093(row, 'Advantages')), 0);
+    sum + paidAdvantageTP093(row, technique.profile), 0);
   const disadvantages = (technique.disadvantages || []).reduce((sum, row) => sum + signatureModifierTP093(row, 'Disadvantages'), 0);
   const free = includeFreeTP ? Math.max(0, n(technique.freeTP)) : 0;
   const base = technique.profile === 'Simple' ? 4 : 8;
@@ -62,7 +60,7 @@ export function techniquePointCost(technique, { includeFreeTP = true } = {}) {
 }
 
 export function techniqueCapUsage093(technique) {
-  return techniquePointCost({ ...technique, freeTP: 0 });
+  return techniquePointCost(technique, { includeFreeTP: false });
 }
 
 /** Returned KP is in (T) units, matching the sheet's existing cost pipeline. */
