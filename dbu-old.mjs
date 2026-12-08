@@ -3,7 +3,7 @@ import { registerBattleRegions } from "./module/rules/region-environment-foundry
 import { openRoll, registerPrivateRolls } from "./module/automation/scripts/core/private-rolls.js";
 import { registerRacialRequests, installRulesSheet093 } from "./module/rules/sheet-v093.mjs";
 import { installRules093 } from "./module/rules/config-v093.mjs";
-import { migrateWorld093, convertActor093, exportRulesBackup, waitForRules093, SYSTEM_ID, MIGRATION_KEY } from "./module/rules/migration-v093.mjs";
+import { migrateWorld093, exportRulesBackup, waitForRules093, SYSTEM_ID, MIGRATION_KEY } from "./module/rules/migration-v093.mjs";
 import { onRenderChatMessage, registerSystemSheets } from "./module/helpers/foundry-compat.mjs";
 import { getCatalogById, getRacialCatalogIndex, invalidateCatalogIndex } from "./module/helpers/catalog-index.mjs";
 /**
@@ -183,14 +183,6 @@ Hooks.once("ready", () => {
     console.error("DBU | Rules migration", error);
     throw error;
   });
-});
-
-Hooks.on("preCreateActor", (actor, data) => {
-  if (actor.type !== "character" || data.system?.rulesVersion === "0.9.3") return;
-  if (data.system && Object.keys(data.system).length) {
-    const plan = convertActor093(data);
-    if (plan) actor.updateSource({ system: plan.system, [`flags.${SYSTEM_ID}.rules093ImportedOriginal`]: foundry.utils.deepClone(data), [`flags.${SYSTEM_ID}.rules093Review`]: { issues: plan.issues } });
-  } else actor.updateSource({ "system.rulesVersion": "0.9.3" });
 });
 
 /**

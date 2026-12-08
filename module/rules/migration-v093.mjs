@@ -1,7 +1,7 @@
 import { isAdversary093 } from "./adversaries-v093.mjs";
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { RACES_093, validateRacialAttributes } from './races-v093.mjs';
-import { validateTransformationStack, awakeningLimits, uses093 } from './v093.mjs';
+import { validateTransformationStack, awakeningLimits, RULES_VERSION, uses093 } from './v093.mjs';
 import { validateTechnique093, modifierPointCost } from './techniques-v093.mjs';
 
 export const SYSTEM_ID = 'DBU-MRR-OLD';
@@ -107,6 +107,19 @@ export function convertItem093(source) {
   return { system, issues, name };
 }
 
+export function prepareCharacterCreation093(source) {
+  if (uses093(source.system)) return null;
+  if (!Object.keys(source.system ?? {}).length) return { system: { rulesVersion: RULES_VERSION } };
+  const plan = convertActor093(source);
+  const flags = copy(source.flags || {});
+  flags[SYSTEM_ID] = {
+    ...flags[SYSTEM_ID],
+    rules093ImportedOriginal: flags[SYSTEM_ID]?.rules093ImportedOriginal ?? copy(source),
+    rules093Review: { issues: plan.issues }
+  };
+  return { system: plan.system, flags };
+}
+
 function primaryGM(game) { return game.users?.activeGM?.id === game.user?.id || (!game.users?.activeGM && game.users?.find(u => u.active && u.isGM)?.id === game.user?.id); }
 export function collectMigrationActors(game) {
   const actors = [...game.actors];
@@ -120,7 +133,15 @@ export function collectMigrationActors(game) {
 export async function migrateWorld093(game, { Journal = globalThis.JournalEntry } = {}) {
   if (!game.user?.isGM || !primaryGM(game)) return { skipped: 'primary-gm' };
   let state = game.settings.get(SYSTEM_ID, MIGRATION_KEY) || {};
-  if (state.complete) return state;
+  if (state.complete) {
+    // Characters created or imported after the original world migration still need conversion.
+    for (const actor of collectMigrationActors(game)) {
+      if (actor.type !== 'character' || uses093(actor.system)) continue;
+      const updates = prepareCharacterCreation093(actor.toObject(true));
+      if (updates) await actor.update(updates, { diff: false, recursive: false, dbuRulesMigration: true });
+    }
+    return state;
+  }
   let backup;
   if (state.backupId) {
     backup = game.journal.get(state.backupId);

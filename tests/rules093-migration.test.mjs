@@ -119,3 +119,19 @@ test('resume restores the report after a checkpoint write fails without converti
   assert.equal(state.reports.filter(report => report.uuid === f.actor.uuid).length, 1);
   assert.ok(state.converted.includes(f.actor.uuid));
 });
+
+test('the GM repairs a legacy character added after the migration completed', async () => {
+  const f = fixture();
+  await migrateWorld093(f.game, { Journal: f.Journal });
+  const source = oldActor();
+  source.system.rulesVersion = '0.9.2';
+  const late = doc(source, 'Actor.late', f.events);
+  f.game.actors.push(late);
+  await migrateWorld093(f.game, { Journal: f.Journal });
+  assert.equal(late.system.rulesVersion, '0.9.3');
+  assert.equal(late.system.lifePoints.value, 51);
+  assert.deepEqual(late.getFlag(SYSTEM_ID, 'rules093ImportedOriginal'), source);
+  const count = f.events.length;
+  await migrateWorld093(f.game, { Journal: f.Journal });
+  assert.equal(f.events.length, count);
+});

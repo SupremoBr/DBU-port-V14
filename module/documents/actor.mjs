@@ -1,3 +1,4 @@
+import { prepareCharacterCreation093 } from "../rules/migration-v093.mjs";
 import { effectiveCondition } from "../rules/attack-conditions-v093.mjs";
 import { actorRegionContext, applyRegionCombatStats } from "../rules/region-environment-v093.mjs";
 import { currentRegionEffects } from "../rules/region-environment-foundry.mjs";
@@ -48,6 +49,15 @@ import { applyBestialTraitBonuses } from "../racial-automation/bestial-traits.mj
 import { applyCyberneticTraitBonuses, getActiveCyberneticTraits, getCyberneticAttrBonus } from "../racial-automation/cybernetic-traits.mjs";
 
 export class DBUActor extends Actor {
+
+  /** @override */
+  async _preCreate(data, options, user) {
+    const allowed = await super._preCreate(data, options, user);
+    if (allowed === false || this.type !== "character") return allowed;
+    const changes = prepareCharacterCreation093(data);
+    if (changes) this.updateSource(changes);
+    return allowed;
+  }
 
   /** @override */
   async _preUpdate(changes, options, user) {

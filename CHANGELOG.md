@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.102] — Criação de personagens
+
+- Personagens novos entram na 0.9.3 pelo próprio fluxo de criação. Ao abrir o mundo, o GM converte fichas legadas que ficaram de fora e guarda seus dados anteriores.
+
 ## [1.0.12-rules093-alpha.101] — Texto nas janelas de manobras
 
 - As estrelas da janela de manobras e do HUD passam a usar a mesma lista de Favoritos por personagem.
