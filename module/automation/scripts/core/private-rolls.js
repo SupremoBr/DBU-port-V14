@@ -4,7 +4,7 @@ const scope = "DBU-MRR-OLD";
 const creating = new Map();
 const sealedFields = [
   "strikeTotal", "baseWoundTotal", "woundTotal", "strikeNatural", "woundNatural",
-  "strikeCritical", "woundCritical", "strikeBotch", "woundBotch", "pinpointInsight", "combination", "targetingAdjustment"
+  "strikeCritical", "woundCritical", "strikeBotch", "woundBotch", "pinpointInsight", "combination", "homing", "targetingAdjustment"
 ];
 
 function findJournal(userId) {

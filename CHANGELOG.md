@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.105] — Homing em Técnicas Assinatura
+
+- Em ataques sem área, Homing pode repetir Strike após um erro, até o número de ranks, com +1(T) acumulado por erro. As tentativas aparecem na carta do ataque.
+
 ## [1.0.12-rules093-alpha.104] — Referências do cálculo de Ki
 
 - A documentação cita as fontes oficiais da fórmula de Ki e da concessão de Weapon Assisted.

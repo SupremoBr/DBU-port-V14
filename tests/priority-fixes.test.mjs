@@ -13,14 +13,16 @@ test('a hidden attack keeps both rolls private and reveals United Attack damage 
     async createEmbeddedDocuments(_, [page]) { this.pages.set(page._id, page); return [{ id: page._id }]; } };
   globalThis.game = { journal: new Map([[journal.id, journal]]) };
   const attack = await sealRoll(journal, 'card', { strikeTotal: 10, baseWoundTotal: 9, woundTotal: 9,
-    strikeCritical: true }, { revealedHtml: '<b>10</b>' });
+    strikeCritical: true, homing: { ranks: 2, strikeFormula: "1d10+4" } }, { revealedHtml: '<b>10</b>' });
   assert.equal(attack.strikeTotal, undefined);
   assert.equal(attack.strikeCritical, undefined);
+  assert.equal(attack.homing, undefined);
   assert.throws(() => openRoll(attack, { id: 'card', author: { id: 'other' } }));
   attack.unitedAttackBonus = 3;
   const { reveal } = openRoll(attack, { id: 'card', author: { id: 'roller' } });
   assert.equal(reveal.revealedHtml, '<b>10</b>');
   assert.equal(attack.woundTotal, 12);
+  assert.deepEqual(attack.homing, { ranks: 2, strikeFormula: "1d10+4" });
   assert.equal(finishDefense(attack, { defenseType: 'dodge', total: 10 }, true).success, true);
   assert.equal(finishDefense(attack, { defenseType: 'crossCounter', total: 10 }, true).success, false);
   assert.equal(finishDefense(attack, { defenseType: 'powerFlare', total: 12 }, true).success, false);

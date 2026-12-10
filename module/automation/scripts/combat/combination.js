@@ -1,17 +1,8 @@
+import { rollScore } from "./roll-score.js";
+import { attackAfterHoming } from "./homing.js";
 import { rollBreakdown } from "../../../helpers/roll-breakdown.mjs";
-import { combinationDefenseScore, combinationWoundBonus, PROFILES_093, profileRoll093, rollLinked093 } from "../../../rules/profiles-v093.mjs";
+import { combinationDefenseScore, combinationWoundBonus, PROFILES_093, profileRoll093 } from "../../../rules/profiles-v093.mjs";
 import { finishDefense } from "../core/private-rolls.js";
-
-async function rollScore(formula, linkMode, extraFormula, setup, interpret) {
-  const { roll } = await rollLinked093(formula, linkMode);
-  const natural = roll.dice[0]?.results?.[0]?.result;
-  const result = interpret(natural, roll.dice[0]?.faces);
-  const criticalRoll = result.critical && setup.critFormula ? await new Roll(setup.critFormula).evaluate() : null;
-  const extra = extraFormula ? await new Roll(extraFormula).evaluate() : null;
-  const total = roll.total + (result.strikeAdjustment || 0) + (criticalRoll?.total || 0)
-    + (extra?.total || 0) - (result.botch ? setup.botchPenalty : 0);
-  return { ...result, total, roll, criticalRoll, extra };
-}
 
 export async function rollCombination(attack, targetsAndDefenses) {
   const setup = attack.combination;
@@ -21,7 +12,7 @@ export async function rollCombination(attack, targetsAndDefenses) {
   for (const { key, outcome, rules093 } of targetsAndDefenses) {
     if (!outcome) continue;
     // Power Flare contests Wound, so it can only be resolved after Wound exists.
-    if (outcome.defenseType !== "powerFlare" && !finishDefense(attack, outcome, rules093).damageDefense) continue;
+    if (outcome.defenseType !== "powerFlare" && !finishDefense(attackAfterHoming(attack, key), outcome, rules093).damageDefense) continue;
     hit = true;
     const defenseScore = combinationDefenseScore(outcome);
     if (defenseScore === null) continue;
@@ -61,7 +52,8 @@ export async function rollCombination(attack, targetsAndDefenses) {
   };
 }
 
-export function attackForCombinationTarget(attack, key) {
+export function attackForResolvedTarget(attack, key) {
   const bonus = attack.combinationTargets?.[key]?.bonus;
-  return bonus ? { ...attack, woundTotal: attack.woundTotal + bonus } : attack;
+  const result = attackAfterHoming(attack, key);
+  return bonus ? { ...result, woundTotal: result.woundTotal + bonus } : result;
 }

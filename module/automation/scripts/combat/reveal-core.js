@@ -1,6 +1,7 @@
+import { rollHoming } from "./homing.js";
 import { storedRollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 import { defenseRollBreakdown } from "./defense-core.js";
-import { attackForCombinationTarget, rollCombination } from "./combination.js";
+import { attackForResolvedTarget, rollCombination } from "./combination.js";
 import { resolveUrgentWound } from "../intervene.js";
 import { sendRequest, listenRequests } from "../core/authorized-request.js";
 import { openRoll, finishDefense } from "../core/private-rolls.js";
@@ -106,7 +107,7 @@ function dbuWoundDisplay(attack) {
   const targets = dbuCombatTargetIds(attack);
   const hasCombination = Object.keys(attack.combinationTargets || {}).length > 0;
   const base = Number(attack.woundTotal || 0);
-  const total = targets.length === 1 ? attackForCombinationTarget(attack, targets[0]).woundTotal ?? base : base;
+  const total = targets.length === 1 ? attackForResolvedTarget(attack, targets[0]).woundTotal ?? base : base;
   return {
     label: hasCombination && targets.length > 1 ? "Wound base" : "Wound",
     total: attack.urgentPending || attack.combinationMissed ? "—" : total,
@@ -128,7 +129,7 @@ function dbuAttackRevealHTML(attack, reveal) {
 
   return `
     <div class="dbu-roll-row">
-      <span class="dbu-roll-label">Strike</span>
+      <span class="dbu-roll-label">${Object.keys(attack.homingTargets || {}).length ? "Strike inicial" : "Strike"}</span>
       <span class="dbu-roll-main">
         <code class="dbu-roll-formula">${dbuEsc(attack?.strikeDisplayFormula || "")}</code>
         <span class="dbu-roll-sub">
@@ -246,6 +247,7 @@ async function dbuShowAttackDice(reveal) {
       const rollDatas = [
         reveal.strikeRollData,
         reveal.strikeCritRollData,
+        ...(reveal.homingRollData || []),
         ...(reveal.combinationRollData || []),
         reveal.woundRollData,
         reveal.woundCritRollData,
@@ -313,12 +315,23 @@ async function dbuGMRevealCombatResults(messageId) {
     await message.update({ "flags.world.dbuCombatRevealInProgress": true });
 
     const secret = attack.sealedRoll ? openRoll(attack, message) : null;
+    const outcomes = secret && (attack.homing || attack.combination) ? progress.ids.flatMap(key => {
+      const defender = resolveParticipant(key, attack);
+      return defender ? [{ key, outcome: states[key]?.hiddenOutcome, rules093: uses093(defender.system) }] : [];
+    }) : [];
+    if (secret && attack.homing) {
+      if (!secret.results.homingResolution) {
+        secret.results.homingResolution = await rollHoming(attack, outcomes);
+        await secret.page.update({ "text.content": encodeURIComponent(JSON.stringify({
+          results: secret.results, reveal: secret.reveal
+        })) });
+      }
+      const { homingTargets, homingRollData } = secret.results.homingResolution;
+      attack.homingTargets = homingTargets;
+      secret.reveal.homingRollData = homingRollData;
+    }
     if (secret && attack.combination) {
       if (!secret.results.combinationResolution) {
-        const outcomes = progress.ids.flatMap(key => {
-          const defender = resolveParticipant(key, attack);
-          return defender ? [{ key, outcome: states[key]?.hiddenOutcome, rules093: uses093(defender.system) }] : [];
-        });
         secret.results.combinationResolution = await rollCombination(attack, outcomes);
         // Persist privately before publishing any outcomes so a retry reuses these dice.
         await secret.page.update({ "text.content": encodeURIComponent(JSON.stringify({
@@ -347,14 +360,19 @@ async function dbuGMRevealCombatResults(messageId) {
         }
       }
       if ((secret || attack.isReflect) && defender && state.hiddenOutcome) {
-        state.hiddenOutcome = finishDefense(attackForCombinationTarget(attack, actorId), state.hiddenOutcome, uses093(defender.system));
+        state.hiddenOutcome = finishDefense(attackForResolvedTarget(attack, actorId), state.hiddenOutcome, uses093(defender.system));
         const outcome = state.hiddenOutcome;
         state.status = outcome.success ? "defended" : outcome.damageDefense === "guard" ? "guard" : "hit";
         state.text = outcome.name + (Number.isFinite(outcome.total) ? " " + outcome.total : "") + " · " + (outcome.success ? "Sucesso" : "Impacto");
+        const homing = attack.homingTargets?.[actorId];
+        if (homing) {
+          const attempts = homing.attempts.map(({ breakdown, bonus }) => `${breakdown} (Homing +${bonus})`);
+          state.text += ` · Homing: ${attempts.join(" / ")} · ${homing.strike ? "Acertou" : "Errou"}`;
+        }
         const combination = attack.combinationTargets?.[actorId];
         if (combination) {
           const strikes = combination.totals.map((total, index) => combination.breakdowns?.[index] || total);
-          state.text += ` · Combination: ${strikes.join(" / ")} vs ${combination.defenseScore} · Wound ${attackForCombinationTarget(attack, actorId).woundTotal} (+${combination.bonus})`;
+          state.text += ` · Combination: ${strikes.join(" / ")} vs ${combination.defenseScore} · Wound ${attackForResolvedTarget(attack, actorId).woundTotal} (+${combination.bonus})`;
         }
       }
       if (defender && state.hiddenOutcome) {

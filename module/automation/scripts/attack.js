@@ -1,3 +1,4 @@
+import { homingRanks093 } from "./combat/homing.js";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { confirmSelectedAttackTargets } from "./core/player-preferences.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
@@ -950,6 +951,10 @@ const selection = await Dialog.wait({
         ${Number(context?.wagerMaxOverride) >= 0 ? `<p class="notes">Limite desta ação: <b>${Math.max(0, Math.trunc(Number(context.wagerMaxOverride)))}</b> Ki Wager.</p>` : ""}
       </div>
 
+      ${uses093(actor.system) && sources.some(({ source }) => homingRanks093(source)) ? `<div id="dbu-homing-option" hidden><label class="dbu-auto-checkline">
+        <input id="dbu-use-homing" type="checkbox" checked> Usar Homing se errar
+      </label></div>` : ""}
+
       <div class="dbu-auto-area-inline" id="dbu-area-inline">
         <div class="dbu-auto-area-inline-head">
           <label class="dbu-auto-checkline">
@@ -1089,6 +1094,7 @@ const selection = await Dialog.wait({
         calledShot: !!html.find("#dbu-called-shot").prop("checked"),
         calledLocation: String(html.find("#dbu-called-location").val() || "").trim(),
         chargingAssault: !!html.find("#dbu-charging-assault").prop("checked"),
+        useHoming: !!html.find("#dbu-use-homing").prop("checked"),
         hasArea: !!html.find("#dbu-has-area").prop("checked"),
         areaShape: String(html.find("#dbu-area-shape").val() || "circle"),
         areaMagnitude: Math.max(0, Math.min(5, Math.trunc(Number(html.find("#dbu-area-magnitude").val()) || 0))),
@@ -1189,9 +1195,15 @@ const selection = await Dialog.wait({
       applyingAuto = false;
     };
 
+    const homingOption = root.querySelector("#dbu-homing-option");
+    const refreshHoming = () => {
+      if (homingOption) homingOption.hidden = !!enabled?.checked || !homingRanks093(sources[Number(sourceSelect?.value)]?.source);
+    };
+    enabled?.addEventListener("change", refreshHoming);
     sourceSelect?.addEventListener("change", () => {
       applySourceDamageCategory();
       applySourceArea();
+      refreshHoming();
     });
     damageCategorySelect?.addEventListener("change", refreshDamageCategoryState);
     enabled?.addEventListener("change", () => {
@@ -1204,6 +1216,7 @@ const selection = await Dialog.wait({
     position?.addEventListener("change", markManualChange);
     applySourceDamageCategory();
     applySourceArea();
+    refreshHoming();
   }
 }, { width: 640, classes: ["dbu-auto-dialog", "dbu-auto-attack-dialog"] });
 
@@ -1227,7 +1240,12 @@ if (uses093(actor.system) && source.key?.startsWith("tech_")) {
     const restriction = signatureUseIssue093(actor, technique);
     if (restriction) return ui.notifications.warn(restriction);
     if (inCombat093(actor)) {
-      const usage = validateTechniqueUsage093(actor, technique);
+      const tracker = context.trackerAttack;
+      const current = actor.system.combatTabState?.rounds?.at(-1);
+      const row = current?.actions?.[tracker?.actionIndex];
+      const excludeIndex = tracker && current?.roundNumber === tracker.roundNum && row?.type === "attack" && row.source === source.key
+        ? tracker.actionIndex : -1;
+      const usage = validateTechniqueUsage093(actor, technique, { excludeIndex });
       if (!usage.ok) return ui.notifications.warn(usage.reason);
     }
   }
@@ -1752,6 +1770,9 @@ const followUpAdvantages = reflectAdvantages.filter(advantage => [
 ].includes(advantage.name)).map(({ name, ranks, notes }) => ({ name, ranks: ranks || 1, notes: notes || "" }));
 const suddenBlast = reflectAdvantages.some(adv => /sudden blast/i.test(String(adv?.name || adv || "")));
 
+const homingRanks = uses093(actor.system) && selection.useHoming && !attackHasAoE && !areaSpec.isAoE
+  ? homingRanks093(source) : 0;
+
 const attackData = {
   version: DBU_ATTACK_VERSION,
   createdAt: Date.now(),
@@ -1795,6 +1816,16 @@ const attackData = {
   weaponCategory: source.weaponCategory,
   pinpointInsight,
   armorPiercing: isPinpoint && source.advantages?.some(advantage => advantage.name === "Armor-Piercing"),
+  ...(homingRanks ? { homing: {
+    ranks: homingRanks,
+    strikeFormula: strikeRoll.formula,
+    strikeLinkMode: source.twinLinked === "strike" ? "high" : source.deadLinked === "strike" ? "low" : "",
+    strikeExtra: strikeBonus.translated || "",
+    strikeFlatAdjustment: preExistingDimPenalty + dimDefaultPenalty - dimUsedPenalty,
+    critFormula, botchPenalty,
+    damageCategory: selection.damageCategory || originalDamageCategory,
+    pinpointBase: isPinpoint ? pinpointInsight093(actor.system, false) : 0
+  } } : {}),
   ...(combination ? { combination: {
     ...combination,
     critFormula,

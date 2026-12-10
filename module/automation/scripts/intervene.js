@@ -4,7 +4,7 @@ import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { defenseAdjustments } from "./combat/defense-adjustments.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../rules/v093.mjs";
-import { attackForCombinationTarget } from "./combat/combination.js";
+import { attackForResolvedTarget } from "./combat/combination.js";
 import { privateRollJournal, sealRoll } from "./core/private-rolls.js";
 import { sendRequest, listenRequests } from "./core/authorized-request.js";
 import { SYSTEM_ID as MODULE_ID, AUTOMATION_SOCKET, readAutomationFlag, onAutomationChatRender, chatRenderHook } from "../package.mjs";
@@ -554,7 +554,7 @@ async function finalizePendingDamageIfReady(message) {
   }
 
   for (const [targetId, state] of unresolved) {
-    const attack = { ...attackForCombinationTarget(baseAttack, targetId), damageTargetKey: targetId };
+    const attack = { ...attackForResolvedTarget(baseAttack, targetId), damageTargetKey: targetId };
     const target = resolveParticipant(targetId, attack);
     const outcome = state.hiddenOutcome;
     const resolution = state.intervention || { status: "declined" };

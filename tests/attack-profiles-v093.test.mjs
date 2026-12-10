@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attackForCombinationTarget, rollCombination } from '../module/automation/scripts/combat/combination.js';
+import { attackForResolvedTarget, rollCombination } from '../module/automation/scripts/combat/combination.js';
 import { applyEquipmentQualityBonuses } from '../module/equipment-automation/qualities.mjs';
 import { applyDimensionBladeWear093, attackWeapon093, duelistParryBonus093, weaponRollModifiers093 } from '../module/helpers/weapon-state.mjs';
 import { pinpointInsight093 } from '../module/rules/profiles-v093.mjs';
@@ -50,8 +50,8 @@ test('Combination reuses each failed Dodge/Parry score and rolls Wound after the
   assert.equal(attackData.combinationTargets.parriedLate.bonus, 0);
   assert.equal(attackData.baseWoundTotal, 20);
   const revealed = { ...attackData, woundTotal: 23 }; // 3 points from United Attack
-  assert.equal(attackForCombinationTarget(revealed, 'dodgedLate').woundTotal, 31);
-  assert.equal(attackForCombinationTarget(revealed, 'parriedLate').woundTotal, 23);
+  assert.equal(attackForResolvedTarget(revealed, 'dodgedLate').woundTotal, 31);
+  assert.equal(attackForResolvedTarget(revealed, 'parriedLate').woundTotal, 23);
   assert.equal(revealed.woundTotal, 23);
   assert.equal(revealData.combinationRollData.length, 7);
 });
@@ -78,9 +78,9 @@ test('Combination compares extra Strikes against zero when the target forgoes Do
   ]);
   const resolved = { ...attackData, woundTotal: attackData.baseWoundTotal };
   assert.equal(attackData.combinationTargets.guard.defenseScore, 0);
-  assert.equal(attackForCombinationTarget(resolved, 'guard').woundTotal, 32);
-  assert.equal(attackForCombinationTarget(resolved, 'direct').woundTotal, 28);
-  assert.equal(attackForCombinationTarget(resolved, 'flare').woundTotal, 32);
+  assert.equal(attackForResolvedTarget(resolved, 'guard').woundTotal, 32);
+  assert.equal(attackForResolvedTarget(resolved, 'direct').woundTotal, 28);
+  assert.equal(attackForResolvedTarget(resolved, 'flare').woundTotal, 32);
 });
 
 test('Combination honors additional ranks, linked rolls and a critical bonus on the deferred Wound', async t => {
@@ -213,4 +213,47 @@ test('extra Soak and DR apply to the selected incoming hit without modifying the
   assert.equal(damage.effectiveSoak, 6);
   assert.equal(damage.healthReduction, 9);
   assert.equal(actor._calculateDamageCalc(system, 1, 1).healthReduction, 14);
+});
+
+test('Homing stops on a hit, uses +1(T) per miss, and feeds Combination without changing the original Strike', async t => {
+  const { homingRanks093, rollHoming } = await import('../module/automation/scripts/combat/homing.js');
+  const advantages = [{ name: 'Homing', ranks: 3, freeRanks: 3 }];
+  assert.equal(homingRanks093({ key: 'tech_1', advantages }), 3);
+  assert.equal(homingRanks093({ key: 'ref_1', advantages }), 0);
+  useDice(t, [
+    ['1d10+8', 15, 7], ['1d10+8', 15, 7],
+    ['1d10+8', 18, 10], ['1d8', 2], ['1d10+8', 15, 7], ['1d10+8', 14, 6], ['1d10+12', 20, 8]
+  ]);
+  const card = { ...attack, profile: 'Combination', homing: {
+    ranks: 3, strikeFormula: '1d10+8', critFormula: '1d8', botchPenalty: 4, damageCategory: 'Standard'
+  } };
+  const defenses = [{ key: 'parry', rules093: true, outcome: { defenseType: 'parry', total: 17 } }];
+  const { homingTargets, homingRollData } = await rollHoming(card, defenses);
+  assert.equal(homingRollData.length, 2);
+  assert.deepEqual(homingTargets.parry.attempts.map(({ total, bonus }) => [total, bonus]), [[17, 2], [19, 4]]);
+  const resolved = { ...card, homingTargets };
+  const { attackData } = await rollCombination(resolved, defenses);
+  assert.equal(attackData.combinationTargets.parry.bonus, 4);
+  const final = attackForResolvedTarget({ ...resolved, ...attackData, woundTotal: 20 }, 'parry');
+  assert.equal(final.strikeTotal, 19);
+  assert.equal(final.woundTotal, 24);
+  assert.equal(card.strikeTotal, 17);
+});
+
+test('Homing spends no rolls on hits or AoE and exhausts exactly the configured rank on a miss', async t => {
+  const { rollHoming } = await import('../module/automation/scripts/combat/homing.js');
+  useDice(t, [['1d10+8', 16, 8]]);
+  const card = { ...attack, profile: 'Combination', homing: {
+    ranks: 1, strikeFormula: '1d10+8', damageCategory: 'Standard', botchPenalty: 4
+  } };
+  const defenses = [
+    { key: 'hit', rules093: true, outcome: { defenseType: 'dodge', total: 16 } },
+    { key: 'guard', rules093: true, outcome: { defenseType: 'guard' } },
+    { key: 'miss', rules093: true, outcome: { defenseType: 'dodge', total: 19 } }
+  ];
+  assert.deepEqual((await rollHoming({ ...card, hasAoE: true }, defenses)).homingTargets, {});
+  const { homingTargets } = await rollHoming(card, defenses);
+  assert.deepEqual(Object.keys(homingTargets), ['miss']);
+  assert.equal(homingTargets.miss.attempts[0].total, 18);
+  assert.equal(homingTargets.miss.strike, null);
 });

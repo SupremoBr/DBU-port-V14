@@ -1,3 +1,4 @@
+import { homingRanks093 } from "../../automation/scripts/combat/homing.js";
 import { transformationEntryAspects } from "../../rules/transformation-aspects-v093.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
@@ -368,7 +369,8 @@ export const combatTrackerMethods = {
       focusCharge = surgingCharge093(this.actor.system, sd);
     }
     const profile = uses093(this.actor.system) && PROFILES_093[sd.profile];
-    if (!prepareOnly && (profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
+    const homing = uses093(this.actor.system) && homingRanks093(sd);
+    if (!prepareOnly && (homing || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
       const attackerToken = globalThis.canvas?.ready && tokenForActor(this.actor);
       if (attackerToken) {
         const { attack } = await import("../../automation/scripts/attack.js");
@@ -532,6 +534,7 @@ export const combatTrackerMethods = {
       ? `<div class="dbu-penalty-line"><i class="fas fa-angle-double-down"></i> Diminishing Offense −${dimOffensePen} Strike <span class="dbu-penalty-why">attack #${attackNum} this round</span></div>`
       : "";
     const metaChips = [
+      homing && !prepareOnly ? "Homing · requer ataque com alvo no HUD" : "",
       uses093(this.actor.system) && sd.profile === "Pinpoint"
         ? `Pinpoint · ignora ${pinpointInsight093(this.actor.system, strikeCrit)} Soak` : "",
       uses093(this.actor.system) && !prepareOnly && sd.profile === "Combination"
