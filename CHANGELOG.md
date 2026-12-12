@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.107] — HUD de combate
+
+- Centraliza as abas em fileiras e mantém Limiar e Karma à esquerda, com os atalhos na borda direita.
+- Organiza a lista e os detalhes das manobras em duas colunas. Em telas estreitas, o botão Voltar retorna à lista e preserva a posição.
+- Exibe tipo, ações, Ki e limite conforme a manobra. Mantém o botão de execução ou envio ao chat no rodapé e informa o motivo quando uma ação integrada está indisponível.
+- Agrupa os recursos raciais do personagem por nome e contador, com controles e regra acessíveis ao abrir cada recurso.
+
 ## [1.0.12-rules093-alpha.106] — Vantagens e desvantagens em Técnicas Assinatura
 
 - Concentrated Strike adiciona uma Energy Charge quando a área tem um único alvo. Back Flip reduz o custo em 1(T) com Charging Assault. Minion Destroyer soma o Atributo de Dano ao dano sofrido por Minions.

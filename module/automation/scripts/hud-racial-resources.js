@@ -1,41 +1,79 @@
 import { CATALOGS_093 } from "../../rules/catalogs-v093.mjs";
 import { battleBornCaps093 } from "../../rules/runtime-v093.mjs";
 import { chaosDieView093, rollChaosDie093, promptChaosDieExtra093 } from "../../rules/chaos-die-v093.mjs";
+import { PURE_FORM_093 } from "../../rules/majin-transformations-v093.mjs";
 import { racialResourceView093, promptPressureCheck093, adjustRacialResource093, rollPhantomSteadfast093, useMakyanPower093 } from "../../rules/racial-resources-v093.mjs";
 
+const born = CATALOGS_093.racialTraits.saiyan.find(trait => trait.name === "Born for Battle");
+const demonSource = "https://dbu-rpg.com/demons/";
+
 export function hudRacialResources(actor) {
-  const system = actor.system;
+  const { system } = actor;
   const view = racialResourceView093(actor);
-  const rows = [];
-  function add(group, id, label, enabled, run) {
-    rows.push({ group, id, label, enabled, run });
+  const groups = [];
+
+  function group(id, name, counters, rule, source) {
+    const controls = [];
+    groups.push({ id, name, counters, rule, source, controls });
+    return (key, label, enabled, run) => controls.push({ id: key, label, enabled, run });
   }
-  function tracker(key, name, count, max = Infinity) {
-    add(name, key + "-remove", "Remover", count > 0, () => adjustRacialResource093(actor, key, -1));
-    add(name, key + "-add", "Adicionar", count < max, () => adjustRacialResource093(actor, key, 1));
+
+  function tracker(add, key, label, count, max = Infinity) {
+    add(key + "-remove", "−1 " + label, count > 0, () => adjustRacialResource093(actor, key, -1));
+    add(key + "-add", "+1 " + label, count < max, () => adjustRacialResource093(actor, key, 1));
   }
-  if (view.hasAttackCheck) add("Demonic Pressure", "pressure-attack", `Ataque ${view.attackChecks}/3`, view.canAttack, () => promptPressureCheck093(actor, "attack"));
-  if (view.hasDefenseCheck) add("Demonic Pressure", "pressure-defense", `Defesa ${view.defenseChecks}/2`, view.canDefend, () => promptPressureCheck093(actor, "defense"));
-  if (view.hasSteadfastCheck) add("Demonic Resilience", "pressure-steadfast", "Após falhar Steadfast", view.canSteadfast, () => promptPressureCheck093(actor, "steadfast"));
-  if (view.hasPhantomSteadfast) add("Fallen Idol", "phantom", "Rolar Steadfast", true, () => rollPhantomSteadfast093(actor));
-  if (view.makyanPower) add("Makyan Power", "makyan", "Após Power Up", view.canUseMakyanPower, () => useMakyanPower093(actor));
-  if (view.pressure) {
-    tracker("demonicPower", `Demonic Power · ${view.power}`, view.power);
-    tracker("demonicFatigue", `Demonic Fatigue · ${view.fatigue}`, view.fatigue);
+
+  if (view.hasAttackCheck || view.pressure) {
+    const counters = [];
+    if (view.pressure) counters.push(`Power ${view.power}`, `Fatigue ${view.fatigue}`);
+    if (view.hasAttackCheck) counters.push(`Ataque ${view.attackChecks}/3`);
+    const add = group("demonic-pressure", "Demonic Pressure", counters,
+      "Ao atacar no seu turno, faça um Pressure Check. A partir do segundo efeito do traço, sucesso dá Demonic Power e falha dá Demonic Fatigue.", demonSource);
+    if (view.hasAttackCheck) add("pressure-attack", "Rolar ataque", view.canAttack, () => promptPressureCheck093(actor, "attack"));
+    if (view.pressure) {
+      tracker(add, "demonicPower", "Power", view.power);
+      tracker(add, "demonicFatigue", "Fatigue", view.fatigue);
+    }
   }
-  if (view.arcosian) tracker("overwhelm", `Overwhelm · ${view.overwhelm}/4`, view.overwhelm, 4);
-  const born = CATALOGS_093.racialTraits.saiyan.find(trait => trait.name === "Born for Battle");
+  if (view.hasDefenseCheck || view.hasSteadfastCheck) {
+    const add = group("demonic-resilience", "Demonic Resilience", view.hasDefenseCheck ? [`Defesa ${view.defenseChecks}/2`] : [],
+      "Use a opção de Pressure Check correspondente ao gatilho. Um sucesso pode aumentar sua Damage Reduction ou transformar uma falha de Steadfast em sucesso.", demonSource);
+    if (view.hasDefenseCheck) add("pressure-defense", "Rolar defesa", view.canDefend, () => promptPressureCheck093(actor, "defense"));
+    if (view.hasSteadfastCheck) add("pressure-steadfast", "Após falhar Steadfast", view.canSteadfast, () => promptPressureCheck093(actor, "steadfast"));
+  }
+  if (view.hasPhantomSteadfast) {
+    const add = group("fallen-idol", "Fallen Idol", [`Steadfast +${view.steadfast}`],
+      "Cada stack de Demonic Power concede +1(T) em Soak e +1 no resultado de Steadfast.", demonSource);
+    add("phantom", "Rolar Steadfast", true, () => rollPhantomSteadfast093(actor));
+  }
+  if (view.makyanPower) {
+    const add = group("makyan-power", "Makyan Power", [],
+      "Use após Power Up para ganhar um stack de Demonic Power, conforme o último efeito de Demons of the Makyo Star.", demonSource);
+    add("makyan", "Após Power Up", view.canUseMakyanPower, () => useMakyanPower093(actor));
+  }
+  if (view.arcosian) {
+    const add = group("overwhelm", "Overwhelm", [`${view.overwhelm}/4`],
+      "Ganhe Overwhelm ao acertar um ataque. Cada stack dá +1(T) em Wound. Os stacks zeram ao fim do seu turno.", "https://dbu-rpg.com/arcosians/");
+    tracker(add, "overwhelm", "stack", view.overwhelm, 4);
+  }
   if (system.race === "saiyan" && system.racialTraits?.includes(born.id)) {
     const caps = Object.entries(battleBornCaps093(system));
-    const counts = caps.map(([roll, cap]) => `${roll} ${system.battleBorn?.[roll] || 0}/${cap}`).join(" · ");
-    add("Battle Born · " + counts, "battle-born", "Distribuir stack", caps.some(([roll, cap]) => (system.battleBorn?.[roll] || 0) < cap),
+    const counters = caps.map(([roll, cap]) => `${roll[0].toUpperCase() + roll.slice(1)} ${system.battleBorn?.[roll] || 0}/${cap}`);
+    const add = group("battle-born", "Battle Born", counters,
+      "Distribua cada stack recebido entre Strike, Dodge e Wound. Cada stack concede +1(T) à rolagem escolhida.", born.source);
+    add("battle-born", "Distribuir stack", caps.some(([roll, cap]) => (system.battleBorn?.[roll] || 0) < cap),
       () => actor.sheet._battleBornGrantStack("HUD"));
   }
   const chaos = chaosDieView093(actor);
   if (chaos) {
-    add("Chaos Die", "chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
-    if (chaos.canReroll) add("Chaos Die", "reroll", "Rerrolar", true, () => rollChaosDie093(actor, game.combat, "reroll"));
-    if (chaos.extras.length) add("Chaos Die", "extra", "Rolagem extra", true, () => promptChaosDieExtra093(actor));
+    const pure = system.transformations?.some(form => form.active && form.catalogKey === PURE_FORM_093);
+    const source = CATALOGS_093.transformations[pure ? PURE_FORM_093 : "r093_chaotic_majin_internalized_chaos"]?.source;
+    const add = group("chaos-die", "Chaos Die", [chaos.result ? `D6 · ${chaos.result}` : "Sem resultado"],
+      [chaos.effect, "Role no início do seu turno. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". "),
+      source);
+    add("chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
+    if (chaos.canReroll) add("reroll", "Rerrolar", true, () => rollChaosDie093(actor, game.combat, "reroll"));
+    if (chaos.extras.length) add("extra", "Rolagem extra", true, () => promptChaosDieExtra093(actor));
   }
-  return rows;
+  return groups;
 }

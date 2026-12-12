@@ -13,7 +13,7 @@ test('current adversaries get nine read-only maneuver cards in the combat HUD', 
   assert.equal((render.match(/data-dbu-hud-action="hud-select"/g) || []).length, 9);
   assert.match(render, /data-dbu-share-scope/);
   assert.match(render, /data-dbu-share-rule="Act Again"/);
-  assert.match(render, /<span data-dbu-share-text>Out-of-Sequence · 1\/rodada/);
+  assert.match(render, /<span data-dbu-share-text hidden>Out-of-Sequence · 1\/rodada/);
   assert.match(render, /<p data-dbu-share-text>Quando outro personagem termina o turno/);
   assert.match(render, /data-dbu-share-source href="https:\/\/dbu-rpg\.com\/adversaries\/"/);
   assert.doesNotMatch(render, /data-dbu-hud-action="hud-run"/);
@@ -33,7 +33,10 @@ test('special maneuvers offer all 32 official entries as chat references', () =>
   assert.equal((render.match(/data-dbu-hud-action="hud-select"/g) || []).length, 32);
   assert.match(render, /data-hud-id="internal-attack" aria-pressed="true"/);
   assert.match(render, /data-dbu-share-rule="Internal Attack"/);
-  assert.match(render, /<span data-dbu-share-text>Standard · 2 ações · 6\(T\) KP · 1\/rodada/);
+  assert.match(render, /<span data-dbu-share-text hidden>Standard · 2 ações · 6\(T\) KP · 1\/rodada/);
+  assert.match(render, /<dt>Ações<\/dt><dd>2 ações<\/dd>/);
+  assert.match(render, /<dt>Ki<\/dt><dd>6\(T\) KP<\/dd>/);
+  assert.match(render, /<dt>Limite<\/dt><dd>1\/rodada<\/dd>/);
   assert.match(render, /<p data-dbu-share-text>Contra um oponente em alcance corpo a corpo/);
   assert.match(render, /data-dbu-share-source href="https:\/\/dbu-rpg\.com\/special-maneuvers\/"/);
   assert.doesNotMatch(render, /data-dbu-hud-action="hud-run"/);

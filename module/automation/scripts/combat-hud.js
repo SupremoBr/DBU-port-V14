@@ -43,6 +43,7 @@ const state = {
   collapsed: false,
   hudTab: null,
   hudSelected: null,
+  hudDetail: false,
   query: "",
   type: "",
   actorId: null,
@@ -366,23 +367,39 @@ function resolveHudFavorite(id, actor) {
   };
 }
 
+function hudActionIssue(entry, actor, pendingActions) {
+  if (!canControl(actor)) return "Você não controla este personagem.";
+  if (entry.id === "defend" && !pendingActions.some(row => row.type === "defense")) return "Nenhuma defesa pendente.";
+  if (entry.id === "intervene" && !pendingActions.some(row => ["reflect", "intervene"].includes(row.type))) {
+    return "Nenhuma oportunidade de Intervene ou Reflect.";
+  }
+  const key = entry.maneuver || (["attack", "transform"].includes(entry.id) ? entry.id : null);
+  if (key) {
+    const def = resolveManeuverAction(key, actor);
+    if (!def || (def.available && !def.available(actor))) return "Os pré-requisitos desta manobra ainda não foram atendidos.";
+    if (!def.deferValidation && Number.isFinite(def.actionCost)) {
+      const result = validateActionUse(actor, { label: def.label, actionCost: def.actionCost, effectiveType: def.effectiveType,
+        movement: def.movement, attacking: def.attacking, allowPinnedEscape: def.allowPinnedEscape,
+        limitBonus: def.modifiers?.actionLimitBonus || 0, notify: false });
+      if (!result.ok) return result.message;
+    }
+  }
+  if (["instant-preview", "counter-preview"].includes(entry.method)) return "";
+  const method = entry.maneuver ? "maneuver" : entry.method;
+  return typeof globalThis.DBUAutomation?.[method] === "function" ? "" : "Automação indisponível.";
+}
+
 async function runV2Action(id, actor, token) {
   const entry = hudV2Action(id) || resolveHudFavorite(id, actor);
   if (!entry || (id === "aura" && uses093(actor.system))) return ui.notifications.warn("HUD: ação indisponível.");
-  const api = globalThis.DBUAutomation;
-  const context = {actor,token};
-  if(entry.maneuver) {
-    const def = resolveManeuverAction(entry.maneuver,actor);
-    if(def && typeof def.available==="function" && !def.available(actor)) {
-      return ui.notifications.warn(`${def.label} não está disponível neste momento.`);
-    }
-    if(typeof api?.maneuver !== "function")return ui.notifications.warn("Standard Maneuvers indisponível.");
-    return api.maneuver(entry.maneuver,context);
-  }
-  if(entry.method==="instant-preview")return openManeuverCategoryPreview("instant",context);
-  if(entry.method==="counter-preview")return openManeuverCategoryPreview("counter",{...context,pendingActions:getPendingActions(actor)});
-  if(typeof api?.[entry.method]!=="function")return ui.notifications.warn(`${entry.label}: automação indisponível.`);
-  return api[entry.method](context);
+  const pendingActions = getPendingActions(actor);
+  const issue = hudActionIssue(entry, actor, pendingActions);
+  if (issue) return ui.notifications.warn(issue);
+  const context = { actor, token };
+  if (entry.maneuver) return globalThis.DBUAutomation.maneuver(entry.maneuver, context);
+  if (entry.method === "instant-preview") return openManeuverCategoryPreview("instant", context);
+  if (entry.method === "counter-preview") return openManeuverCategoryPreview("counter", { ...context, pendingActions });
+  return globalThis.DBUAutomation[entry.method](context);
 }
 
 const advancing = new Set();
@@ -408,6 +425,7 @@ function hudContent(actor, token) {
   if (state.hudTab && !tabs.some(tab => tab.id === state.hudTab)) {
     state.hudTab = null;
     state.hudSelected = null;
+    state.hudDetail = false;
   }
   const lp = {
     value: number(actor.system?.lifePoints?.value, 0),
@@ -464,7 +482,18 @@ function hudContent(actor, token) {
   const independentAllies = showAllies && !!setting("combatHudAlliesIndependent", false);
 
 
-  const favoriteIds=hudFavorites(actor, token, getStandardFavorites());
+  const conditions = (actor.system.conditions || []).map(row => effectiveCondition(actor.system, row.id)).filter(row => row?.active);
+  const combatStatus = [
+    budget.inCombat ? `<span>Padrão <b>${budget.remaining}/${budget.limit}</b></span>
+      ${budget.counter ? `<span>Counter <b>${budget.counter.remaining}/${budget.counter.granted}</b></span>
+      <button type="button" data-dbu-hud-action="convert-counter" ${canConvertAction(roundPools093(actor)) ? "" : "disabled"} title="Converter uma ação padrão em Counter">Padrão → Counter</button>` : ""}
+      <span>Ataques <b>${number(actor.system.combatTabState?.roundAttackCount, 0)}</b></span>
+      <span>Esquivas <b>${number(actor.system.combatTabState?.roundDodgeCount, 0)}</b></span>
+      ${actor.system.transformationMeta?.burstLimitUsed ? "<span>Burst Limit <b>usado</b></span>" : ""}` : "",
+    pendingSteadfast ? '<button type="button" data-dbu-hud-action="panel">Steadfast pendente</button>' : "",
+    ...conditions.map(row => `<span class="dbua-condition-tag">${esc(attackConditionNames[row.id] || row.name || row.id)}${row.stacks > 1 ? " ×" + number(row.stacks) : ""}</span>`)
+  ].join("");
+  const favoriteIds = hudFavorites(actor, token, getStandardFavorites());
   return `<section id="${HUD_ID}" class="dbu-combat-hud dbua-hud-v2" data-actor-id="${esc(actor.id)}" data-token-id="${esc(token?.id||"")}"
       data-dbu-hud-subject="${esc(actorIdentity(actor, token))}" aria-label="DBU Automation — HUD DBZ 2.0">
     <aside class="dbu-hud-player-card" data-dbu-hud-region="vitals" ${placementAttrs("combatHudVitals",{anchor:"top-left",x:72,y:82,scale:100,opacity:100})}>
@@ -531,33 +560,20 @@ function hudContent(actor, token) {
     </aside>`:""}
 
     <div class="dbu-hud-dock" data-dbu-hud-region="dock">
-      ${!state.collapsed?hudV2Panel({tab:state.hudTab,actor,query:state.query,type:state.type,selected:state.hudSelected,favorites:favoriteIds,resolveFavorite:id => resolveHudFavorite(id, actor),pending,hiddenSpecial:setting(HUD_SPECIAL_SETTING, {}),showVillain:tabs.some(tab => tab.id === "villain"),available:entry => {
-        if (entry.id === "aura" && uses093(actor.system)) return false;
-        if (entry.id === "defend") return pendingActions.some(row => row.type === "defense");
-        if (entry.id === "intervene") return pendingActions.some(row => ["reflect", "intervene"].includes(row.type));
-        const key = entry.maneuver || (["attack", "transform"].includes(entry.id) ? entry.id : null);
-        if (!key) return true;
-        const def = resolveManeuverAction(key, actor);
-        if (!def || (def.available && !def.available(actor))) return false;
-        if (def.deferValidation || !Number.isFinite(def.actionCost)) return true;
-        return validateActionUse(actor, { label: def.label, actionCost: def.actionCost, effectiveType: def.effectiveType,
-          movement: def.movement, attacking: def.attacking, allowPinnedEscape: def.allowPinnedEscape,
-          limitBonus: def.modifiers?.actionLimitBonus || 0, notify: false }).ok;
-      }}):""}
-      <div class="dbua-v2-dock-row${tabs.length ? "" : " dbua-v2-dock-row-tools-only"}" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
-        ${tabs.length ? `<div class="dbua-v2-dock-tabs">${hudV2Tabs(state.collapsed?null:state.hudTab,pending,tabs)}</div>` : ""}
+      ${!state.collapsed ? hudV2Panel({
+        tab: state.hudTab, actor, query: state.query, type: state.type, selected: state.hudSelected, detailOpen: state.hudDetail,
+        favorites: favoriteIds, resolveFavorite: id => resolveHudFavorite(id, actor), pending, hiddenSpecial: setting(HUD_SPECIAL_SETTING, {}),
+        showVillain: tabs.some(tab => tab.id === "villain"),
+        available: entry => entry.id !== "aura" || !uses093(actor.system),
+        unavailableReason: entry => hudActionIssue(entry, actor, pendingActions)
+      }) : ""}
+      <div class="dbua-v2-dock-row" data-dbu-hud-region="dock-row" role="navigation" aria-label="Menu de combate DBU">
+        ${tabs.length ? `<div class="dbua-v2-dock-tabs" style="--tab-columns-wide:${tabs.length > 6 ? Math.ceil(tabs.length / 2) : tabs.length};--tab-columns-medium:${Math.ceil(tabs.length / Math.ceil(tabs.length / 4))}">
+          ${hudV2Tabs(state.collapsed ? null : state.hudTab, pending, tabs)}</div>` : ""}
+        ${combatStatus ? `<div class="dbua-dock-status dbua-dock-combat" role="group" aria-label="Estado de combate">${combatStatus}</div>` : ""}
         <div class="dbua-v2-dock-footer">
           <div class="dbua-dock-status" role="group" aria-label="Estado do personagem">
-            ${budget.inCombat ? `<span>Padrão <b>${budget.remaining}/${budget.limit}</b></span>
-              ${budget.counter ? `<span>Counter <b>${budget.counter.remaining}/${budget.counter.granted}</b></span>
-              <button type="button" data-dbu-hud-action="convert-counter" ${canConvertAction(roundPools093(actor)) ? "" : "disabled"} title="Converter uma ação padrão em Counter">Padrão → Counter</button>` : ""}` : ""}
             <span>Limiar <b>${threshold}</b></span>
-            ${pendingSteadfast ? '<button type="button" data-dbu-hud-action="panel">Steadfast pendente</button>' : ""}
-            ${budget.inCombat ? `<span>Ataques <b>${number(actor.system.combatTabState?.roundAttackCount, 0)}</b></span>
-              <span>Esquivas <b>${number(actor.system.combatTabState?.roundDodgeCount, 0)}</b></span>
-              ${actor.system.transformationMeta?.burstLimitUsed ? "<span>Burst Limit <b>usado</b></span>" : ""}` : ""}
-            ${(actor.system.conditions || []).map(row => effectiveCondition(actor.system, row.id)).filter(row => row?.active)
-              .map(row => `<span class="dbua-condition-tag">${esc(attackConditionNames[row.id] || row.name || row.id)}${row.stacks > 1 ? " ×" + number(row.stacks) : ""}</span>`).join("")}
             <span>Karma <b>${number(actor.system.zsoul?.karma, 0)}</b></span>
           </div>
           <div class="dbua-v2-dock-tools">
@@ -683,19 +699,28 @@ async function dispatchHudAction(button, actor, token) {
     if (!hudTabsForActor(actor.system, setting(HUD_TABS_SETTING)).some(entry => entry.id === tab)) return;
     if (tab === "gm-panel") return openGmPanel({ toggle: false });
     state.hudTab=state.hudTab===tab?null:tab;
-    state.hudSelected=null;
+    state.hudSelected = null;
+    state.hudDetail = false;
     state.query = state.type = "";
     return renderCombatHud();
   }
   if (action === "hud-tab-close") {
     state.hudTab=null;
-    state.hudSelected=null;
+    state.hudSelected = null;
+    state.hudDetail = false;
     state.query = state.type = "";
     return renderCombatHud();
   }
-  if (action === "hud-select") {
-    state.hudSelected = String(button.dataset.hudId || "");
-    return renderCombatHud();
+  if (action === "hud-select" || action === "hud-back") {
+    state.hudDetail = action === "hud-select";
+    if (state.hudDetail) state.hudSelected = button.dataset.hudId;
+    const root = await renderCombatHud();
+    const back = root?.querySelector('[data-dbu-hud-action="hud-back"]');
+    if (state.hudDetail && back?.getClientRects().length) back.focus({ preventScroll: true });
+    if (!state.hudDetail) {
+      root?.querySelector('[data-dbu-hud-action="hud-select"][aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+    return root;
   }
   if (action === "adventure-use") {
     const id = button.dataset.hudId;
@@ -730,7 +755,7 @@ async function dispatchHudAction(button, actor, token) {
     return;
   }
   if (action === "racial-use" && canControl(actor) && uses093(actor.system)) {
-    const resource = hudRacialResources(actor).find(row => row.id === button.dataset.hudId);
+    const resource = hudRacialResources(actor).flatMap(group => group.controls).find(row => row.id === button.dataset.hudId);
     if (resource?.enabled) return resource.run();
     return ui.notifications.warn("Recurso racial indisponível.");
   }
@@ -879,10 +904,19 @@ export function attachHudListeners(root, actor, token) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
       if (event.key === "Escape" && state.hudTab) {
         event.preventDefault(); event.stopPropagation();
-        root.querySelector('[data-dbu-hud-action="hud-tab-close"]')?.click();
+        const back = root.querySelector('[data-dbu-hud-action="hud-back"]');
+        if (state.hudDetail && back?.getClientRects().length) back.click();
+        else root.querySelector('[data-dbu-hud-action="hud-tab-close"]')?.click();
       } else if (event.key === "/" && !event.target.matches("input,select,textarea")) {
         const search = root.querySelector("[data-hud-search]");
-        if (search) { event.preventDefault(); search.focus(); }
+        if (search) {
+          event.preventDefault();
+          if (search.getClientRects().length) search.focus();
+          else {
+            state.hudDetail = false;
+            void renderCombatHud().then(menu => menu?.querySelector("[data-hud-search]")?.focus());
+          }
+        }
       } else if (!event.target.matches("input,select,textarea") && /^[1-9]$/.test(event.key)) {
         const tab = root.querySelectorAll("[data-hud-tab]")[Number(event.key) - 1];
         if (tab) { event.preventDefault(); tab.click(); }
@@ -998,6 +1032,7 @@ export async function openCombatHud(context = {}) {
   state.open = true;
   state.query = state.type = "";
   state.hudTab = null;
+  state.hudDetail = false;
   state.hudSelected = null;
   state.actorId = actor.id;
   state.tokenId = token?.id || null;
@@ -1009,6 +1044,7 @@ export function closeCombatHud() {
   state.open = false;
   state.hudTab = null;
   state.hudSelected = null;
+  state.hudDetail = false;
   state.relevantActorIds = new Set();
   state.relevantTokenKeys = new Set();
   state.relevantActorKeys = new Set();

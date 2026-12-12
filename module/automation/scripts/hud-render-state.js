@@ -1,5 +1,5 @@
 const rendered = new WeakMap();
-const scrollable = ".dbua-v2-list, .dbua-v2-detail, .dbua-v2-rules-body, .dbu-hud-allies-list";
+const scrollable = ".dbua-v2-list, .dbua-v2-detail-content, .dbua-resource-list, .dbua-v2-rules-body, .dbu-hud-allies-list";
 const controls = "button, summary, a[href]";
 const regionKey = element => element.dataset.dbuHudRegion;
 

@@ -330,11 +330,19 @@ test('the resources panel opens the native Saiyan allocation only for Born for B
     sheet: { _battleBornGrantStack: source => source } };
   assert.equal(hudRacialResources(actor).some(row => row.id === 'battle-born'), false);
   actor.system.racialTraits.push(trait.id);
-  const row = hudRacialResources(actor).find(row => row.id === 'battle-born');
+  const [resource] = hudRacialResources(actor);
+  assert.equal(resource.id, 'battle-born');
+  const [row] = resource.controls;
   assert.equal(row.enabled, true);
   assert.equal(row.run(), 'HUD');
   actor.system.battleBorn = { strike: 2, dodge: 2, wound: 2 };
-  assert.match(hudV2Panel({ tab: 'resources', actor }), /data-hud-id="battle-born"\s+disabled/);
+  const panel = hudV2Panel({ tab: 'resources', actor });
+  assert.match(panel, /<details[^>]*data-hud-rule="resource:battle-born"/);
+  assert.match(panel, /Strike 2\/2/);
+  assert.match(panel, /Dodge 2\/2/);
+  assert.match(panel, /data-hud-id="battle-born"\s+disabled/);
+  assert.match(panel, /https:\/\/dbu-rpg\.com\/saiyans\//);
+  assert.doesNotMatch(panel, /Demonic Pressure|Chaos Die/);
 });
 
 test('the Actions tab combines categories and supports type filtering and accentless searches', () => {
@@ -346,6 +354,14 @@ test('the Actions tab combines categories and supports type filtering and accent
   assert.doesNotMatch(render({ type: 'Counter' }), /data-hud-id="attack"/);
   assert.doesNotMatch(render({ type: 'Instant', query: 'surge', available: () => false }), /data-hud-action="hud-run"/);
   assert.match(hudV2Tabs('actions', 2), /AÇÕES<\/span><b>2<\/b>/);
+  assert.match(hudV2Tabs('unique'), /HABILIDADES<br>ÚNICAS/);
+  const blocked = render({ selected: 'defend', detailOpen: true,
+    unavailableReason: entry => entry.id === 'defend' ? 'Nenhuma defesa pendente.' : '' });
+  assert.match(blocked, /data-hud-detail="true"/);
+  assert.match(blocked, /data-dbu-hud-action="hud-back"/);
+  assert.match(blocked, /Nenhuma defesa pendente\./);
+  assert.match(blocked, /data-hud-id="defend"\s+disabled aria-describedby="dbua-hud-action-issue"/);
+  assert.match(render({ selected: 'energy' }), /<dt>Ki<\/dt><dd>2\(bT\) Ki<\/dd>/);
   assert.equal(hudTabsForActor({}, {standard:true, counter:true, instant:true}).some(tab => tab.id === 'actions'), false);
 });
 
