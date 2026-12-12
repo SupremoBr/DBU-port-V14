@@ -9,6 +9,7 @@ import { PROFILES_093, validFoundation, profileAdvantages093 } from './profiles-
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { talentPassiveBonus093 } from './talent-passives-v093.mjs';
 import { attackKiWithBuffs } from '../helpers/custom-buffs.mjs';
+import { isNullStage093 } from './majin-transformations-v093.mjs';
 
 export { modifierPointCost };
 
@@ -158,19 +159,72 @@ export function techniqueKiCost093(technique, { usageDiscount = 0, usageSurcharg
   const inefficiency = (technique.disadvantages || []).filter(a => a.name === 'Inefficiency').reduce((n, a) => n + 4 * (a.ranks || 1), 0);
   const creationKP = Math.max(profileBaseKP, kpCost - efficiency + inefficiency);
   const physicalDiscount = technique.foundation === 'Physical' ? talentPassiveBonus093(system, 'physicalSignatureKiDiscount') : 0;
+  const advantages = profileAdvantages093(technique, technique.advantages || []);
+  const backFlipDiscount = ['Back Flip', 'Charging Assault'].every(name => advantages.some(row => row.name === name)) ? 1 : 0;
   const discount = Math.max(0, Number(usageDiscount) || 0) + (profile.signatureKiDiscount || 0) + physicalDiscount
+    + backFlipDiscount
     + (technique.foundation === 'Magic' && system?._magicStaff093 ? 2 : 0)
     + (racialPassiveBonuses093(system, 1, 1).signatureKiDiscount || 0);
   const surcharge = Math.max(0, Number(usageSurcharge) || 0);
   return { ...validation, profileBaseKP, tpFull, kpCost, creationKP, kpReduction: efficiency + discount, kpIncrease: inefficiency + surcharge, finalKP: Math.max(profileBaseKP / 2, creationKP - discount) + surcharge };
 }
 
-export function signatureUseIssue093(actor, technique) {
+export function mandatoryChargeRanks093(technique) {
+  const row = technique?.disadvantages?.find(entry => String(entry.name || '').trim().toLowerCase() === 'mandatory charge');
+  return row ? Math.max(1, Number(row.ranks) || 1) : 0;
+}
+
+export function mandatoryChargeReleaseUses093(actor, sourceKey) {
+  const state = actor.getFlag?.('world', 'dbuEnergyChargeState');
+  const release = globalThis.DBU_CHARGE_RELEASE;
+  if (!state?.active || !release || release.actorId !== actor.id || release.sourceKey !== sourceKey
+    || state.sourceKey !== sourceKey || (state.stateId && state.stateId !== release.stateId)) return 0;
+  return Number(state.maneuverUses) || 0;
+}
+
+export function concentratedStrikeCharge093(system, source, hasArea, targetCount, extraCharges = 0) {
+  if (!source.key?.startsWith('tech_') || !hasArea || targetCount !== 1
+    || !source.advantages?.some(row => row.name === 'Concentrated Strike')) return 0;
+  const profile = PROFILES_093[source.profile];
+  const cap = martialEnergyCharges(system, (profile?.chargeLimit || 7) + (profile?.freeChargesOutsideLimit || 0));
+  return (Number(source.energyCharges) || 0) + extraCharges < cap ? 1 : 0;
+}
+
+export function signatureUseIssue093(actor, technique, { chargeUses = 0 } = {}) {
   const { system } = actor;
-  if (technique.isWeapon) {
+  const disadvantages = technique.disadvantages || [];
+  const restrictedWeapon = disadvantages.find(row => row.name === 'Restricted – Weapon');
+  if (technique.isWeapon || restrictedWeapon) {
     const { item, issue } = attackWeapon093(actor, technique);
     if (issue) return issue;
-    if (!item) return 'Selecione a arma usada nesta técnica.';
+    if (!item || !technique.isWeapon) return 'Selecione a arma usada nesta técnica.';
+    if (restrictedWeapon) {
+      const choice = String(restrictedWeapon.notes || '').trim();
+      const normalized = choice.toLowerCase();
+      if (Number(restrictedWeapon.ranks) >= 2) {
+        const weapons = Array.from(actor.items || []).filter(other => other.type === 'equipment' && other.system?.equipmentType === 'weapon');
+        const named = weapons.filter(other => other.name.trim().toLowerCase() === normalized);
+        if (choice !== item.id && (named.length !== 1 || named[0].id !== item.id)) {
+          return 'Restricted – Weapon (rank 2): informe a arma específica em Notes e selecione esse item na técnica.';
+        }
+      } else {
+        const category = item.system.weaponCategory;
+        const name = globalThis.CONFIG?.DBU?.weaponCategories?.[category]?.name;
+        if (!choice || ![category, name].some(value => value?.toLowerCase() === normalized)) {
+          return 'Restricted – Weapon (rank 1): informe a categoria em Notes e selecione uma arma dessa categoria.';
+        }
+      }
+    }
+  }
+  if (disadvantages.some(row => row.name === 'Restricted – Untransformed')) {
+    const activeForms = [...(system.transformations || []).filter(row => row.active), ...(system._gainedActiveTransformations || [])];
+    if (activeForms.some(row => /^(form|enhancement)/.test(row.transformationType || '') && !isNullStage093(row))) {
+      return 'Restricted – Untransformed exige Normal State: desative a Form ou Enhancement.';
+    }
+  }
+  const requiredUses = mandatoryChargeRanks093(technique) * 2;
+  if (chargeUses < requiredUses) {
+    return `Mandatory Charge: use Energy Charge ${requiredUses} vezes nesta técnica e então libere o ataque.`;
   }
   const climax = (technique.disadvantages || []).find(row => row.name === 'Climax Attack');
   if (climax) {

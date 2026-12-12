@@ -471,6 +471,7 @@ async function dbuApplyDamage(
     preventDefault() {},
     stopPropagation() {},
     dbuSizeDamage: sizeDamage,
+    dbuMinionDestroyer: attack.minionDestroyer,
     dbuDamageCalc: attack.profileRules093 || soak || reduction
       ? defender._calculateDamageCalc(defender.system, defender.system.tier, defender.system.baseTier,
         { ...attack, defenseDamageReduction: reduction }, soak)

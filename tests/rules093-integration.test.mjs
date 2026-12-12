@@ -5,7 +5,7 @@ import { registerConfig } from '../module/helpers/config.mjs';
 import { installRules093 } from '../module/rules/config-v093.mjs';
 import { roundPools093, convertStandardToCounter093 } from '../module/rules/actions-v093.mjs';
 import { awakeningAMB, martialDie } from '../module/rules/path-to-power-v093.mjs';
-import { signatureEnergyCharges093, validateTechnique093, validateTechniqueUsage093, techniqueKiCost093 } from '../module/rules/techniques-v093.mjs';
+import { signatureEnergyCharges093, validateTechnique093, validateTechniqueUsage093, techniqueKiCost093, signatureUseIssue093, concentratedStrikeCharge093, mandatoryChargeReleaseUses093 } from '../module/rules/techniques-v093.mjs';
 import { applyRacial093, applyRacialAttribute093, applyCatalogPassives093 } from '../module/rules/runtime-v093.mjs';
 import { applyLegendRealized093, newLevelOfPower093 } from '../module/rules/transformations-v093.mjs';
 
@@ -695,6 +695,7 @@ test('an automated attack publishes one card with the native roll and the defens
     actor.getFlag = (scope, key) => scope === 'DBU-MRR-OLD' && key === 'visualConfig'
       ? { attacks: { ref_0: { visualMode: 'custom', visualMacro: 'Visual Beam' } } } : undefined;
     let savedPage;
+    let hasArea = false;
     const journal = { id: 'journal', ownership: { gm: 3, default: 0 }, getFlag: () => 'gm',
       async createEmbeddedDocuments(_type, [page]) {
         savedPage = page;
@@ -712,7 +713,7 @@ test('an automated attack publishes one card with the native roll and the defens
       assert.doesNotMatch(data.content, /^\s*}\s*$/m);
       assert.match(data.content, /<details class="dbu-attack-advanced"\s*>/);
       assert.match(data.content, /for="dbu-source"/);
-      return { index: 0, wager: 0, strikeBotch: 1, woundBotch: 1 };
+      return { index: 0, wager: 0, strikeBotch: 1, woundBotch: 1, hasArea };
     } };
     globalThis.ChatMessage = { getSpeaker: () => ({ actor: actor.id }), create: async (data, options) => {
       messages.push({ data, options });
@@ -746,6 +747,21 @@ test('an automated attack publishes one card with the native roll and the defens
     assert.match(data.content, /data-target-row/);
     assert.doesNotMatch(data.content, /data-dbu-pay="combined"/);
     assert.equal(actor.system.combatTabState.rounds[0].actions.length, 1);
+
+    hasArea = true;
+    actor.system.tier = actor.system.baseTier = 2;
+    const advantages = [{ name: 'Concentrated Strike' }, { name: 'Minion Destroyer' }];
+    actor.system.signatureTechniques = [technique({ id: 1, profile: 'Clearing', advantages })];
+    actor.sheet._trackerSourceGroups = [{ label: 'Sig. Techniques', sources: [{
+      key: 'tech_1', name: 'Focused Blast', foundation: 'Energy', profile: 'Clearing', damageCat: 'Standard',
+      strikeFormula: '1d10+10', woundFormula: '1d10+10', damageAttribute: 10, advantages
+    }] }];
+    const signature = await attack({ attackerToken, targets: [target], skipAreaTemplate: true, __dbuaActionValidated: true });
+    assert.equal(messages.length, 2);
+    assert.equal(signature.energyCharges, 1);
+    assert.equal(signature.minionDestroyer, 10);
+    assert.match(signature.woundBaseFormula, /\+2d8$/);
+    assert.match(messages[1].data.content, /Concentrated Strike \+1 EC/);
   } finally {
     const { randomID, ...globals } = saved;
     Object.assign(globalThis, globals);
@@ -810,6 +826,122 @@ for (const { scenario, targetCount, combinationTargets, baseWound, expected } of
     assert.equal(placements, 1);
   } finally {
     Object.assign(globalThis, saved);
+  }
+});
+
+test('Back Flip discounts Ki only with Charging Assault, including a grant from Blitz', () => {
+  const system = { rulesVersion: '0.9.3' };
+  const cost = (profile, names) => techniqueKiCost093(technique({
+    foundation: 'Physical', profile, advantages: names.map(name => ({ name, ranks: 1 }))
+  }), { system });
+  const single = cost('Simple', ['Back Flip']);
+  assert.equal(single.finalKP, single.kpCost);
+  const both = cost('Simple', ['Back Flip', 'Charging Assault']);
+  assert.equal(both.finalKP, both.kpCost - 1);
+  assert.equal(cost('Blitz', ['Back Flip']).kpReduction, cost('Blitz', []).kpReduction + 1);
+});
+
+test('Concentrated Strike respects the selected area, final target count and charge limits', () => {
+  const system = { rulesVersion: '0.9.3' };
+  const source = { key: 'tech_1', profile: 'Clearing', energyCharges: 6, advantages: [{ name: 'Concentrated Strike' }] };
+  assert.equal(concentratedStrikeCharge093(system, source, true, 1), 1);
+  assert.equal(concentratedStrikeCharge093(system, source, false, 1), 0);
+  assert.equal(concentratedStrikeCharge093(system, source, true, 2), 0);
+  assert.equal(concentratedStrikeCharge093(system, source, true, 1, 1), 0);
+  assert.equal(concentratedStrikeCharge093(system, { ...source, key: 'ref_0' }, true, 1), 0);
+});
+
+test('Restricted – Weapon matches a category or a specific item and still requires wielding it', () => {
+  const blade = { id: 'blade', name: 'Espada', type: 'equipment', system: {
+    equipmentType: 'weapon', weaponType: 'physical', weaponCategory: 'slashing', worn: true
+  } };
+  const dagger = { ...blade, id: 'dagger', name: 'Adaga', system: { ...blade.system } };
+  const actor = new ActorStub({ rulesVersion: '0.9.3' });
+  actor.items = [blade, dagger];
+  const restriction = { name: 'Restricted – Weapon', ranks: 1, notes: 'Slashing' };
+  const signature = technique({
+    foundation: 'Physical', profile: 'Simple', isWeapon: true, weaponEquipped: blade.id,
+    advantages: [{ name: 'Weapon Assisted', ranks: 1 }], disadvantages: [restriction]
+  });
+  assert.equal(signatureUseIssue093(actor, signature), '');
+  restriction.notes = 'Piercing';
+  assert.match(signatureUseIssue093(actor, signature), /categoria/);
+  Object.assign(restriction, { ranks: 2, notes: blade.name });
+  assert.equal(signatureUseIssue093(actor, signature), '');
+  assert.match(signatureUseIssue093(actor, { ...signature, weaponEquipped: dagger.id }), /arma específica/);
+  Object.assign(dagger, { name: blade.name });
+  assert.match(signatureUseIssue093(actor, signature), /arma específica/);
+  restriction.notes = blade.id;
+  assert.equal(signatureUseIssue093(actor, signature), '');
+  blade.system.worn = false;
+  assert.match(signatureUseIssue093(actor, signature), /Equipe/);
+});
+
+test('Restricted – Untransformed allows Awakenings and a Null Stage but blocks Forms and Enhancements', () => {
+  const signature = technique({ disadvantages: [{ name: 'Restricted – Untransformed' }] });
+  const system = { rulesVersion: '0.9.3', transformations: [
+    { active: true, transformationType: 'manifested_power' },
+    { active: true, transformationType: 'form_alternate', catalogKey: 'r093_chaotic_majin_internalized_chaos' }
+  ] };
+  const actor = new ActorStub(system);
+  assert.equal(signatureUseIssue093(actor, signature), '');
+  system.transformations.push({ active: true, transformationType: 'enhancement_standard' });
+  assert.match(signatureUseIssue093(actor, signature), /Normal State/);
+  system.transformations.at(-1).active = false;
+  system._gainedActiveTransformations = [{ transformationType: 'form_alternate' }];
+  assert.match(signatureUseIssue093(actor, signature), /Normal State/);
+});
+
+test('Mandatory Charge validates actual maneuver uses for the same release and blocks the sheet shortcut', async () => {
+  const signature = technique({ id: 1, disadvantages: [{ name: 'Mandatory Charge', ranks: 2 }] });
+  const actor = new ActorStub({ rulesVersion: '0.9.3', signatureTechniques: [signature], combatTabState: {
+    rounds: [{ roundNumber: 1, actions: [{ type: 'attack', source: 'tech_1' }] }]
+  } });
+  actor.id = 'attacker';
+  const state = { active: true, stateId: 'state', sourceKey: 'tech_1', gatheredCharges: 6, maneuverUses: 3 };
+  actor.getFlag = () => state;
+  const saved = globalThis.DBU_CHARGE_RELEASE;
+  const warn = ui.notifications.warn;
+  const warnings = [];
+  ui.notifications.warn = text => warnings.push(text);
+  globalThis.DBU_CHARGE_RELEASE = { actorId: actor.id, sourceKey: state.sourceKey, stateId: state.stateId };
+  try {
+    const releaseIssue = () => signatureUseIssue093(actor, signature, { chargeUses: mandatoryChargeReleaseUses093(actor, 'tech_1') });
+    assert.match(releaseIssue(), /4 vezes/);
+    state.maneuverUses++;
+    assert.equal(releaseIssue(), '');
+    const sheet = new DBUCharacterSheet(actor);
+    await sheet._onRollTrackerAttack({ preventDefault() {}, currentTarget: { dataset: { round: '1', actionIndex: '0' } } });
+    assert.match(warnings.at(-1), /Mandatory Charge/);
+    assert.equal(actor.system.combatTabState.roundAttackCount, undefined);
+    assert.equal(mandatoryChargeReleaseUses093(actor, 'tech_2'), 0);
+    globalThis.DBU_CHARGE_RELEASE.stateId = 'stale';
+    assert.match(releaseIssue(), /4 vezes/);
+  } finally {
+    globalThis.DBU_CHARGE_RELEASE = saved;
+    ui.notifications.warn = warn;
+  }
+});
+
+test('Minion Destroyer adds the Damage Attribute to damage that reaches a Minion', async () => {
+  const previousChat = globalThis.ChatMessage;
+  const previousUsers = game.users;
+  const messages = [];
+  globalThis.ChatMessage = { getSpeaker: () => ({}), create: data => messages.push(data) };
+  game.users = [];
+  try {
+    for (const [minion, damage, expected] of [[true, 3, 11], [false, 3, 3], [true, 0, 0]]) {
+      const actor = new ActorStub({ rulesVersion: '0.9.3', lifePoints: { value: 20, max: 20 }, minion: { enabled: minion } });
+      const sheet = new DBUCharacterSheet(actor);
+      await sheet._onApplyDamage({
+        preventDefault() {}, dbuDamageCalc: { healthReduction: damage }, dbuMinionDestroyer: 8
+      });
+      assert.equal(actor.system.lifePoints.value, 20 - expected);
+    }
+    assert.equal(messages.filter(({ content }) => content.includes('Minion Destroyer +8')).length, 1);
+  } finally {
+    globalThis.ChatMessage = previousChat;
+    game.users = previousUsers;
   }
 });
 

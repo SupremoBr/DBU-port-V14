@@ -11,7 +11,7 @@ import { applyDimensionBladeWear093, attackWeapon093 } from '../../helpers/weapo
 import { inCombat093 } from "../../rules/actions-v093.mjs";
 import { pinpointInsight093, profileRoll093, validFoundation } from "../../rules/profiles-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
-import { validateTechnique093, validateTechniqueUsage093, signatureUseIssue093, maximumWager093 } from "../../rules/techniques-v093.mjs";
+import { validateTechnique093, validateTechniqueUsage093, signatureUseIssue093, maximumWager093, mandatoryChargeReleaseUses093, concentratedStrikeCharge093 } from "../../rules/techniques-v093.mjs";
 // DBU Automation v1.8.12 DEV — Attack Core
 import { getAttackVisualSettings } from "./visual-config.js";
 import { getAreaSpec, resolveAreaTargets, magnitudeLabel } from "./area-attack.js";
@@ -1237,7 +1237,7 @@ if (uses093(actor.system) && source.key?.startsWith("tech_")) {
   if (technique) {
     const validation = validateTechnique093(technique, actor.system);
     if (!validation.ok) return ui.notifications.warn(validation.issues.join("; "));
-    const restriction = signatureUseIssue093(actor, technique);
+    const restriction = signatureUseIssue093(actor, technique, { chargeUses: mandatoryChargeReleaseUses093(actor, source.key) });
     if (restriction) return ui.notifications.warn(restriction);
     if (inCombat093(actor)) {
       const tracker = context.trackerAttack;
@@ -1326,6 +1326,9 @@ if (
 const targetKeys = targetTokens.map(token => token.document?.uuid);
 if (!surgingTargetsAllowed093(actor.system, targetKeys, areaEnabled)) return ui.notifications.warn("Surging: inclua o Focus selecionado na ficha. Outros alvos exigem área.");
 const focusCharge = surgingCharge093(actor.system, source);
+const concentratedCharge = uses093(actor.system)
+  ? concentratedStrikeCharge093(actor.system, source, areaEnabled, targetTokens.length, focusCharge) : 0;
+const bonusCharges = focusCharge + concentratedCharge;
 let calledStrikePenalty = 0;
 let calledWoundBonus = 0;
 if (selection.calledShot) {
@@ -1515,7 +1518,7 @@ try {
   nativeMessage = await sheet._onRollTrackerAttack({
     preventDefault() {},
     currentTarget: { dataset: { round: String(currentRound.roundNumber), actionIndex: String(actionIndex) } }
-  }, { prepareOnly: true, focusCharge });
+  }, { prepareOnly: true, focusCharge: bonusCharges });
 } catch (error) {
   console.error("DBU | _onRollTrackerAttack:", error);
   return ui.notifications.error("Erro executando a rolagem original do DBU.");
@@ -1841,7 +1844,9 @@ const attackData = {
   originalDamageCategory,
   damageCategoryAdjusted,
 
-  energyCharges: Number(source.energyCharges || 0) + focusCharge,
+  energyCharges: Number(source.energyCharges || 0) + bonusCharges,
+  minionDestroyer: uses093(actor.system) && source.key?.startsWith("tech_")
+    && reflectAdvantages.some(row => row.name === "Minion Destroyer") ? source.damageAttribute : undefined,
   determined: uses093(actor.system) && !!actor.system.combatStates?.determined,
   powerShot: Number(source.powerShot || 0),
 
@@ -2026,7 +2031,8 @@ const targetRows = targetTokens
 const metaChips = [
   `${source.foundation || ""}${source.profile ? ` / ${source.profile}` : ""}`.trim(),
   chosenDamageCategory,
-  source.energyCharges ? `EC ${source.energyCharges}` : "",
+  (source.energyCharges || bonusCharges) ? `EC ${Number(source.energyCharges || 0) + bonusCharges}` : "",
+  concentratedCharge ? "Concentrated Strike +1 EC" : "",
   source.powerShot ? `Power Shot ${source.powerShot}` : "",
   areaEnabled ? `🎯 ${areaResolution?.areaData?.label || `${magnitudeLabel(chosenMagnitude)} ${chosenShape === "circle" ? "Sphere" : chosenShape === "cone" ? "Cone" : "Line"} AoE`} · ${areaMode === "auto" ? "AUTO" : areaMode === "auto-adjusted" ? "AUTO + AJUSTE" : "MANUAL"}` : "",
   selection.calledShot ? "Called Shot · " + dbuEsc(selection.calledLocation) : "",

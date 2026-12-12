@@ -112,6 +112,7 @@ export const techniquesMethods = {
         strikeFormula: strikeInfo.formula,
         strikeCT: ctInfo.strikeCT,
         woundFormula: woundInfo.formula,
+        damageAttribute: woundInfo.damageAttribute,
         woundCT: ctInfo.woundCT,
         dodgeCT: ctInfo.dodgeCT,
         damageCat: woundInfo.damageCat,
@@ -186,7 +187,7 @@ export const techniquesMethods = {
             advantages: optionsFor(cloned, enrichedAdvantages, advData),
             disadvantages: optionsFor(cloned, enrichedDisadvantages, disadvData),
             strikeFormula: strikeInfo.formula, strikeCT: ctInfo.strikeCT,
-            woundFormula: woundInfo.formula, woundCT: ctInfo.woundCT,
+            woundFormula: woundInfo.formula, damageAttribute: woundInfo.damageAttribute, woundCT: ctInfo.woundCT,
             dodgeCT: ctInfo.dodgeCT, damageCat: woundInfo.damageCat,
             ctNotes: ctInfo.notes
           });
@@ -243,7 +244,7 @@ export const techniquesMethods = {
           advantages: optionsFor(cloned, enrichedAdvantages, advData),
           disadvantages: optionsFor(cloned, enrichedDisadvantages, disadvData),
           strikeFormula: strikeInfo.formula, strikeCT: ctInfo.strikeCT,
-          woundFormula: woundInfo.formula, woundCT: ctInfo.woundCT,
+          woundFormula: woundInfo.formula, damageAttribute: woundInfo.damageAttribute, woundCT: ctInfo.woundCT,
           dodgeCT: ctInfo.dodgeCT, damageCat: woundInfo.damageCat,
           ctNotes: ctInfo.notes
         });
@@ -570,7 +571,7 @@ export const techniquesMethods = {
     if (tech.profile === "Mega Flare" && charges >= 7) damageCat = "Direct";
 
     const weaponCategoryBonus = system.equipmentFlags?.weaponDamageCatBonus?.[weapon?.id] || 0;
-    return { formula, damageCat: shiftAttackDamageCategory(damageCat,
+    return { formula, damageAttribute: damageAttr, damageCat: shiftAttackDamageCategory(damageCat,
       (system.aptitudes?.attackingDamageCategory || 0) + weaponCategoryBonus) };
   },
 

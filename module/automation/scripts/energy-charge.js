@@ -1,5 +1,6 @@
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower, martialEnergyCharges } from "../../rules/path-to-power-v093.mjs";
+import { mandatoryChargeRanks093 } from "../../rules/techniques-v093.mjs";
 import { energyChargeDie } from "../../helpers/custom-buffs.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { renderActionWindow, ACTION_WINDOW_DIALOG_OPTIONS } from "./ui/action-windows.js";
@@ -477,11 +478,7 @@ function dbuGetMandatoryChargeInfo(actor, sourceKey) {
     String(t.id ?? t._id ?? "") === techId
   );
 
-  const mandatory = (tech?.disadvantages || []).find(d =>
-    String(d.name || "").trim().toLowerCase() === "mandatory charge"
-  );
-
-  const ranks = mandatory ? Math.max(1, Number(mandatory.ranks) || 1) : 0;
+  const ranks = mandatoryChargeRanks093(tech);
 
   return {
     ranks,

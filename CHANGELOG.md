@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.106] — Vantagens e desvantagens em Técnicas Assinatura
+
+- Concentrated Strike adiciona uma Energy Charge quando a área tem um único alvo. Back Flip reduz o custo em 1(T) com Charging Assault. Minion Destroyer soma o Atributo de Dano ao dano sofrido por Minions.
+- Restricted – Untransformed verifica Normal State. Restricted – Weapon verifica a categoria no rank 1 e a arma específica no rank 2, conforme o campo Notes.
+- Mandatory Charge exige dois usos da manobra Energy Charge por rank e valida a liberação da técnica mesmo quando o ataque é iniciado pela ficha.
+
 ## [1.0.12-rules093-alpha.105] — Homing em Técnicas Assinatura
 
 - Em ataques sem área, Homing pode repetir Strike após um erro, até o número de ranks, com +1(T) acumulado por erro. As tentativas aparecem na carta do ataque.

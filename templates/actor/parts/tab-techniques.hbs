@@ -367,7 +367,8 @@
                   <option value="Wound" {{#if (eq notes "Wound")}}selected{{/if}}>Wound</option>
                 </select>
                 {{else}}
-                <input type="text" class="disadv-input" data-tech-id="{{../id}}" data-disadv-index="{{@index}}" data-field="notes" value="{{notes}}" />
+                <input type="text" class="disadv-input" data-tech-id="{{../id}}" data-disadv-index="{{@index}}" data-field="notes" value="{{notes}}"
+                  {{#if (eq name "Restricted – Weapon")}}placeholder="Categoria ou arma" title="Rank 1: nome da categoria. Rank 2: nome único ou ID do item." aria-label="Categoria ou arma exigida"{{/if}} />
                 {{/if}}
               </td>
               <td class="disadv-tp">{{tpCost}}</td>

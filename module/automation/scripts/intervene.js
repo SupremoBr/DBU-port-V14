@@ -508,7 +508,10 @@ async function applyPreparedDamage(actor, attack, {
   const dbuDamageCalc = actor._calculateDamageCalc(system, system.tier, system.baseTier,
     { ...attack, defenseDamageReduction: adjustments.reduction }, extraSoak + adjustments.soak);
   const predicted = Math.max(0, Number(dbuDamageCalc?.healthReduction || 0));
-  const damage = await sheet._onApplyDamage({ preventDefault() {}, stopPropagation() {}, dbuAttackingManeuver: true, dbuDamageCalc });
+  const damage = await sheet._onApplyDamage({
+    preventDefault() {}, stopPropagation() {}, dbuAttackingManeuver: true, dbuDamageCalc,
+    dbuMinionDestroyer: attack.minionDestroyer
+  });
   await recordAttackFollowUp(actor, followUp, damage);
 
   const afterLP = Number(actor.system.lifePoints?.value || 0);

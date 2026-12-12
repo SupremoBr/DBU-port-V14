@@ -370,7 +370,9 @@ export const combatTrackerMethods = {
     }
     const profile = uses093(this.actor.system) && PROFILES_093[sd.profile];
     const homing = uses093(this.actor.system) && homingRanks093(sd);
-    if (!prepareOnly && (homing || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
+    const targetModifiers = uses093(this.actor.system) && sd.advantages?.some(row =>
+      ["Concentrated Strike", "Minion Destroyer"].includes(row.name));
+    if (!prepareOnly && (homing || targetModifiers || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
       const attackerToken = globalThis.canvas?.ready && tokenForActor(this.actor);
       if (attackerToken) {
         const { attack } = await import("../../automation/scripts/attack.js");
@@ -406,12 +408,13 @@ export const combatTrackerMethods = {
     let woundFormula = wager > 0
       ? `${woundFormulaBase}${woundFormulaBase.includes("+") ? "+" : "+"}${wager}`
       : woundFormulaBase;
-    if (focusCharge) {
+    if (focusCharge > 0) {
       const signature = String(action.source).startsWith("tech_");
       const technique = this.actor.system.signatureTechniques?.find(t => "tech_"+t.id === action.source);
       const die = energyChargeDie(this.actor.system.aptitudes, { signature, maximumCharge: technique?.advantages?.some(a => a.name === "Maximum Charge") });
       const tier = this.actor.system.tier || 1;
-      woundFormula += "+" + tier + die + (sd.profile === "Mega Flare" ? "+" + tier : "");
+      const chargeFormula = "+" + tier + die + (sd.profile === "Mega Flare" ? "+" + tier : "");
+      woundFormula += chargeFormula.repeat(focusCharge);
     }
     if (action.calledWoundBonus) woundFormula += "+" + Number(action.calledWoundBonus);
     if (chargingBonus > 0) woundFormula = `${woundFormula}+${chargingBonus}`;
@@ -535,6 +538,7 @@ export const combatTrackerMethods = {
       : "";
     const metaChips = [
       homing && !prepareOnly ? "Homing · requer ataque com alvo no HUD" : "",
+      targetModifiers && !prepareOnly ? "Vantagem por alvo · requer ataque com alvo no HUD" : "",
       uses093(this.actor.system) && sd.profile === "Pinpoint"
         ? `Pinpoint · ignora ${pinpointInsight093(this.actor.system, strikeCrit)} Soak` : "",
       uses093(this.actor.system) && !prepareOnly && sd.profile === "Combination"

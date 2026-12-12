@@ -14,7 +14,7 @@ import { Dialog } from '../helpers/foundry-compat.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093, awakeningLimits, validateTransformationStack, fullAwakeningRecovery, stackedStressRequirement } from './v093.mjs';
 import { roundPools093, convertStandardToCounter093, isOwnTurn093, inCombat093, rowActionType093 } from './actions-v093.mjs';
-import { validateTechnique093, validateTechniqueUsage093, signatureUseIssue093, maximumWager093 } from './techniques-v093.mjs';
+import { validateTechnique093, validateTechniqueUsage093, signatureUseIssue093, maximumWager093, mandatoryChargeReleaseUses093 } from './techniques-v093.mjs';
 import { roundKey, resolutionOwner, rollPressure093, adjustRacialResource093, racialEncounterReset093, racialResourceView093, racialTurnReset093, promptPressureCheck093, rollPhantomSteadfast093, useMakyanPower093 } from './racial-resources-v093.mjs';
 import { editAttackGrant093 } from './attack-grants-v093.mjs';
 import { pendingSteadfast093 } from './health-thresholds-v093.mjs';
@@ -346,7 +346,9 @@ export function installRulesSheet093(Sheet) {
         if (tech) {
           if (this.actor.system.minion?.enabled && /ultimate|dramatic[ _-]*finisher/i.test(tech.type || '')) return warn('Minions não podem usar Ultimates ou Dramatic Finishers.');
           const result = validateTechnique093(tech, this.actor.system); if (!result.ok) return warn(result.issues.join('; '));
-          const restriction = signatureUseIssue093(this.actor, tech); if (restriction) return warn(restriction);
+          const chargeUses = name === '_onRollTrackerAttack' && args[0]?.prepareOnly
+            ? mandatoryChargeReleaseUses093(this.actor, row.source) : 0;
+          const restriction = signatureUseIssue093(this.actor, tech, { chargeUses }); if (restriction) return warn(restriction);
           if (inCombat093(this.actor)) { const usage = validateTechniqueUsage093(this.actor, tech, { excludeIndex: index }); if (!usage.ok) return warn(usage.reason); }
         }
       }

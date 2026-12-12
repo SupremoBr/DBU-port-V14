@@ -477,6 +477,8 @@ export const combatDamageMethods = {
       }
     }
 
+    const minionDestroyer = damage > 0 && system.minion?.enabled ? Math.max(0, Number(event.dbuMinionDestroyer) || 0) : 0;
+    damage += minionDestroyer;
     const stamina = spendNarrativeStamina093(this.actor, damage, "staminaForDamage");
     damage -= stamina.amount;
     const currentLP = system.lifePoints?.value ?? 0;
@@ -845,7 +847,8 @@ export const combatDamageMethods = {
       const chips = [
         `<span class="dbu-meta-chip">${catLabel}</span>`,
         defenseLabel ? `<span class="dbu-meta-chip">${defenseLabel}</span>` : "",
-        `<span class="dbu-meta-chip">Soak+DR −${dc?.totalReduction ?? 0}</span>`
+        `<span class="dbu-meta-chip">Soak+DR −${dc?.totalReduction ?? 0}</span>`,
+        minionDestroyer ? `<span class="dbu-meta-chip">Minion Destroyer +${minionDestroyer}</span>` : ""
       ].filter(Boolean).join("");
       ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),

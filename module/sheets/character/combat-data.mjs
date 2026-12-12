@@ -418,6 +418,7 @@ export const combatDataMethods = {
         weaponId: item?.id,
         weaponIssue: armed ? issue || (item ? undefined : "Selecione a arma usada nesta técnica.") : undefined,
         woundFormula: tech.woundFormula || "",
+        damageAttribute: tech.damageAttribute,
         strikeCT: tech.strikeCT || 10,
         woundCT: tech.woundCT || 10,
         damageCat: tech.damageCat || "Standard",
