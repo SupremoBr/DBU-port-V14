@@ -3,6 +3,7 @@ import { qualityFits, qualitySlots, qualitySpecial } from "../../data/equipment-
 import { uses093 } from '../../rules/v093.mjs';
 import { inCombat093 } from '../../rules/actions-v093.mjs';
 import { Dialog } from "../../helpers/foundry-compat.mjs";
+import { accessoryCatalogEntry, accessoryIdentity, accessorySlots, equippedAccessories } from "../../equipment-automation/accessories.mjs";
 import { weaponLifeMax, weaponBroken, weaponUsesHand, wieldedWeapons } from "../../helpers/weapon-state.mjs";
 
 const craftCategories = ["Novice", "Apprentice", "Qualified", "Expert", "Master", "Grandmaster"];
@@ -17,11 +18,7 @@ export function equipmentCraftDC(item, config = CONFIG.DBU) {
     const adjustment = type === "apparel" && system.apparelCategory === "standard_clothing" ? 1 : 0;
     category = craftCategories[grade - adjustment];
   } else if (type === "accessory") {
-    const catalog = config?.accessoryData || {};
-    const name = item.name?.trim().toLowerCase();
-    const entry = system.accessoryKey ? catalog[system.accessoryKey]
-      : Object.values(catalog).find(option => option.name.toLowerCase() === name);
-    category = entry?.craftDC;
+    category = accessoryCatalogEntry(item, config?.accessoryData || {})?.craftDC;
   } else if (type === "basicItem") {
     category = config?.basicItemsCatalog?.[system.basicItemKey]?.craftDC;
   }
@@ -131,10 +128,10 @@ export const equipmentMethods = {
       { key: "middleLayer", label: "Middle Layer" },
       { key: "bottomLayer", label: "Bottom Layer" }
     ];
-    const accSlots = [
-      { key: "accessory1", label: "Accessory 1" },
-      { key: "accessory2", label: "Accessory 2" }
-    ];
+    const activeAccessories = new Set(equippedAccessories(accessories, slots));
+    for (const item of accessories) {
+      item._accessoryEquipped = currentRules ? activeAccessories.has(item) : item.system.worn;
+    }
     context.wornLayers = layers.map(l => {
       const itemId = slots[l.key] || "";
       const item = itemId ? this.actor.items.get(itemId) : null;
@@ -150,11 +147,11 @@ export const equipmentMethods = {
         isSelected: system.selectedWornLayer === l.key
       };
     });
-    context.accessorySlots = accSlots.map(a => {
-      const itemId = slots[a.key] || "";
+    context.accessorySlots = accessorySlots.map((key, index) => {
+      const itemId = slots[key] || "";
       const item = itemId ? this.actor.items.get(itemId) : null;
       return {
-        key: a.key, label: a.label, assignedId: itemId, assigned: !!item,
+        key, label: `Accessory ${index + 1}`, assignedId: itemId, assigned: !!item,
         name: item?.name || "", effect: item?.system.description || ""
       };
     });
@@ -348,6 +345,25 @@ export const equipmentMethods = {
         return;
       }
     }
+    if (uses093(this.actor.system) && item.system.equipmentType === "accessory") {
+      const slots = this.actor.system.wornApparelSlots || {};
+      const equipped = equippedAccessories(this.actor.items, slots);
+      if (checked) {
+        if (equipped.includes(item)) return;
+        if (equipped.length >= accessorySlots.length || equipped.some(other => accessoryIdentity(other) === accessoryIdentity(item))) {
+          event.currentTarget.checked = false;
+          return ui.notifications.warn("Você pode equipar até dois acessórios diferentes.");
+        }
+        const free = accessorySlots.find(slot => !equipped.some(other => other.id === slots[slot])) ?? accessorySlots.at(-1);
+        return this.actor.update({ [`system.wornApparelSlots.${free}`]: itemId });
+      }
+      if (item.system.worn) await item.update({ "system.worn": false });
+      const occupied = accessorySlots.filter(slot => slots[slot] === itemId);
+      if (occupied.length) {
+        await this.actor.update(Object.fromEntries(occupied.map(slot => [`system.wornApparelSlots.${slot}`, ""])));
+      }
+      return;
+    }
     await item.update({ "system.worn": checked });
   },
 
@@ -433,24 +449,29 @@ export const equipmentMethods = {
     event.preventDefault();
     const layer = event.currentTarget.dataset.layer;
     const itemId = event.currentTarget.value || "";
-    if (itemId && uses093(this.actor.system)) {
+    if (uses093(this.actor.system)) {
       const slots = this.actor.system.wornApparelSlots || {};
-      const item = this.actor.items.get(itemId);
-      const accessory = layer.startsWith("accessory");
-      const duplicate = Object.entries(slots).some(([slot, id]) => {
-        if (slot === layer || !id) return false;
-        if (id === itemId) return true;
-        if (!accessory || !slot.startsWith("accessory")) return false;
-        const other = this.actor.items.get(id);
-        const key = item?.system.basicItemKey;
-        if (key) return key === other?.system.basicItemKey;
-        const name = item?.name.trim().toLowerCase();
-        return !!name && name === other?.name.trim().toLowerCase();
-      });
-      if (duplicate || item?.system.equipmentType !== (accessory ? "accessory" : "apparel")) {
-        event.currentTarget.value = slots[layer] || "";
-        return ui.notifications.warn("Selecione um equipamento válido que ainda não esteja em outro espaço.");
+      const previousId = slots[layer] || "";
+      if (itemId === previousId) return;
+      const accessory = accessorySlots.includes(layer);
+      if (itemId) {
+        const item = this.actor.items.get(itemId);
+        const assignedElsewhere = Object.entries(slots).some(([slot, id]) => slot !== layer && id === itemId);
+        if (assignedElsewhere || item?.system.equipmentType !== (accessory ? "accessory" : "apparel")) {
+          event.currentTarget.value = previousId;
+          return ui.notifications.warn("Selecione um equipamento válido que ainda não esteja em outro espaço.");
+        }
+        if (accessory) {
+          const others = Array.from(this.actor.items).filter(other => other.id !== previousId && other.id !== itemId);
+          const equipped = equippedAccessories(others, slots);
+          if (equipped.length >= accessorySlots.length || equipped.some(other => accessoryIdentity(other) === accessoryIdentity(item))) {
+            event.currentTarget.value = previousId;
+            return ui.notifications.warn("Você pode equipar até dois acessórios diferentes.");
+          }
+        }
       }
+      const previous = accessory && previousId ? this.actor.items.get(previousId) : null;
+      if (previous?.system.worn) await previous.update({ "system.worn": false });
     }
     await this.actor.update({ [`system.wornApparelSlots.${layer}`]: itemId });
   },

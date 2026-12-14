@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.108] — Passivas de acessórios
+
+- Acessórios equipados aplicam seus bônus de Damage Reduction, velocidade, salvamentos e perícias. Inclui Armored Gloves, Helmet, Bunny Ears, Champion Belt, Sash, Mask, Flowing Fashion e Trucker Hat.
+- A caixa Equipped e os espaços de acessórios usam o mesmo estado. A ficha aplica o limite de dois acessórios diferentes e reconhece itens antigos salvos pelo nome do catálogo.
+
 ## [1.0.12-rules093-alpha.107] — HUD de combate
 
 - Centraliza as abas em fileiras e mantém Limiar e Karma à esquerda, com os atalhos na borda direita.

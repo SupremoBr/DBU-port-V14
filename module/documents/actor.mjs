@@ -44,6 +44,7 @@ import { applyAlternateFormBonuses } from "../racial-automation/alternate-forms.
 import { applyLegendaryFormBonuses } from "../racial-automation/legendary-forms.mjs";
 import { applyLegendaryTraitBonuses } from "../racial-automation/legendary-traits.mjs";
 import { applyTalentBonuses } from "../racial-automation/talents.mjs";
+import { accessoryPassiveBonuses } from "../equipment-automation/accessories.mjs";
 import { applyEquipmentQualityBonuses } from "../equipment-automation/qualities.mjs";
 import { applyBestialTraitBonuses } from "../racial-automation/bestial-traits.mjs";
 import { applyCyberneticTraitBonuses, getActiveCyberneticTraits, getCyberneticAttrBonus } from "../racial-automation/cybernetic-traits.mjs";
@@ -335,6 +336,10 @@ export class DBUActor extends Actor {
       system.lifePoints.value = Math.min(system.lifePoints.value, system.lifePoints.max);
       system.kiPool.value = Math.min(system.kiPool.value, system.kiPool.max);
     }
+
+    system._accessoryBonuses093 = uses093(system)
+      ? accessoryPassiveBonuses(this.items, system.wornApparelSlots, baseTier)
+      : undefined;
 
     // ---- Saving Throws ----
     this._calculateSavingThrows(system, tier, racialBonuses);
@@ -1427,7 +1432,8 @@ export class DBUActor extends Actor {
         ? (system._minionZ || 0) : 0;
 
       const bonus = attrScore + profBonus + auraBonus + customSaveBonus + valorBonus + strugglingBonus + lightningInitBonus
-        - drunkPenalty - minionSavePenalty + minionClassSaves + (racialBonuses[`${saveKey}Save`] || 0);
+        - drunkPenalty - minionSavePenalty + minionClassSaves + (racialBonuses[`${saveKey}Save`] || 0)
+        + (system._accessoryBonuses093?.[`${saveKey}Save`] || 0);
       // CT formula: max(7, 10 - proficiency(1) - mindful(1))
       // CT is only reduced by boolean flags (1 each), NOT by the full save bonus
       const profCT = isProficient ? 1 : 0;
@@ -1752,7 +1758,8 @@ export class DBUActor extends Actor {
 
     // --- Normal Speed ---
     // Formula: 2 + floor(AG total / 2) + SizeMod + AuraBonus
-    let normalSpeed = Math.max(0, 2 + Math.floor(agTotal / 2) + sizeData.speedMod + (racialBonuses.normalSpeed || 0));
+    let normalSpeed = Math.max(0, 2 + Math.floor(agTotal / 2) + sizeData.speedMod
+      + (racialBonuses.normalSpeed || 0) + (system._accessoryBonuses093?.normalSpeed || 0));
     if (this._isConditionActive(system, "prone")) normalSpeed = Math.floor(normalSpeed / 2);
 
     // Aura Speed Bonus (benefit — skipped with Infusion)
@@ -1791,7 +1798,8 @@ export class DBUActor extends Actor {
     // --- Boosted Speed ---
     // Formula: 2 + AG total + SizeMod + AuraBonus
     const uniquePassives = uniqueCombatPassives093(this, system, tier);
-    let boostedSpeed = Math.max(0, 2 + agTotal + sizeData.speedMod + (racialBonuses.boostedSpeed || 0) + uniquePassives.boostedSpeed);
+    let boostedSpeed = Math.max(0, 2 + agTotal + sizeData.speedMod
+      + (racialBonuses.boostedSpeed || 0) + (system._accessoryBonuses093?.boostedSpeed || 0) + uniquePassives.boostedSpeed);
     if (this._isConditionActive(system, "prone")) boostedSpeed = Math.floor(boostedSpeed / 2);
 
     // Aura Speed Bonus (Boosted; benefit skipped with Infusion, penalty kept)
@@ -2081,7 +2089,7 @@ export class DBUActor extends Actor {
 
     // --- Equipment Derived ---
     system.equipment = system.equipment || {};
-    system.equipment.dr = this._getEquipmentDR();
+    system.equipment.dr = this._getEquipmentDR() + (system._accessoryBonuses093?.damageReduction || 0);
     system.equipment.combatPenalty = this._getEquipmentCombatPenalty();
     system.equipment.layerPenalty = this._calcLayerPenalty();
 

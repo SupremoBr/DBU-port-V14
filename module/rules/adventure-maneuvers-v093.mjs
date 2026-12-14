@@ -1,3 +1,5 @@
+import { accessoryIdentity, equippedAccessories } from "../equipment-automation/accessories.mjs";
+
 const adventureSource = "https://dbu-rpg.com/adventure/";
 const official = "https://dbu-rpg.com/";
 const once = "1/sessão";
@@ -84,10 +86,7 @@ export function adventureManeuvers093(system, abilities, { skillNames = [], item
     ]) entries.push({ id, name, time, limit, description, prerequisites: "Big Gete Star Integration", source: official + "big-gete-star-integration/" });
   }
   const basicItems = new Set(items.filter(item => item.system?.equipmentType === "basicItem").map(item => item.system.basicItemKey));
-  const slots = system.wornApparelSlots || {};
-  const scouter = items.some(item => item.system?.equipmentType === "accessory"
-    && (item.system.accessoryKey ? item.system.accessoryKey === "scouter" : item.name?.trim().toLowerCase() === "scouter")
-    && (item.system.worn || slots.accessory1 === item.id || slots.accessory2 === item.id));
+  const scouter = equippedAccessories(items, system.wornApparelSlots).some(item => accessoryIdentity(item) === "scouter");
   const equipmentSource = official + "basic-items-accessories/";
   if (basicItems.has("dragon_radar")) entries.push({ id: "item-search", name: "Item Search", prerequisites: "Dragon Radar",
     description: "Use o radar para procurar uma Dragon Ball. O radar não concede a busca de outros itens.", source: equipmentSource });

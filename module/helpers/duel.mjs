@@ -1,6 +1,6 @@
 import { rollBreakdown } from "./roll-breakdown.mjs";
 import { mutationSkillRollBonus093 } from "../rules/racial-passives-v093.mjs";
-import { skillAttribute } from "./skill-attributes.mjs";
+import { equipmentSkillBonus, skillAttribute } from "./skill-attributes.mjs";
 import { uniqueSkillPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { Dialog, onRenderChatMessage } from "./foundry-compat.mjs";
 /**
@@ -949,7 +949,7 @@ export function computeSkillBonus(actor, skillKey) {
   const rank = actor.system.skills?.[skillKey]?.rank ?? actor.system.skills?.[skillKey] ?? 0;
   const attrScore = actor.system.attributes?.[attrKey]?.score ?? 0;
   const gs = actor.system.aptitudes?.giftedStudentSkillBonus || 0;
-  const equip = Number(actor.system.equipmentFlags?.skillBonuses?.[skillKey]) || 0;
+  const equip = equipmentSkillBonus(actor.system, skillKey, attrKey);
   // Alternate Sight (bestial trait) + racial Perception bonuses (Part Beast, Lock-On, …)
   const bestial = skillKey === "perception"
     ? (Number(actor.system._bestialPerceptionBonus) || 0)

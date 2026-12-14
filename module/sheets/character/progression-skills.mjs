@@ -1,7 +1,7 @@
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { mutationSkillRollBonus093 } from "../../rules/racial-passives-v093.mjs";
-import { skillAttribute } from "../../helpers/skill-attributes.mjs";
+import { equipmentSkillBonus, skillAttribute } from "../../helpers/skill-attributes.mjs";
 import { uniqueSkillPassives093 } from "../../rules/unique-abilities-v093.mjs";
 import { stateLevel, ragingBotch } from "../../rules/states-v093.mjs";
 import { martialAttributeBudget, martialAttributeWarnings, martialDie, martialLevel, martialProgressionRows, martialResourcePenalty, martialRowLevel, martialSkillSlots, progressionRowIsEarned, usesPathToPower, validMartialAttributes } from "../../rules/path-to-power-v093.mjs";
@@ -281,7 +281,7 @@ export const progressionSkillsMethods = {
     const attr = Math.floor((system.attributes?.[attrKey]?.score ?? 0) / 2);
     const ranks = rankNum * 2;
     const gs = system.aptitudes?.giftedStudentSkillBonus || 0;
-    const equip = Number(system.equipmentFlags?.skillBonuses?.[skillKey]) || 0;
+    const equip = equipmentSkillBonus(system, skillKey, attrKey);
     const unique = uniqueSkillPassives093(this.actor, skillKey);
     const traits = (skillKey === "perception"
       ? (Number(system._bestialPerceptionBonus) || 0) + (Number(system.aptitudes?.perceptionBonus) || 0) : 0)
@@ -381,7 +381,7 @@ export const progressionSkillsMethods = {
         const sAttrData = suppActor.system.attributes?.[attrKey];
         const sAttrScore = sAttrData?.score ?? 0;
         // Suppressed actor's own equipment skill bonuses (Absorption pulls best total)
-        const sEquipBonus = Number(suppActor.system.equipmentFlags?.skillBonuses?.[skillKey]) || 0;
+        const sEquipBonus = equipmentSkillBonus(suppActor.system, skillKey, attrKey);
         const sBonus = Math.floor(sAttrScore / 2) + (Number(sRank) || 0) * 2 + sEquipBonus + unique.bonus;
         if (sBonus > bonus) {
           bonus = sBonus;

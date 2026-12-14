@@ -424,7 +424,7 @@
         <span class="eq-type-badge accessory-badge">Accessory</span>
         <span class="eq-type-badge eq-craft-dc">Craft DC {{_craftDCLabel}}</span>
         <div class="eq-card-controls">
-          <label class="eq-worn-label"><input type="checkbox" class="eq-worn-toggle" data-item-id="{{_id}}" {{#if system.worn}}checked{{/if}} /> Equipped</label>
+          <label class="eq-worn-label"><input type="checkbox" class="eq-worn-toggle" data-item-id="{{_id}}" {{#if _accessoryEquipped}}checked{{/if}} /> Equipped</label>
           <a class="item-delete" data-item-id="{{_id}}" title="Delete"><i class="fas fa-trash"></i></a>
         </div>
       </div>

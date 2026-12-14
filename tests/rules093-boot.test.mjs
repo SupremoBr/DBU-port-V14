@@ -446,6 +446,115 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     }
   });
 
+  await t.test('accessory passives reach derived stats and both skill paths only while equipped', async () => {
+    const { progressionSkillsMethods } = await import('../module/sheets/character/progression-skills.mjs');
+    const { computeSkillBonus } = await import('../module/helpers/duel.mjs');
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race: 'earthling', level: 6, rulesVersion: '0.9.3'
+    });
+    system.damageCalc.woundRoll = 60;
+    const items = Object.fromEntries(['armored_gloves', 'helmet', 'bunny_ears', 'sash', 'champion_belt',
+      'mask', 'flowing_fashion', 'trucker_hat'].map(key => [key, {
+      id: key, type: 'equipment', name: CONFIG.DBU.accessoryData[key].name,
+      system: { equipmentType: 'accessory', accessoryKey: key, worn: false }
+    }]));
+    delete items.mask.system.accessoryKey;
+    items.mask.name = '  MASK  ';
+    items.helmet.name = 'Helmet renovado';
+    const inventory = Object.values(items);
+    inventory.get = id => inventory.find(item => item.id === id);
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), { system, items: inventory });
+    const stats = () => {
+      system.prepareDerivedData();
+      system.tier += 1;
+      actor._prepareCharacterData(system);
+      const skill = (key, attribute) => progressionSkillsMethods._calcSkillBreakdown.call({ actor }, key, '', attribute).equip;
+      return {
+        dr: system.status.damageReduction, damage: system.damageCalc.healthReduction,
+        normal: system.status.normalSpeed, boosted: system.status.boostedSpeed,
+        impulsive: system.savingThrows.impulsive.bonus, morale: system.savingThrows.morale.bonus,
+        bluff: skill('bluff'), performance: skill('performance'), pilot: skill('piloting'),
+        forceBluff: skill('bluff', 'fo'), personalityPilot: skill('piloting', 'pe'),
+        bluffClash: computeSkillBonus(actor, 'bluff')
+      };
+    };
+    const baseline = stats();
+    const baseTier = system.baseTier;
+    assert.ok(baseTier > 1 && system.tier > baseTier);
+
+    system.wornApparelSlots.accessory1 = 'helmet';
+    items.helmet.system.worn = true;
+    items.armored_gloves.system.worn = true;
+    const armored = stats();
+    assert.equal(armored.dr, baseline.dr + 2 * baseTier);
+    assert.equal(armored.damage, baseline.damage - 2 * baseTier);
+    assert.equal(armored.bluff, baseline.bluff + 2);
+    assert.equal(armored.bluffClash, baseline.bluffClash + 2);
+    assert.deepEqual(stats(), armored);
+
+    items.helmet.system.worn = items.armored_gloves.system.worn = false;
+    inventory.push({ ...items.helmet, id: 'duplicate', name: 'Outro elmo', system: { ...items.helmet.system, worn: true } });
+    const oneHelmet = stats();
+    assert.equal(oneHelmet.dr, baseline.dr + baseTier);
+    assert.equal(oneHelmet.bluff, baseline.bluff + 2);
+
+    system.wornApparelSlots.accessory1 = 'bunny_ears';
+    system.wornApparelSlots.accessory2 = 'sash';
+    const travel = stats();
+    assert.equal(travel.normal, baseline.normal + baseTier);
+    assert.equal(travel.boosted, baseline.boosted + 2 * baseTier);
+    assert.equal(travel.impulsive, baseline.impulsive + baseTier);
+    assert.equal(travel.dr, baseline.dr);
+    inventory.pop();
+
+    system.wornApparelSlots.accessory1 = 'champion_belt';
+    system.wornApparelSlots.accessory2 = 'mask';
+    const champion = stats();
+    assert.equal(champion.morale, baseline.morale + baseTier);
+    assert.equal(champion.bluff, baseline.bluff + 4);
+    assert.equal(champion.bluffClash, baseline.bluffClash + 4);
+    assert.equal(champion.forceBluff, baseline.forceBluff + 2);
+    assert.equal(champion.pilot, baseline.pilot);
+    assert.equal(champion.personalityPilot, baseline.personalityPilot + 2);
+
+    system.wornApparelSlots.accessory1 = 'flowing_fashion';
+    system.wornApparelSlots.accessory2 = 'trucker_hat';
+    const performance = stats();
+    assert.equal(performance.performance, baseline.performance + 2);
+    assert.equal(performance.pilot, baseline.pilot + 2);
+
+    system.wornApparelSlots.accessory1 = system.wornApparelSlots.accessory2 = '';
+    assert.deepEqual(stats(), baseline);
+
+    const { equipmentMethods } = await import('../module/sheets/character/equipment.mjs');
+    actor.update = async changes => {
+      for (const [path, value] of Object.entries(changes)) {
+        system.wornApparelSlots[path.split('.').at(-1)] = value;
+      }
+    };
+    items.bunny_ears.update = async changes => { items.bunny_ears.system.worn = changes['system.worn']; };
+    const toggle = checked => equipmentMethods._onEquipmentWornToggle.call({ actor }, {
+      currentTarget: { dataset: { itemId: 'bunny_ears' }, checked }
+    });
+    const assign = (layer, value) => equipmentMethods._onAssignLayer.call({ actor }, {
+      preventDefault() {}, currentTarget: { dataset: { layer }, value }
+    });
+    await toggle(true);
+    assert.equal(system.wornApparelSlots.accessory1, 'bunny_ears');
+    assert.equal(stats().normal, travel.normal);
+    items.bunny_ears.system.worn = true;
+    await toggle(false);
+    assert.equal(items.bunny_ears.system.worn, false);
+    assert.deepEqual(stats(), baseline);
+
+    await assign('accessory2', 'bunny_ears');
+    items.bunny_ears.system.worn = true;
+    assert.equal(stats().boosted, travel.boosted);
+    await assign('accessory2', '');
+    assert.equal(items.bunny_ears.system.worn, false);
+    assert.deepEqual(stats(), baseline);
+  });
+
   await t.test('HP updates persist one current Steadfast and clear old results on recovery', async () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
       race: 'demon', rulesVersion: '0.9.3',
