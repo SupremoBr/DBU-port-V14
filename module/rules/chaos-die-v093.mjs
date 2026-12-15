@@ -132,10 +132,25 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     await actor.update({ [path]: state }, { dbuRacialPassives: [{
       id: `chaosDie:${roll.total}`, face: roll.total, previousFace: previous, rollNumber, mode, effect: effect.label
     }] });
-    const title = mode === 'reroll' ? `Reroll de Internalized Chaos (${previous} → ${roll.total})` : extraSources[mode];
+    const detail = mode === 'reroll' ? `Internalized Chaos · ${previous} → ${roll.total}` : extraSources[mode];
+    const escape = foundry.utils.escapeHTML;
     await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor }),
-      flavor: `Chaos Die${title ? ` · ${title}` : ''} · ${effect.label} até o fim do turno${rollBreakdownHTML([roll], roll.total)}`
+      content: `<article class="dbu-attack-roll">
+        <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-dice-d6" aria-hidden="true"></i> ${escape(actor.name || '')} — Chaos Die</span></h3>
+        <div class="dbu-card-body">
+          ${detail ? `<div class="dbu-attack-meta"><span class="dbu-meta-chip">${escape(detail)}</span></div>` : ''}
+          <div class="dbu-roll-row">
+            <span class="dbu-roll-label">D6</span>
+            <span class="dbu-roll-main">
+              <code class="dbu-roll-formula">1d6</code>
+              ${rollBreakdownHTML([roll], roll.total)}
+            </span>
+            <strong class="dbu-roll-total">${roll.total}</strong>
+          </div>
+          <div class="dbu-attack-buffs"><strong>${escape(effect.label)}</strong> até o fim do turno</div>
+        </div>
+      </article>`
     });
     return true;
   } finally {

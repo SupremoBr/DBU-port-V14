@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.110] — Card de Chaos Die
+
+- A rolagem usa o card do DBU com face em destaque, efeito ativo e comparação em rerrolagens.
+
 ## [1.0.12-rules093-alpha.109] — Macros de passivas raciais
 
 - Em Macros visuais → Passivas raciais, cada usuário pode escolher os macros do personagem.

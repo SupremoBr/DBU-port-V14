@@ -1168,11 +1168,18 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
   const owner = { id: 'owner', isGM: false, active: true };
   const gm = { id: 'gm', isGM: true, active: true };
   const old = { user: game.user, users: game.users, Roll: globalThis.Roll, ChatMessage: globalThis.ChatMessage, confirm: DialogStub.confirm };
-  let prompts = 0, rolls = 0, messages = 0;
+  let prompts = 0, rolls = 0;
+  const messages = [];
+  actor.name = 'Majin <Ruu>';
   globalThis.ChatMessage = { getSpeaker: () => ({}) };
   globalThis.Roll = class {
-    async evaluate() { this.total = 4; rolls++; return this; }
-    async toMessage() { messages++; }
+    async evaluate() {
+      this.total = 4;
+      this.dice = [{ faces: 6, results: [{ result: 4 }] }];
+      rolls++;
+      return this;
+    }
+    async toMessage(data) { messages.push(data); }
   };
   DialogStub.confirm = async () => { prompts++; return true; };
   const combatant = { actor, id: 'maj' };
@@ -1187,7 +1194,12 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     await updateChaosDieTurn093(combat);
     assert.equal(prompts, 1);
     assert.equal(rolls, 1);
-    assert.equal(messages, 1);
+    assert.equal(messages.length, 1);
+    assert.match(messages[0].content, /class="dbu-attack-roll"/);
+    assert.match(messages[0].content, /Majin &lt;Ruu&gt; — Chaos Die/);
+    assert.match(messages[0].content, /D6 = 4 → 4/);
+    assert.match(messages[0].content, /class="dbu-roll-total">4/);
+    assert.match(messages[0].content, /Modificadores de Force e Magic \+3<\/strong> até o fim do turno/);
     assert.equal(await rollChaosDie093(actor, combat), false);
     assert.equal(chaosDieView093(actor, combat).result, 4);
     assert.deepEqual(events.map(({ id, face, rollNumber, mode }) => [id, face, rollNumber, mode]),
@@ -1215,6 +1227,7 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     actor.system.racialTraits = ['r093_chaotic_majin_absolute_chaos'];
     actor.system.transformations = [{ catalogKey: 'r093_chaotic_majin_internalized_chaos', active: true }];
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), true);
+    assert.match(messages.at(-1).content, /Internalized Chaos · 4 → 4/);
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
     assert.deepEqual(events.map(({ id, face, previousFace, rollNumber, mode }) => [id, face, previousFace, rollNumber, mode]), [
       ['chaosDie:4', 4, undefined, 1, 'opening'], ['chaosDie:4', 4, 6, 2, 'healing'],
