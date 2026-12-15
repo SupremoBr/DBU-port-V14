@@ -1114,6 +1114,8 @@ test('HUD transformation previews recover catalog summaries for saved placeholde
 
 test('Pure Form saves a secondary Majin trait and grants it only while active', async () => {
   const { prepareCharacterTraits } = await import('../module/sheets/character-data.mjs');
+  const { linkedCatalogBuffs } = await import('../module/helpers/custom-buffs.mjs');
+  const { racialEffectEnabled093 } = await import('../module/rules/runtime-v093.mjs');
   const { racialPassiveBonuses093 } = await import('../module/rules/racial-passives-v093.mjs');
   const traitId = 'r093_majins_elastic_tentacle';
   const actor = new ActorStub({
@@ -1121,9 +1123,11 @@ test('Pure Form saves a secondary Majin trait and grants it only while active', 
     transformations: [{ id: 1, catalogKey: 'r093_pure_form_pure_form', active: false }]
   });
   const sheet = new DBUCharacterSheet(actor);
+  const linked = { effect: 'Strike', T: 1, active: true };
+  actor.getFlag = () => ({ traits: { [traitId]: [linked] } });
   sheet._onViewTransformationTraits({ preventDefault() {}, currentTarget: { dataset: { transIndex: '0' } } });
   const dialog = DialogStub.lastRendered.data;
-  assert.match(dialog.content, /data-pure-form-trait/);
+  assert.match(dialog.content, /data-majin-transform-trait/);
   assert.match(dialog.content, /Elastic Tentacle/);
   let change;
   const select = { value: 'r093_majins_rubbery_body', addEventListener: (_, callback) => { change = callback; } };
@@ -1134,12 +1138,41 @@ test('Pure Form saves a secondary Majin trait and grants it only while active', 
   await change();
   assert.equal(actor.system.transformations[0].pureFormTraitId, traitId);
   assert.equal(prepareCharacterTraits(actor.system).length, 0);
+  assert.deepEqual(linkedCatalogBuffs(actor), []);
   actor.system.transformations[0].active = true;
   assert.deepEqual(prepareCharacterTraits(actor.system).map(trait => trait.id), [traitId]);
   assert.equal(racialPassiveBonuses093(actor.system, 2, 2).strikePhysical, 2);
+  assert.deepEqual(linkedCatalogBuffs(actor), [linked]);
+  assert.equal(racialEffectEnabled093(actor.system, 'Elastic Tentacle', 2), true);
+  assert.equal(prepareCharacterTraits(actor.system)[0].grantedByTransformation, 'Pure Form');
   assert.deepEqual(actor.system.racialTraits, []);
   actor.system.transformations[0].active = false;
   assert.equal(racialPassiveBonuses093(actor.system, 2, 2).strikePhysical, undefined);
+  assert.equal(racialEffectEnabled093(actor.system, 'Elastic Tentacle', 2), false);
+  assert.deepEqual(linkedCatalogBuffs(actor), []);
+  actor.system.racialTraits = [traitId];
+  assert.deepEqual(linkedCatalogBuffs(actor), [linked]);
+  assert.equal(prepareCharacterTraits(actor.system)[0].grantedByTransformation, undefined);
+});
+
+test('Super Majin has its own secondary trait choice for the life of the Awakening', async () => {
+  const { prepareCharacterTraits } = await import('../module/sheets/character-data.mjs');
+  const { saveMajinTransformationTrait093 } = await import('../module/rules/majin-transformations-v093.mjs');
+  const trait = 'r093_majins_elastic_tentacle';
+  const awakening = { id: 1, catalogKey: 'r093_super_majin_super_majin', transformationType: 'manifested_power', active: true };
+  const actor = new ActorStub({
+    race: 'majin', rulesVersion: '0.9.3', racialTraits: [],
+    transformations: [awakening, { id: 2, catalogKey: 'r093_pure_form_pure_form', active: false }]
+  });
+  const sheet = new DBUCharacterSheet(actor);
+  sheet._onViewTransformationTraits({ preventDefault() {}, currentTarget: { dataset: { transIndex: '0' } } });
+  assert.match(DialogStub.lastRendered.data.content, /Majin Mania Lv.5 · Traço secundário/);
+  assert.equal(await saveMajinTransformationTrait093(actor, awakening, trait), true);
+  assert.equal(actor.system.transformations[0].grantedMajinTraitId, trait);
+  assert.equal(actor.system.transformations[1].pureFormTraitId, undefined);
+  assert.equal(prepareCharacterTraits(actor.system)[0].grantedByTransformation, 'Super Majin');
+  actor.system.transformations.shift();
+  assert.deepEqual(prepareCharacterTraits(actor.system), []);
 });
 
 test('Internalized Chaos requires the factor and occupies a Form slot', () => {

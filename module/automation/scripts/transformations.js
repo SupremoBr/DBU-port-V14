@@ -1,5 +1,5 @@
 import { preludeTrait093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
-import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "../../rules/majin-transformations-v093.mjs";
+import { hasChaoticMajin093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "../../rules/majin-transformations-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -935,6 +935,15 @@ async function activateTransformation(actor, transIndex, options = {}) {
     if (!validation.ok) return false;
   }
 
+  const grant = majinTransformationTraitGrant093(actor.system, trans);
+  if (grant) {
+    const selected = options.majinTraitId ?? grant.selected?.id;
+    if (!selected || !await saveMajinTransformationTrait093(actor, trans, selected)) {
+      ui.notifications.warn(`${trans.name}: escolha um traço racial secundário de Majin antes de transformar.`);
+      return false;
+    }
+  }
+
   await cacheBaseToken(actor);
 
   // DBU 0.9.2: reentrada sem Stress Test vem SOMENTE de New Level of Power
@@ -1092,17 +1101,27 @@ function readAspectChoices(html) {
   const scale = html.find("#dbu-tf-scales").val();
   return {
     preludeActive: html.find("#dbu-tf-prelude").prop("checked"),
-    higherScales: scale === undefined ? undefined : Number(scale)
+    higherScales: scale === undefined ? undefined : Number(scale),
+    majinTraitId: html.find("#dbu-tf-majin-trait").val()
   };
 }
 
 function entryAspectControls(actor, trans) {
   if (!trans || !uses093(actor.system)) return "";
   const state = transformationEntryAspects(actor.system, trans);
-  if (!state.hasPrelude && !state.scalingLevel) return "";
+  const traitGrant = majinTransformationTraitGrant093(actor.system, trans);
+  if (!state.hasPrelude && !state.scalingLevel && !traitGrant) return "";
   const disabled = trans.active ? " disabled" : "";
   return `<div class="dbu-auto-rule-block">
-    <div class="dbu-auto-rule-title">Aspectos da entrada</div>
+    <div class="dbu-auto-rule-title">Opções da entrada</div>
+    ${traitGrant ? `<div class="form-group">
+      <label for="dbu-tf-majin-trait">${esc(traitGrant.label)} · Traço secundário</label>
+      <select id="dbu-tf-majin-trait"${disabled}>
+        <option value="">Escolha um traço</option>
+        ${traitGrant.options.map(option => `<option value="${esc(option.id)}"${option.id === traitGrant.selected?.id ? " selected" : ""}>${esc(option.name)}${actor.system.racialTraits?.includes(option.id) ? " · já possui" : ""}</option>`).join("")}
+      </select>
+      <div class="dbu-auto-rule-note">A escolha fica na forma e só concede o traço enquanto ela estiver ativa.</div>
+    </div>` : ""}
     ${state.hasPrelude ? `<label class="dbu-auto-checkline">
       <input id="dbu-tf-prelude" type="checkbox"${state.preludeActive ? " checked" : ""}${disabled}> Usar Prelúdio (Prelude)
     </label><div class="dbu-auto-rule-note">Tier −1, Stress −3 e bônus de atributo −1(T), com mínimo de 1(T).</div>` : ""}
@@ -1141,8 +1160,6 @@ function detailHtml(actor, trans, sheet, action = {}) {
     ...trans,
     structuredTraits: transformationTraitsWithPrelude093({ ...trans, preludeActive: true }, groups)
   } : trans, entry);
-  const pureFormOptions = pureFormTraitOptions093(actor.system, trans);
-  const pureFormTrait = pureFormOptions.find(trait => trait.id === trans.pureFormTraitId);
   const traitPreviews = traits.map(trait => `
     <div style="margin:0 0 6px;">
       <b>${esc(trait.group)}${trait.level !== "" ? ` L${esc(trait.level)}` : ""}</b> <em>${esc(trait.keyword)}</em>
@@ -1174,7 +1191,6 @@ function detailHtml(actor, trans, sheet, action = {}) {
 
       ${specials.length ? `<div style="margin-top:7px;"><b>Automação / custos relevantes</b><ul style="margin:4px 0 0 18px;">${specials.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
 
-      ${pureFormOptions.length ? `<div style="margin-top:7px;"><b>Erratic Majin Lv.3</b> · ${esc(pureFormTrait?.name || "Escolha o traço em Transformations → Traits na ficha.")}</div>` : ""}
       ${entry?.source ? `<div style="margin-top:7px;"><a href="${esc(entry.source)}" target="_blank" rel="noopener noreferrer">Regra completa no site</a></div>` : ""}
       ${traits.length ? `<details style="margin-top:7px;"><summary><b>Traits (${traits.length} efeitos)</b></summary><div style="max-height:180px;overflow:auto;margin-top:5px;">${traitPreviews}</div></details>` : ""}
     </div>`;

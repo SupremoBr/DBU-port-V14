@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.113] — Traços concedidos por formas Majin
+
+- Pure Form oferece a escolha de traço secundário no menu de transformação. O traço e seus buffs vinculados ficam disponíveis durante a forma.
+- Super Majin oferece uma escolha própria nos detalhes do Awakening e identifica a origem do traço na ficha.
+
 ## [1.0.12-rules093-alpha.112] — Duração do Chaos Die
 
 - O Chaos Die é rolado no início da rodada e o efeito vale até o fim dela, inclusive durante o turno de outros combatentes.

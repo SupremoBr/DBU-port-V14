@@ -1,3 +1,5 @@
+import { effectiveRacialTraitIds093 } from "../rules/majin-transformations-v093.mjs";
+
 const aliases = {
   'max ki points': 'max ki pool',
   'max ki points ±1/4': 'max ki pool ±1/4',
@@ -133,7 +135,7 @@ export function linkedCatalogBuffs(actor, system = actor.system) {
   const out = [];
   const saved = actor.getFlag?.(catalogBuffSystem, catalogBuffFlag);
   for (const [group, list] of Object.entries(catalogBuffGroups)) {
-    const selected = list === 'talents' ? system._martialTalents ?? system.talents : system[list];
+    const selected = list === 'talents' ? system._martialTalents ?? system.talents : effectiveRacialTraitIds093(system);
     for (const id of new Set(selected || [])) {
       if (Array.isArray(saved?.[group]?.[id])) out.push(...saved[group][id]);
     }

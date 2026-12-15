@@ -1,5 +1,5 @@
 import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093 } from "./chaos-die-v093.mjs";
-import { hasChaoticMajin093, isNullStage093, pureFormTraitOptions093 } from "./majin-transformations-v093.mjs";
+import { hasChaoticMajin093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
 import { bindRuleSharing, ruleShareButton } from "../helpers/rule-share.mjs";
@@ -405,7 +405,7 @@ export function installRulesSheet093(Sheet) {
     const trans = this.actor.system.transformations?.[Number(event.currentTarget.dataset.transIndex)];
     const entry = CATALOGS_093.transformations[trans?.catalogKey];
     if (!entry) return original(event);
-    const traitOptions = pureFormTraitOptions093(this.actor.system, trans);
+    const traitGrant = majinTransformationTraitGrant093(this.actor.system, trans);
     const masteryLimit = masteryLimit093(trans);
     const masteryLevel = masteryLevel093(trans);
     const automated = transformationAspects(this.actor.system, trans).filter(aspect => entry.referenceAspects.includes(aspect));
@@ -440,11 +440,11 @@ export function installRulesSheet093(Sheet) {
         ${automated.length ? `<div class="tf-detail-aspects"><strong>Aspectos automáticos</strong> ${escape(automated.join(', '))}</div>` : ''}
         <div class="tf-detail-aspects"><strong>Aspectos de referência</strong> ${escape(entry.referenceAspects.filter(aspect => !automated.includes(aspect)).join(', ') || 'Nenhum listado')}</div>
         <div class="tf-detail-prereqs"><strong>Pré-requisitos</strong> ${escape(entry.prerequisites || 'Nenhum listado')}</div>
-        ${traitOptions.length ? `
-          <label class="tf-detail-aspects">Erratic Majin Lv.3 · Traço secundário
-            <select data-pure-form-trait ${this.isEditable ? "" : "disabled"}>
+        ${traitGrant ? `
+          <label class="tf-detail-aspects">${escape(traitGrant.label)} · Traço secundário
+            <select data-majin-transform-trait ${this.isEditable ? "" : "disabled"}>
               <option value="">Escolha um traço</option>
-              ${traitOptions.map(trait => `<option value="${escape(trait.id)}" ${trait.id === trans.pureFormTraitId ? "selected" : ""}>${escape(trait.name)}</option>`).join("")}
+              ${traitGrant.options.map(trait => `<option value="${escape(trait.id)}" ${trait.id === traitGrant.selected?.id ? "selected" : ""}>${escape(trait.name)}</option>`).join("")}
             </select>
           </label>` : ''}
         ${groups}
@@ -455,15 +455,9 @@ export function installRulesSheet093(Sheet) {
         const root = html[0] || html;
         bindRuleSharing(root, this.actor);
         if (!this.isEditable) return;
-        const select = root.querySelector('[data-pure-form-trait]');
+        const select = root.querySelector('[data-majin-transform-trait]');
         select?.addEventListener('change', async () => {
-          const rows = structuredClone(this.actor.system.transformations || []);
-          const current = rows.find(row => row.id === trans.id && row.catalogKey === trans.catalogKey);
-          if (!current) return;
-          const value = select.value;
-          if (value && !pureFormTraitOptions093(this.actor.system, current).some(trait => trait.id === value)) return;
-          await this.actor.update({ 'system.transformations': rows.map(row =>
-            row === current ? { ...row, pureFormTraitId: value } : row) });
+          await saveMajinTransformationTrait093(this.actor, trans, select.value);
         });
       }
     }, { width: 650, classes: ['dbu-old', 'tf-traits-window', 'dbu-transformation-reference'] }).render(true);

@@ -72,8 +72,8 @@
           </button>
           {{/if}}
           {{/if}}
-          {{#if fromPureForm}}
-          <span class="trait-race-tag">Pure Form</span>
+          {{#if grantedByTransformation}}
+          <span class="trait-race-tag">{{grantedByTransformation}}</span>
           {{else}}
           <button type="button" class="delete-btn item-delete" data-action="delete-trait" data-trait-id="{{id}}" title="Remove Trait">
             <i class="fas fa-trash"></i>

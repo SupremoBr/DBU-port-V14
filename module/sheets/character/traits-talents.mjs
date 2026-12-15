@@ -1,5 +1,5 @@
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
-import { racialTraitIdsWithPureForm093 } from "../../rules/majin-transformations-v093.mjs";
+import { effectiveRacialTraitIds093 } from "../../rules/majin-transformations-v093.mjs";
 import { hasVersatileDemonChoice093 } from "../../rules/racial-tracker-v093.mjs";
 import { roundPools093 } from "../../rules/actions-v093.mjs";
 import { prepareCharacterTraits, prepareCharacterTalents } from "../character-data.mjs";
@@ -710,7 +710,7 @@ export const traitsTalentsMethods = {
     const trait = getRacialCatalogIndex(CONFIG.DBU?.racialTraitsCatalog).byId.get(traitId);
     if (trait?.rulesVersion === "0.9.3") {
       const effect = trait.effects.find(entry => String(entry.level) === effectLevel);
-      if (!this.isEditable || !racialTraitIdsWithPureForm093(system).includes(traitId) || effect?.activationType !== "option") return;
+      if (!this.isEditable || !effectiveRacialTraitIds093(system).includes(traitId) || effect?.activationType !== "option") return;
       const path = `system.racialOptionSelections.${traitId}`;
       const saved = system.racialOptionSelections?.[traitId];
       const options = effect.options.filter(opt => !opt.requiredRace || opt.requiredRace === system.race);
@@ -795,7 +795,7 @@ export const traitsTalentsMethods = {
     const trait = getRacialCatalogIndex(CONFIG.DBU?.racialTraitsCatalog).byId.get(traitId);
     if (trait?.rulesVersion === "0.9.3") {
       const effect = trait.effects.find(entry => String(entry.level) === effectLevel);
-      if (!this.isEditable || !racialTraitIdsWithPureForm093(system).includes(traitId) || effect?.activationType !== "multi-option") return;
+      if (!this.isEditable || !effectiveRacialTraitIds093(system).includes(traitId) || effect?.activationType !== "multi-option") return;
       const allowed = effect.options.filter(opt => !opt.requiredRace || opt.requiredRace === system.race).map(opt => opt.name);
       if (!allowed.includes(optionName)) return;
       const saved = system.racialOptionSelections?.[traitId]?.[effectLevel];

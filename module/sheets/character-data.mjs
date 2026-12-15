@@ -1,4 +1,4 @@
-import { racialTraitIdsWithPureForm093 } from "../rules/majin-transformations-v093.mjs";
+import { effectiveRacialTraitIds093, grantedMajinTraits093 } from "../rules/majin-transformations-v093.mjs";
 import { hasVersatileDemonChoice093 } from "../rules/racial-tracker-v093.mjs";
 import { getCatalogById, getRacialCatalogIndex } from "../helpers/catalog-index.mjs";
 import { ELEMENTAL_PROFILES_093 } from "../rules/profiles-v093.mjs";
@@ -7,7 +7,8 @@ import { uniqueAbilityUsage } from "../rules/unique-abilities-v093.mjs";
 // View data only: keep clones for editable selections; never cache actor state.
 
 export function prepareCharacterTraits(system) {
-  const selectedIds = racialTraitIdsWithPureForm093(system);
+  const granted = grantedMajinTraits093(system);
+  const selectedIds = effectiveRacialTraitIds093(system);
   const catalog = CONFIG.DBU?.racialTraitsCatalog || {};
   const optionSelections = system.racialOptionSelections || {};
   const results = [];
@@ -18,7 +19,7 @@ export function prepareCharacterTraits(system) {
     const traitData = traitsById.get(id);
     if (!traitData) continue;
     const trait = foundry.utils.deepClone(traitData);
-    if (!system.racialTraits?.includes(id)) trait.fromPureForm = true;
+    trait.grantedByTransformation = granted.get(id);
     const traitSelections = optionSelections[id] || {};
     for (const effect of (trait.effects || [])) {
       if (trait.rulesVersion === "0.9.3" && effect.options?.length) {
@@ -154,7 +155,7 @@ export function prepareCombatResources(system) {
   const catalog = CONFIG.DBU ?? {};
 
   // 1. Racial traits
-  const traitIds = racialTraitIdsWithPureForm093(system);
+  const traitIds = effectiveRacialTraitIds093(system);
   const traitCatalog = catalog.racialTraitsCatalog || {};
   const traitsById = getRacialCatalogIndex(traitCatalog).byId;
   for (const id of traitIds) {
@@ -376,7 +377,7 @@ export function prepareActiveEffects(context, system) {
   };
 
   // 1. Racial traits
-  const traitIds = racialTraitIdsWithPureForm093(system);
+  const traitIds = effectiveRacialTraitIds093(system);
   const traitCatalog = catalog.racialTraitsCatalog || {};
   const traitsById = getRacialCatalogIndex(traitCatalog).byId;
   for (const id of traitIds) {

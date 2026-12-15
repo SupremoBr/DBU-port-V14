@@ -1,3 +1,4 @@
+import { effectiveRacialTraitIds093 } from "./majin-transformations-v093.mjs";
 import { matchesRacialSubrace093 } from './racial-tracker-v093.mjs';
 import { RACES_093 } from './races-v093.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
@@ -85,7 +86,7 @@ export function applyRacial093(system, tier, baseTier) {
 export function applyCatalogPassives093(system, tier, baseTier, items) {
   if (!uses093(system)) return;
   const selected = [
-    ...(system.racialTraits || []).map(id => racialById.get(id)),
+    ...effectiveRacialTraitIds093(system).map(id => racialById.get(id)),
     ...(system._martialTalents ?? system.talents ?? []).map(id => talentById.get(id))
   ];
   for (const entry of selected.filter(t => t && t.automation !== "legacy-reviewed")) for (const effect of entry.effects) {
@@ -117,7 +118,7 @@ export function applyRacialAttribute093(system, tier, bonuses = racialPassiveBon
 export function racialEffectEnabled093(system, name, level = 1) {
   const trait = (CATALOGS_093.racialTraits[system.race] || []).find(t => t.name === name)
     ?? CATALOGS_093.racialTraits.factors.find(t => t.race === system.race && t.name === name);
-  if (!trait || !system.racialTraits?.includes(trait.id)) return false;
+  if (!trait || !effectiveRacialTraitIds093(system).includes(trait.id)) return false;
   if (system.race === 'demon' && !matchesRacialSubrace093(system, system.race, trait.id, true)) return false;
   const key = trait.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
   return system.effectTracking?.enabledPassives?.[`racial_${trait.traitCategory}_${key}_${level}`] !== false;

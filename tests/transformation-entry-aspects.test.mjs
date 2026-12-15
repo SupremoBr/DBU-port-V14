@@ -97,3 +97,30 @@ test('the transformation menu lets a Tier 1 player select a form available throu
   assert.match(body, /<option value="0">Desligado<\/option>/);
   assert.match(body, /<option value="2">2 Higher Scales<\/option>/);
 });
+
+test('the HUD offers the saved secondary trait as part of Pure Form entry', async () => {
+  const { transformation } = await import('../module/automation/scripts/transformations.js');
+  const trans = { ...form('r093_pure_form_pure_form'), pureFormTraitId: 'r093_majins_elastic_tentacle' };
+  const actor = {
+    id: 'actor', name: 'Majin', documentName: 'Actor', isOwner: true,
+    system: { ...rules, tier: 3, race: 'majin', transformations: [trans], kiPool: { value: 12 } },
+    sheet: { getData: async () => ({}) }
+  };
+  globalThis.foundry = { utils: { deepClone: structuredClone } };
+  globalThis.game = { user: {}, combat: null };
+  globalThis.canvas = { tokens: { controlled: [] } };
+  globalThis.CONFIG = { DBU: { transformationsCatalog: CATALOGS_093.transformations } };
+  let rendered;
+  globalThis.Dialog = { wait: async data => { rendered = data; return null; } };
+  await transformation({ actor });
+  assert.match(rendered.content, /id="dbu-tf-majin-trait"/);
+  assert.match(rendered.content, /value="r093_majins_elastic_tentacle" selected/);
+  assert.doesNotMatch(rendered.content, /value="r093_majins_rubbery_body"/);
+  const choices = rendered.buttons.activate.callback({
+    find: key => ({
+      val: () => ({ '#dbu-tf-select': '0', '#dbu-tf-majin-trait': 'r093_majins_magical_being' })[key],
+      prop: () => false
+    })
+  });
+  assert.equal(choices.majinTraitId, 'r093_majins_magical_being');
+});
