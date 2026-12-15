@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.111] — Macros raciais compartilhados
+
+- As escolhas do mestre viram o padrão da ficha. O jogador pode usar esse padrão ou personalizar seus macros. Ao abrir o mundo como mestre, o sistema aproveita as configurações antigas da conta.
+
 ## [1.0.12-rules093-alpha.110] — Card de Chaos Die
 
 - A rolagem usa o card do DBU com face em destaque, efeito ativo e comparação em rerrolagens.

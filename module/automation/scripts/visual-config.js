@@ -1,7 +1,7 @@
 import { SYSTEM_ID as MODULE_ID, readAutomationFlag } from "../package.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { Dialog as SheetDialog } from "../../helpers/foundry-compat.mjs";
-import { canRunRacialPassiveMacro, racialPassiveMacroEvents, racialPassiveMacroPreferences, saveRacialPassiveMacroPreferences } from "./core/racial-passive-macros.js";
+import { canRunRacialPassiveMacro, racialPassiveMacroEvents, racialPassiveMacroDefaults, racialPassiveMacroPreferences, saveRacialPassiveMacroPreferences } from "./core/racial-passive-macros.js";
 // ============================================================
 // DBU Automation v1.8.1 — Configurador Visual por personagem
 // ============================================================
@@ -1367,6 +1367,8 @@ export async function openRacialPassiveMacroConfigurator(actor) {
   if (!canControl(actor)) return;
   const events = racialPassiveMacroEvents(actor);
   if (!events.length) return;
+  const isGM = game.user.isGM;
+  const defaults = racialPassiveMacroDefaults(actor);
   const prefs = racialPassiveMacroPreferences(actor);
   const macros = (game.macros?.contents || []).filter(canRunRacialPassiveMacro)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -1375,15 +1377,20 @@ export async function openRacialPassiveMacroConfigurator(actor) {
     title: `${actor.name} — Macros de passivas raciais`,
     content: `<div class="dbu-auto-window dbu-visual-config">
       <div class="dbu-auto-section-body dbua-racial-macro-fields">
-        <p>Associe um macro a cada resultado ou ganho. O macro roda no cliente do dono ativo da ficha, com as escolhas desse usuário.</p>
+        <p>${isGM
+          ? "Salve o padrão da ficha para os jogadores. O dono ativo precisa ter permissão para executar o macro."
+          : "O padrão da ficha vem do mestre. Você pode personalizar cada escolha para o seu usuário."}</p>
         ${events.map(([event, label]) => {
           const selected = prefs[event];
-          const unavailable = selected && !macros.some(macro => macro.id === selected);
+          const defaultId = defaults[event];
+          const unavailable = [...new Set([selected, !isGM && defaultId].filter(Boolean))]
+            .filter(id => !macros.some(macro => macro.id === id));
+          const suffix = id => !isGM && id === defaultId ? " · padrão do mestre" : "";
           return `<label><span>${esc(label)}</span>
             <select data-racial-macro="${esc(event)}">
               <option value="">Sem macro</option>
-              ${unavailable ? `<option selected value="${esc(selected)}">Macro indisponível</option>` : ""}
-              ${macros.map(macro => `<option value="${esc(macro.id)}" ${selected === macro.id ? "selected" : ""}>${esc(macro.name)}</option>`).join("")}
+              ${unavailable.map(id => `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(game.macros?.get(id)?.name || "Macro indisponível")}${suffix(id)} · sem acesso</option>`).join("")}
+              ${macros.map(macro => `<option value="${esc(macro.id)}" ${selected === macro.id ? "selected" : ""}>${esc(macro.name)}${suffix(macro.id)}</option>`).join("")}
             </select></label>`;
         }).join("")}
       </div>

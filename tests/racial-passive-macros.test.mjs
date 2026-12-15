@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   initializeRacialPassiveMacros,
+  migrateRacialPassiveMacroDefaults,
   racialPassiveMacroEvents,
   racialPassiveMacroPreferences,
   saveRacialPassiveMacroPreferences
@@ -120,4 +121,55 @@ test('only a committed racial gain runs the chosen macro on the owner’s client
   assert.equal(actor.system.rules093State.racialResources.overwhelm, 4);
   assert.equal(runs.length, 5);
   assert.deepEqual(warnings, []);
+});
+
+test('the GM’s old choices migrate to shared defaults and remain independent of player overrides', async () => {
+  const gm = { id: 'gm', isGM: true };
+  const player = { id: 'player', isGM: false };
+  const actor = { uuid: 'Actor.majin', name: 'Majin', isOwner: true, system: { rulesVersion: '0.9.3', race: 'majin' } };
+  const tokenActor = { ...actor, uuid: 'Scene.scene.Token.token.Actor.majin', token: { actorId: 'majin' } };
+  const legacy = { 'racialPassiveMacros:gm:Actor.majin': { 'chaosDie:1': 'sad' } };
+  const world = new Map();
+  const personal = new Map([[gm.id, legacy]]);
+  globalThis.game = {
+    user: gm,
+    settings: {
+      get: (_, key) => key === 'combatHudPlayerPreferences' ? personal.get(game.user.id) : world.get(key),
+      set: async (_, key, value) => {
+        if (key === 'combatHudPlayerPreferences') personal.set(game.user.id, value);
+        else {
+          assert.equal(game.user.isGM, true);
+          world.set(key, value);
+        }
+      }
+    },
+    macros: new Collection([['sad', { id: 'sad', name: 'Tristeza', canExecute: true, execute() {} }]])
+  };
+  await migrateRacialPassiveMacroDefaults();
+  game.user = player;
+  assert.deepEqual(racialPassiveMacroPreferences(tokenActor), { 'chaosDie:1': 'sad' });
+
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /<option value="sad" selected>Tristeza · padrão do mestre/);
+    return null;
+  } };
+  await openRacialPassiveMacroConfigurator(tokenActor);
+  await saveRacialPassiveMacroPreferences(tokenActor, { 'chaosDie:1': '' });
+  assert.equal(racialPassiveMacroPreferences(actor)['chaosDie:1'], '');
+
+  game.user = gm;
+  assert.equal(racialPassiveMacroPreferences(actor)['chaosDie:1'], 'sad');
+  await saveRacialPassiveMacroPreferences(actor, { 'chaosDie:1': 'joy', 'chaosDie:2': 'calm' });
+  await migrateRacialPassiveMacroDefaults();
+  assert.equal(racialPassiveMacroPreferences(actor)['chaosDie:1'], 'joy');
+
+  game.user = player;
+  assert.deepEqual(racialPassiveMacroPreferences(actor), { 'chaosDie:1': '', 'chaosDie:2': 'calm' });
+  await saveRacialPassiveMacroPreferences(actor, { 'chaosDie:1': 'joy', 'chaosDie:2': 'calm' });
+  assert.deepEqual(personal.get(player.id)['racialPassiveMacros:player:Actor.majin'], {});
+
+  game.user = gm;
+  await saveRacialPassiveMacroPreferences(actor, {});
+  await migrateRacialPassiveMacroDefaults();
+  assert.deepEqual(racialPassiveMacroPreferences(actor), {});
 });
