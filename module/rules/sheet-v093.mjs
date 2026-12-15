@@ -141,15 +141,23 @@ export async function fullAwakening093(actor, transformationIndex) {
   const row = rows[transformationIndex], entry = CATALOGS_093.transformations[row?.catalogKey];
   if (!row || String(row.awakeningType).toLowerCase() !== 'super' || !entry?.traitGroups.some(g => g.kind === 'grandAwakening')) return warn('Selecione uma Super Awakening com Grand Awakening.');
   if (actor.system.rules093State?.fullAwakeningUsed) return warn('Full Awakening já usada neste encontro.');
-  if (inCombat093(actor) && !isOwnTurn093(actor)) return warn('Full Awakening exige seu turno.');
+  const combat = game.combat;
+  const participating = inCombat093(actor, combat);
+  if (participating && !isOwnTurn093(actor, combat)) return warn('Full Awakening exige seu turno.');
   // The Grand Trigger is a prerequisite selected by the player/GM, never guessed.
   const confirmed = await Dialog.confirm({ title: 'Full Awakening', content: `<p>O Grand Trigger de <b>${escape(row.name)}</b> foi satisfeito? O uso consome 1 Standard Action e recupera ¼ dos máximos de LP e Ki.</p>` });
   if (!confirmed) return false;
   const recovery = fullAwakeningRecovery(actor.system.lifePoints.max, actor.system.kiPool.max);
   const cts = structuredClone(actor.system.combatTabState || {});
   cts.rounds ??= [{ roundNumber: 1, actions: [] }]; if (!cts.rounds.length) cts.rounds.push({ roundNumber: 1, actions: [] });
-  cts.rounds.at(-1).actions.push({ type: 'standard', actionCost: 1, description: 'Full Awakening: ' + row.name, dbuOutsideCombat: !inCombat093(actor) });
-  await actor.update({ 'system.rules093State.fullAwakeningUsed': true, 'system.combatTabState': cts, 'system.lifePoints.value': Math.min(actor.system.lifePoints.max, actor.system.lifePoints.value + recovery.life), 'system.kiPool.value': Math.min(actor.system.kiPool.max, actor.system.kiPool.value + recovery.ki) });
+  cts.rounds.at(-1).actions.push({ type: 'standard', actionCost: 1, description: 'Full Awakening: ' + row.name, dbuOutsideCombat: !participating });
+  await actor.update({
+    'system.rules093State.fullAwakeningUsed': true,
+    'system.rules093State.grandAwakening': participating ? { combatId: combat.id, catalogKey: row.catalogKey } : null,
+    'system.combatTabState': cts,
+    'system.lifePoints.value': Math.min(actor.system.lifePoints.max, actor.system.lifePoints.value + recovery.life),
+    'system.kiPool.value': Math.min(actor.system.kiPool.max, actor.system.kiPool.value + recovery.ki)
+  });
   ui.notifications.info('Full Awakening: recuperação aplicada. Resolva o efeito Grand Awakening na fonte oficial.');
   return true;
 }

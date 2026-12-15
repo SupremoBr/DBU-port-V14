@@ -1325,6 +1325,65 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
   }
 });
 
+test('Channeled Chaos lists the uses for the current form, mastery and activated Grand Awakening', async () => {
+  const { chaosDieView093 } = await import('../module/rules/chaos-die-v093.mjs');
+  const { fullAwakening093 } = await import('../module/rules/sheet-v093.mjs');
+  const { hudV2Panel } = await import('../module/automation/scripts/hud-v2-menu.js');
+  const pure = { catalogKey: 'r093_pure_form_pure_form', active: true };
+  const internalized = { catalogKey: 'r093_chaotic_majin_internalized_chaos', active: false };
+  const immemorial = { catalogKey: 'r093_immemorial_chaos_immemorial_chaos', name: 'Immemorial Chaos', awakeningType: 'Super' };
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'majin', racialTraits: ['r093_chaotic_majin_absolute_chaos'],
+    transformations: [pure, internalized, immemorial], lifePoints: { value: 5, max: 20 }, kiPool: { value: 5, max: 20 }
+  });
+  const previousCombat = game.combat;
+  const previousConfirm = DialogStub.confirm;
+  try {
+    activeCombat(actor);
+    const combat = game.combat;
+    actor.system.rules093State = { chaosDie: { combatId: combat.id, channeledChaos: 2 } };
+    const view = () => chaosDieView093(actor);
+    const costs = () => view().spendUses.map(use => use.cost);
+    const panel = () => hudV2Panel({ tab: 'resources', actor });
+    assert.deepEqual(costs(), ['1 stack', '2 stacks', '3 stacks']);
+    assert.equal(view().channeledChaos, 2);
+    assert.match(panel(), /Ataques sem custo de Ki/);
+    assert.doesNotMatch(panel(), /Reduzir dano pela metade|Chaotic Jackpot/);
+
+    pure.masteryLevel = 3;
+    assert.deepEqual(costs(), ['1 stack', '2 stacks', '3 stacks', '1 stack']);
+    assert.match(panel(), /Reduzir dano pela metade/);
+    DialogStub.confirm = async () => false;
+    assert.equal(await fullAwakening093(actor, 2), false);
+    assert.doesNotMatch(panel(), /Chaotic Jackpot/);
+    DialogStub.confirm = async () => true;
+    assert.equal(await fullAwakening093(actor, 2), true);
+    assert.deepEqual(costs(), ['1 stack', '2 stacks', '3 stacks', '1 stack', '1 ou mais stacks', '2 stacks']);
+    assert.match(panel(), /Adicionar Energy Charges/);
+    assert.match(panel(), /Fortalecer Pure Form/);
+
+    pure.active = false;
+    internalized.active = true;
+    assert.deepEqual(costs(), ['1 stack', '1 ou mais stacks']);
+    assert.match(panel(), /Internalized Chaos · Unpredictable/);
+    assert.doesNotMatch(panel(), /Ataques sem custo de Ki|Fortalecer Pure Form/);
+    internalized.active = false;
+    assert.match(panel(), /Sensation of Purity/);
+    assert.equal(view().canRoll, false);
+    assert.deepEqual(view().extras, []);
+
+    assert.equal(chaosDieView093(actor, { ...combat, id: 'new-combat' }).spendUses.length, 1);
+    combat.active = false;
+    assert.deepEqual(costs(), ['1 stack']);
+    assert.equal(view().channeledChaos, 0);
+    pure.masteryLevel = 2;
+    assert.equal(view(), null);
+  } finally {
+    game.combat = previousCombat;
+    DialogStub.confirm = previousConfirm;
+  }
+});
+
 test('Mutation passives adjust skill dice, signature costs and size by their own rules', async () => {
   const { racialPassiveBonuses093, mutationSkillRollBonus093 } = await import('../module/rules/racial-passives-v093.mjs');
   const { punchingSizeLead093, sizeLead } = await import('../module/rules/size-v093.mjs');

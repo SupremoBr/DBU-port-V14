@@ -178,15 +178,23 @@ function hudResourcesPanel(actor) {
   return `<section class="dbua-v2-panel" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="resources" aria-label="Recursos raciais">
     <div class="dbua-v2-panel-head"><strong>Recursos raciais</strong><span>${esc(actor.name)}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" aria-label="Fechar menu"><i class="fas fa-times" aria-hidden="true"></i></button></div>
-    <div class="dbua-resource-list">${resources.map(({ id, name, counters, rule, source, controls }) => `
+    <div class="dbua-resource-list">${resources.map(({ id, name, counters, rule, source, controls, spendUses }) => `
       <details class="dbua-racial-tools" data-hud-rule="resource:${esc(id)}">
         <summary><i class="fas fa-chevron-right" aria-hidden="true"></i><strong>${esc(name)}</strong>
           ${counters.length ? `<span class="dbua-resource-counters">${counters.map(value => `<span>${esc(value)}</span>`).join("")}</span>` : ""}</summary>
         <div class="dbua-resource-details">
-          <p>${esc(rule)}</p>
+          ${rule ? `<p>${esc(rule)}</p>` : ""}
           <div class="dbua-resource-controls">${controls.map(row => `<button type="button" class="dbua-v2-utility" data-dbu-hud-action="racial-use"
             data-hud-id="${esc(row.id)}" ${row.enabled ? "" : "disabled"}>${esc(row.label)}</button>`).join("")}
             ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : ""}</div>
+          ${spendUses.length ? `<div class="dbua-channeled-chaos-uses">
+            <strong>Usos de Channeled Chaos</strong>
+            <ul>${spendUses.map(use => `<li>
+              <strong>${esc(use.name)}</strong><span class="dbua-chaos-cost">${esc(use.cost)}</span>
+              <small>${esc(use.source)} · ${esc(use.timing)}</small>
+              <div>${esc(use.effect)}</div>
+            </li>`).join("")}</ul>
+          </div>` : ""}
         </div>
       </details>`).join("") || '<p class="dbua-v2-empty">Nenhum recurso racial ativável disponível.</p>'}</div>
   </section>`;

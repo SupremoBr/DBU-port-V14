@@ -12,9 +12,9 @@ export function hudRacialResources(actor) {
   const view = racialResourceView093(actor);
   const groups = [];
 
-  function group(id, name, counters, rule, source) {
+  function group(id, name, counters, rule, source, spendUses = []) {
     const controls = [];
-    groups.push({ id, name, counters, rule, source, controls });
+    groups.push({ id, name, counters, rule, source, controls, spendUses });
     return (key, label, enabled, run) => controls.push({ id: key, label, enabled, run });
   }
 
@@ -66,12 +66,15 @@ export function hudRacialResources(actor) {
   }
   const chaos = chaosDieView093(actor);
   if (chaos) {
-    const pure = system.transformations?.some(form => form.active && form.catalogKey === PURE_FORM_093);
-    const source = CATALOGS_093.transformations[pure ? PURE_FORM_093 : "r093_chaotic_majin_internalized_chaos"]?.source;
-    const add = group("chaos-die", "Chaos Die", [chaos.result ? `D6 · ${chaos.result}` : "Sem resultado", `Channeled Chaos ${chaos.channeledChaos}`],
-      [chaos.effect, "Role no início da rodada. O efeito dura até o fim dela. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". "),
-      source);
-    add("chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
+    const internalized = chaos.dieActive && !system.transformations?.some(form => form.active && form.catalogKey === PURE_FORM_093);
+    const source = CATALOGS_093.transformations[internalized ? "r093_chaotic_majin_internalized_chaos" : PURE_FORM_093]?.source;
+    const counters = [`Channeled Chaos ${chaos.channeledChaos}`];
+    if (chaos.dieActive) counters.unshift(chaos.result ? `D6 · ${chaos.result}` : "Sem resultado");
+    const rule = chaos.dieActive
+      ? [chaos.effect, "Role no início da rodada. O efeito dura até o fim dela. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". ")
+      : "";
+    const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses);
+    if (chaos.dieActive) add("chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
     if (chaos.canReroll) add("reroll", "Rerrolar", true, () => rollChaosDie093(actor, game.combat, "reroll"));
     if (chaos.extras.length) add("extra", "Rolagem extra", true, () => promptChaosDieExtra093(actor));
     add("spend-chaos", "Gastar 1 Channeled Chaos", chaos.channeledChaos > 0, () => spendChanneledChaos093(actor));

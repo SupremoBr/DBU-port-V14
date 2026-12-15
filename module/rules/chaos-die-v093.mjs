@@ -5,6 +5,7 @@ import { resolutionOwner } from './racial-resources-v093.mjs';
 import { masteryLevel093 } from './transformation-aspects-v093.mjs';
 import { uses093 } from './v093.mjs';
 
+const IMMEMORIAL_CHAOS_093 = 'r093_immemorial_chaos_immemorial_chaos';
 const path = 'system.rules093State.chaosDie';
 const rolling = new Set();
 const prompted = new WeakMap();
@@ -65,24 +66,78 @@ function channeledChaosCount(state) {
   return Math.max(0, Math.trunc(Number(state?.channeledChaos) || 0));
 }
 
+function channeledChaosUses(system, combat) {
+  const pure = activePureForm(system);
+  const internalized = activeInternalizedChaos(system);
+  const legendary = !pure && !internalized && system.transformations?.some(form =>
+    form.catalogKey === PURE_FORM_093 && masteryLevel093(form) >= 3);
+  const uses = [];
+
+  if (pure || internalized || legendary) {
+    const source = pure ? 'Pure Form · Unpredictable' : internalized ? 'Internalized Chaos · Unpredictable' : 'Sensation of Purity';
+    uses.push({
+      source, name: 'Ajustar o Chaos Die', cost: '1 stack',
+      timing: 'Após ver o resultado do Chaos Die',
+      effect: 'Aumente ou reduza o resultado em 1.'
+    });
+  }
+  if (pure) {
+    uses.push({
+      source: 'Pure Form · Unpredictable', name: 'Ataques sem custo de Ki', cost: '2 stacks',
+      timing: 'No início da rodada',
+      effect: 'Reduza a 0 o custo de Ki das suas manobras de ataque até o fim da rodada.'
+    }, {
+      source: 'Pure Form · Unpredictable', name: 'Atributo de dano extra', cost: '3 stacks',
+      timing: 'No início da rodada',
+      effect: 'Aplique seu Damage Attribute uma vez a mais em todas as suas manobras de ataque até o fim da rodada.'
+    });
+    if (masteryLevel093(pure) >= 3) uses.push({
+      source: 'Pure Form · Pure Chaos (Maestria 3)', name: 'Reduzir dano pela metade', cost: '1 stack',
+      timing: 'Ao sofrer dano de uma manobra de ataque',
+      effect: 'Reduza pela metade o dano recebido.'
+    });
+  }
+  const grand = system.rules093State?.grandAwakening;
+  if (combat && grand?.catalogKey === IMMEMORIAL_CHAOS_093 && grand.combatId === combat.id
+    && system.transformations?.some(form => form.catalogKey === IMMEMORIAL_CHAOS_093)) {
+    uses.push({
+      source: 'Immemorial Chaos · Chaotic Jackpot', name: 'Adicionar Energy Charges', cost: '1 ou mais stacks',
+      timing: 'Ao usar uma manobra de ataque',
+      effect: 'Aplique uma Energy Charge a essa manobra para cada stack gasto.'
+    });
+    if (pure) uses.push({
+      source: 'Immemorial Chaos · Chaotic Jackpot', name: 'Fortalecer Pure Form', cost: '2 stacks',
+      timing: 'Durante Power, uma vez por rodada',
+      effect: 'Aumente o bônus de AG/FO/TE/MA de Pure Form em +1(T), até o máximo de +3(T). O bônus dura até sair da forma ou acabar o encontro.'
+    });
+  }
+  return uses;
+}
+
 export function chaosDieView093(actor, combat = globalThis.game?.combat) {
-  if (!hasChaosDie093(actor.system)) return null;
+  const { system } = actor;
+  if (!uses093(system) || system.race !== 'majin') return null;
   const key = chaosRoundKey(combat);
   const state = currentResult(actor, combat);
-  const uses = encounterState(actor, combat);
-  const mastery = masteryLevel093(activePureForm(actor.system) || {});
+  const encounter = encounterState(actor, combat);
+  const mastery = masteryLevel093(activePureForm(system) || {});
   const participating = !!key && [...combatActors(combat)].some(candidate => candidate.uuid === actor.uuid);
+  const dieActive = hasChaosDie093(system);
+  const spendUses = channeledChaosUses(system, participating ? combat : null);
+  if (!spendUses.length) return null;
   return {
-    result: state?.die, effect: chaosEffect(actor.system, state?.die)?.label,
-    channeledChaos: key ? channeledChaosCount(uses) : 0,
-    canRoll: participating && !sameRound(uses?.openingKey ?? uses?.key, key),
-    canReroll: participating && !!state && !!activeInternalizedChaos(actor.system) && !uses?.rerolled,
-    extras: Object.keys(extraSources).filter(source => participating && (
-      (source === 'healing' && activePureForm(actor.system) && uses?.healingRound !== combat.round)
-      || (source === 'power' && mastery >= 2 && uses?.powerRound !== combat.round)
-      || (source === 'ki' && mastery >= 4 && !uses?.kiUsed)
+    dieActive, spendUses,
+    result: dieActive ? state?.die : undefined,
+    effect: dieActive ? chaosEffect(system, state?.die)?.label : undefined,
+    channeledChaos: participating ? channeledChaosCount(encounter) : 0,
+    canRoll: dieActive && participating && !sameRound(encounter?.openingKey ?? encounter?.key, key),
+    canReroll: participating && !!state && !!activeInternalizedChaos(system) && !encounter?.rerolled,
+    extras: dieActive && participating ? Object.keys(extraSources).filter(source =>
+      (source === 'healing' && activePureForm(system) && encounter?.healingRound !== combat.round)
+      || (source === 'power' && mastery >= 2 && encounter?.powerRound !== combat.round)
+      || (source === 'ki' && mastery >= 4 && !encounter?.kiUsed)
       || source === 'other'
-    ))
+    ) : []
   };
 }
 
@@ -115,9 +170,8 @@ function canResolve(actor) {
 }
 
 export async function spendChanneledChaos093(actor, combat = globalThis.game?.combat) {
-  if (!canResolve(actor) || !chaosRoundKey(combat) || rolling.has(actor.uuid) || !hasChaosDie093(actor.system)) return false;
-  const state = encounterState(actor, combat);
-  const count = channeledChaosCount(state);
+  if (!canResolve(actor) || rolling.has(actor.uuid)) return false;
+  const count = chaosDieView093(actor, combat)?.channeledChaos;
   if (!count) return false;
   rolling.add(actor.uuid);
   try {

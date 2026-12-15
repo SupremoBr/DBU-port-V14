@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.115] — Usos de Channeled Chaos
+
+- Traits e HUD → Recursos mostram o custo, o momento de uso e o efeito dos gastos de Channeled Chaos liberados por cada forma, maestria e Grand Awakening ativa.
+
 ## [1.0.12-rules093-alpha.114] — Channeled Chaos
 
 - Cada resultado 6 válido no Chaos Die concede um stack de Channeled Chaos. O chat mostra o ganho, e a ficha e o HUD exibem o saldo e permitem registrar um gasto. O saldo é zerado ao fim do encontro.
