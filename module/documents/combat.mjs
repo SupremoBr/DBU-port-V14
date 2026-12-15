@@ -1,5 +1,5 @@
 import { areEnemies, getCombatantTeam } from "../automation/scripts/combat-teams.js";
-import { updateChaosDieTurn093, clearChaosDieEncounter093 } from "../rules/chaos-die-v093.mjs";
+import { updateChaosDieRound093, clearChaosDieEncounter093 } from "../rules/chaos-die-v093.mjs";
 import { clearCombatRacialResources093, updateRacialTurn093 } from "../rules/racial-resources-v093.mjs";
 
 /**
@@ -117,8 +117,10 @@ export class DBUCombat extends Combat {
   static registerHooks() {
     const isPrimaryGM = () => game.user?.isGM && game.users?.activeGM?.id === game.user.id;
     Hooks.on("updateCombat", async (combat, changes) => {
+      if ("round" in changes || changes.active === true) {
+        void updateChaosDieRound093(combat).catch(error => console.error("DBU | Chaos Die", error));
+      }
       if (!("turn" in changes || "round" in changes)) return;
-      void updateChaosDieTurn093(combat).catch(error => console.error("DBU | Chaos Die", error));
       if (!isPrimaryGM()) return;
       if (combat.round > 0) await updateRacialTurn093(combat);
       else if (changes.round === 0) await clearCombatRacialResources093(combat);

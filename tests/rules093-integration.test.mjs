@@ -1151,8 +1151,8 @@ test('Internalized Chaos requires the factor and occupies a Form slot', () => {
   assert.equal(transformationCanActivate093(actor, [nullStage, { active: true, transformationType: 'form_alternate' }]).ok, false);
 });
 
-test('Chaos Die keeps independent opening, extra and reroll limits with turn expiry', async () => {
-  const { addChaosDieBonuses093, chaosDieView093, rollChaosDie093, updateChaosDieTurn093 } =
+test('Chaos Die keeps independent opening, extra and reroll limits with round expiry', async () => {
+  const { addChaosDieBonuses093, chaosDieView093, rollChaosDie093, updateChaosDieRound093 } =
     await import('../module/rules/chaos-die-v093.mjs');
   const actor = new ActorStub({
     rulesVersion: '0.9.3', race: 'majin', tier: 3, baseTier: 2,
@@ -1183,15 +1183,16 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
   };
   DialogStub.confirm = async () => { prompts++; return true; };
   const combatant = { actor, id: 'maj' };
-  const combat = { id: 'combat-chaos', round: 1, turn: 0, combatant, combatants: [combatant] };
+  const other = { id: 'other', actor: { uuid: 'Actor.other', system: {} } };
+  const combat = { id: 'combat-chaos', round: 1, turn: 0, combatant: other, combatants: [other, combatant] };
   try {
     game.users = [gm, owner];
     game.user = gm;
-    await updateChaosDieTurn093(combat);
+    await updateChaosDieRound093(combat);
     assert.equal(prompts, 0);
     game.user = owner;
-    await updateChaosDieTurn093(combat);
-    await updateChaosDieTurn093(combat);
+    await updateChaosDieRound093(combat);
+    await updateChaosDieRound093(combat);
     assert.equal(prompts, 1);
     assert.equal(rolls, 1);
     assert.equal(messages.length, 1);
@@ -1199,7 +1200,7 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     assert.match(messages[0].content, /Majin &lt;Ruu&gt; — Chaos Die/);
     assert.match(messages[0].content, /D6 = 4 → 4/);
     assert.match(messages[0].content, /class="dbu-roll-total">4/);
-    assert.match(messages[0].content, /Modificadores de Force e Magic \+3<\/strong> até o fim do turno/);
+    assert.match(messages[0].content, /Modificadores de Force e Magic \+3<\/strong> até o fim da rodada/);
     assert.equal(await rollChaosDie093(actor, combat), false);
     assert.equal(chaosDieView093(actor, combat).result, 4);
     assert.deepEqual(events.map(({ id, face, rollNumber, mode }) => [id, face, rollNumber, mode]),
@@ -1233,19 +1234,29 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
       ['chaosDie:4', 4, undefined, 1, 'opening'], ['chaosDie:4', 4, 6, 2, 'healing'],
       ['chaosDie:4', 4, 4, 3, 'power'], ['chaosDie:4', 4, 4, 4, 'reroll']
     ]);
+    const savedChaos = actor.system.rules093State.chaosDie;
+    savedChaos.key += ':0:other';
+    savedChaos.openingKey += ':0:other';
     combat.previous = { combatantId: combatant.id };
     combat.turn = 1;
-    combat.combatant = { id: 'next', actor: { uuid: 'Actor.next', system: {} } };
-    await updateChaosDieTurn093(combat);
-    assert.equal(actor.system.rules093State.chaosDie.die, null);
+    combat.combatant = combatant;
+    assert.equal(chaosDieView093(actor, combat).result, 4);
+    assert.equal(await rollChaosDie093(actor, combat), false);
+    await updateChaosDieRound093(combat);
+    assert.equal(actor.system.rules093State.chaosDie.die, 4);
     assert.equal(events.length, 4);
+    const stillActive = {};
+    addChaosDieBonuses093(stillActive, actor, 3, 2, combat);
+    assert.deepEqual(stillActive, { fo: 3, ma: 3 });
+    combat.round++;
+    combat.turn = 0;
+    combat.combatant = other;
     const expired = {};
     addChaosDieBonuses093(expired, actor, 3, 2, combat);
     assert.deepEqual(expired, {});
-    combat.round++;
-    combat.turn = 0;
-    combat.combatant = combatant;
-    await updateChaosDieTurn093(combat);
+    await updateChaosDieRound093(combat);
+    assert.equal(prompts, 2);
+    assert.equal(chaosDieView093(actor, combat).result, 4);
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
   } finally {
     game.user = old.user;

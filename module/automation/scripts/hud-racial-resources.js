@@ -69,7 +69,7 @@ export function hudRacialResources(actor) {
     const pure = system.transformations?.some(form => form.active && form.catalogKey === PURE_FORM_093);
     const source = CATALOGS_093.transformations[pure ? PURE_FORM_093 : "r093_chaotic_majin_internalized_chaos"]?.source;
     const add = group("chaos-die", "Chaos Die", [chaos.result ? `D6 · ${chaos.result}` : "Sem resultado"],
-      [chaos.effect, "Role no início do seu turno. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". "),
+      [chaos.effect, "Role no início da rodada. O efeito dura até o fim dela. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". "),
       source);
     add("chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
     if (chaos.canReroll) add("reroll", "Rerrolar", true, () => rollChaosDie093(actor, game.combat, "reroll"));

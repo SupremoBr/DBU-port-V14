@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.112] — Duração do Chaos Die
+
+- O Chaos Die é rolado no início da rodada e o efeito vale até o fim dela, inclusive durante o turno de outros combatentes.
+
 ## [1.0.12-rules093-alpha.111] — Macros raciais compartilhados
 
 - As escolhas do mestre viram o padrão da ficha. O jogador pode usar esse padrão ou personalizar seus macros. Ao abrir o mundo como mestre, o sistema aproveita as configurações antigas da conta.
