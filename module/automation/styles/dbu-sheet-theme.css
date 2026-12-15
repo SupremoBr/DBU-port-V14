@@ -638,3 +638,20 @@
   }
   .dbua-hud-v2 .dbu-hud-dock > * { flex-shrink: 0; }
 }
+
+.dbua-system-dialog .dbua-racial-macro-fields {
+  display: grid;
+  gap: 8px;
+  font: 500 13px/1.4 system-ui, sans-serif;
+}
+.dbua-racial-macro-fields p { margin: 0 0 4px; }
+.dbua-system-dialog .dbua-racial-macro-fields label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 8px;
+}
+.dbua-system-dialog .dbua-racial-macro-fields select { width: 100%; min-width: 0; }
+@media (max-width: 420px) {
+  .dbua-system-dialog .dbua-racial-macro-fields label { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}

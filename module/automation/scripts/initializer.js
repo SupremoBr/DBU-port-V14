@@ -1,3 +1,4 @@
+import { initializeRacialPassiveMacros } from "./core/racial-passive-macros.js";
 import { initializeAttackFollowUps } from "./combat/attack-follow-up.js";
 import { chatRenderHook } from "../package.mjs";
 // DBU Automation v1.8.1 — Core de Inicialização
@@ -676,6 +677,7 @@ initializeNativeDBUBridge({
 });
 
 initializeAttackFollowUps();
+initializeRacialPassiveMacros();
 initializeRoundHooks({ dbuIsPrimaryGM });
 
 

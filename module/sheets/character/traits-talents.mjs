@@ -334,7 +334,9 @@ export const traitsTalentsMethods = {
     const current = bb[type] ?? 0;
     if (current >= cap) return;
     bb[type] = current + 1;
-    await this.actor.update({ "system.battleBorn": bb });
+    await this.actor.update({ "system.battleBorn": bb }, {
+      dbuRacialPassives: [{ id: "battleBorn", stackType: type, before: current, total: bb[type], source: "Ficha" }]
+    });
   },
 
   async _onBBDecrement(event) {

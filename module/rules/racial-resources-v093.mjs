@@ -186,6 +186,15 @@ function makyanRegen(system, before, gained) {
   return { 'system.kiPool.value': Math.min(max, current + gained * Math.ceil(might / 4)) };
 }
 
+function resourceMacroEvents(current, next, source) {
+  const events = ['overwhelm', 'demonicPower', 'demonicFatigue', 'resilienceSuccesses'];
+  return events.flatMap(id => {
+    const before = id === 'resilienceSuccesses' ? resilienceSuccesses(current) : count(current[id]);
+    const total = next[id];
+    return total > before ? [{ id, before, total, source }] : [];
+  });
+}
+
 export async function rollPressure093(actor, source, options = {}, combat = globalThis.game?.combat) {
   if (pending.has(actor) || !pressureAvailable(actor, source, combat)) return null;
   pending.add(actor);
@@ -228,7 +237,7 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
     if (source === 'steadfast' && result.success && failedThreshold(actor.system, options.threshold)) {
       changes[`system.thresholds.${options.threshold}.checked`] = true;
     }
-    await actor.update(changes);
+    await actor.update(changes, { dbuRacialPassives: resourceMacroEvents(live, values, source) });
 
     const outcome = result.success ? 'Sucesso' : 'Falha';
     const gain = pressure(actor.system) ? (result.success ? ` · +${result.power} Demonic Power` : ` · +${result.fatigue} Demonic Fatigue`) : '';
@@ -258,13 +267,16 @@ export async function adjustRacialResource093(actor, key, delta) {
   if (![-1, 1].includes(delta)) return;
   const state = resources(actor.system);
   if (key === 'overwhelm' && overwhelmEnabled(actor.system)) {
-    await actor.update(updateFields({ overwhelm: Math.max(0, Math.min(4, count(state.overwhelm) + delta)) }));
+    const next = { overwhelm: Math.max(0, Math.min(4, count(state.overwhelm) + delta)) };
+    if (next.overwhelm === count(state.overwhelm)) return;
+    await actor.update(updateFields(next), { dbuRacialPassives: resourceMacroEvents(state, next, 'tracker') });
   } else if (['demonicPower', 'demonicFatigue'].includes(key) && pressure(actor.system)) {
     const before = count(state[key]);
+    const next = { [key]: Math.max(0, before + delta) };
     await actor.update({
-      ...updateFields({ [key]: Math.max(0, before + delta) }),
+      ...updateFields(next),
       ...(key === 'demonicPower' && delta > 0 ? makyanRegen(actor.system, before, delta) : {})
-    });
+    }, { dbuRacialPassives: resourceMacroEvents(state, next, 'tracker') });
   }
 }
 
@@ -277,7 +289,7 @@ export async function useMakyanPower093(actor, combat = globalThis.game?.combat)
     ...updateFields({ demonicPower: power + 1, makyanPowerRound: roundKey(actor, combat),
       makyanPowerUses: count(state.makyanPowerUses) + 1 }),
     ...makyanRegen(actor.system, power, 1)
-  });
+  }, { dbuRacialPassives: resourceMacroEvents(state, { demonicPower: power + 1 }, 'makyan') });
   return true;
 }
 

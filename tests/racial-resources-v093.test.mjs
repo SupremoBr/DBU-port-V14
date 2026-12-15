@@ -154,6 +154,12 @@ test('defensive Pressure grants 2(T) per success up to 4(T) until the demon’s 
   globalThis.Roll = class { async evaluate() { this.total = die; return this; } async toMessage() {} };
   globalThis.ChatMessage = { getSpeaker: () => ({}) };
   const demon = actor('demon', ['Demonic Pressure', 'Demonic Resilience']);
+  const events = [];
+  const update = demon.update.bind(demon);
+  demon.update = async (fields, options) => {
+    await update(fields);
+    events.push(...(options?.dbuRacialPassives || []));
+  };
   const defender = { id: 'demon', actor: demon };
   const attacker = { id: 'other', actor: actor('arcosian', []) };
   const combat = {
@@ -166,6 +172,11 @@ test('defensive Pressure grants 2(T) per success up to 4(T) until the demon’s 
   die = 3;
   assert.ok(await rollPressure093(demon, 'defense', {}, combat));
   assert.equal(dr(), 4);
+  assert.deepEqual(events, [
+    { id: 'demonicPower', before: 0, total: 1, source: 'defense' },
+    { id: 'resilienceSuccesses', before: 0, total: 1, source: 'defense' },
+    { id: 'demonicFatigue', before: 0, total: 1, source: 'defense' }
+  ]);
   assert.equal(await rollPressure093(demon, 'defense', {}, combat), null);
 
   combat.round++;

@@ -1,6 +1,7 @@
 import { SYSTEM_ID as MODULE_ID, readAutomationFlag } from "../package.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { Dialog as SheetDialog } from "../../helpers/foundry-compat.mjs";
+import { canRunRacialPassiveMacro, racialPassiveMacroEvents, racialPassiveMacroPreferences, saveRacialPassiveMacroPreferences } from "./core/racial-passive-macros.js";
 // ============================================================
 // DBU Automation v1.8.1 — Configurador Visual por personagem
 // ============================================================
@@ -1362,6 +1363,49 @@ async function openCombatReactionConfigurator(actor, token) {
   return dialog;
 }
 
+export async function openRacialPassiveMacroConfigurator(actor) {
+  if (!canControl(actor)) return;
+  const events = racialPassiveMacroEvents(actor);
+  if (!events.length) return;
+  const prefs = racialPassiveMacroPreferences(actor);
+  const macros = (game.macros?.contents || []).filter(canRunRacialPassiveMacro)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const result = await SheetDialog.wait({
+    title: `${actor.name} — Macros de passivas raciais`,
+    content: `<div class="dbu-auto-window dbu-visual-config">
+      <div class="dbu-auto-section-body dbua-racial-macro-fields">
+        <p>Associe um macro a cada resultado ou ganho. O macro roda no cliente do dono ativo da ficha, com as escolhas desse usuário.</p>
+        ${events.map(([event, label]) => {
+          const selected = prefs[event];
+          const unavailable = selected && !macros.some(macro => macro.id === selected);
+          return `<label><span>${esc(label)}</span>
+            <select data-racial-macro="${esc(event)}">
+              <option value="">Sem macro</option>
+              ${unavailable ? `<option selected value="${esc(selected)}">Macro indisponível</option>` : ""}
+              ${macros.map(macro => `<option value="${esc(macro.id)}" ${selected === macro.id ? "selected" : ""}>${esc(macro.name)}</option>`).join("")}
+            </select></label>`;
+        }).join("")}
+      </div>
+    </div>`,
+    buttons: {
+      save: {
+        label: "Salvar",
+        callback: html => Object.fromEntries(Array.from(getRoot(html).querySelectorAll("[data-racial-macro]"),
+          select => [select.dataset.racialMacro, select.value]))
+      },
+      cancel: { label: "Cancelar", callback: () => null }
+    },
+    close: () => null,
+    default: "save"
+  }, { width: 540 });
+
+  if (result && canControl(actor)) {
+    await saveRacialPassiveMacroPreferences(actor, result);
+    ui.notifications.info(`${actor.name}: macros de passivas salvos.`);
+  }
+}
+
 export async function openVisualConfigurator(context = {}) {
   const actor = actorFromContext(context);
   if (!actor) {
@@ -1386,6 +1430,7 @@ export async function openVisualConfigurator(context = {}) {
           <button type="button" data-choice="signatureAuras"><i class="fas fa-sun" aria-hidden="true"></i><span><strong>Signature Auras</strong><small>GIF e macros de ativar e desativar</small></span></button>
           <button type="button" data-choice="energyCharge"><i class="fas fa-bolt" aria-hidden="true"></i><span><strong>Energy Charge</strong><small>Macro por estágio</small></span></button>
           <button type="button" data-choice="combatReactions"><i class="fas fa-magic" aria-hidden="true"></i><span><strong>Reações de combate</strong><small>Intervene, Deflect, Reflect e Duel</small></span></button>
+          ${racialPassiveMacroEvents(actor).length ? '<button type="button" data-choice="racialPassives"><i class="fas fa-dice-d6" aria-hidden="true"></i><span><strong>Passivas raciais</strong><small>Macros por resultado ou ganho de stack</small></span></button>' : ""}
         </div>
       </div>
     `,
@@ -1406,6 +1451,7 @@ export async function openVisualConfigurator(context = {}) {
           else if (choice === "signatureAuras") openSignatureAuraConfigurator(actor, token);
           else if (choice === "energyCharge") openEnergyChargeConfigurator(actor, token);
           else if (choice === "combatReactions") openCombatReactionConfigurator(actor, token);
+          else if (choice === "racialPassives") openRacialPassiveMacroConfigurator(actor);
         });
       }
     }

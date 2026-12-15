@@ -282,7 +282,18 @@ export function installRulesSheet093(Sheet) {
     html.on('click', '[data-rules093-born-max]', async event => {
       event.preventDefault();
       if (this.actor.system.rules093State?.bornMaxUsed) return warn('Born for Battle 3 já foi usado neste encontro.');
-      await this.actor.update({ 'system.rules093State.bornMaxUsed': true, 'system.rules093State.bornLimitOverride': true, 'system.battleBorn.strike': Math.max(3, this.actor.system.battleBorn?.strike || 0), 'system.battleBorn.dodge': Math.max(3, this.actor.system.battleBorn?.dodge || 0), 'system.battleBorn.wound': Math.max(3, this.actor.system.battleBorn?.wound || 0) });
+      const current = this.actor.system.battleBorn || {};
+      const updates = {
+        'system.rules093State.bornMaxUsed': true,
+        'system.rules093State.bornLimitOverride': true
+      };
+      const events = [];
+      for (const stackType of ['strike', 'dodge', 'wound']) {
+        const before = current[stackType] || 0;
+        updates[`system.battleBorn.${stackType}`] = Math.max(3, before);
+        if (before < 3) events.push({ id: 'battleBorn', stackType, before, total: 3, source: 'Born for Battle 3' });
+      }
+      await this.actor.update(updates, { dbuRacialPassives: events });
     });
     html.on('click', '[data-rules093-adjust]', async event => {
       event.preventDefault();
@@ -505,7 +516,9 @@ export function installRulesSheet093(Sheet) {
     const current = this.actor.system;
     const stacks = current.battleBorn?.[selected] || 0;
     if (current.race !== 'saiyan' || !current.racialTraits?.includes(trait.id) || stacks >= battleBornCaps093(current)[selected]) return;
-    await this.actor.update({ [`system.battleBorn.${selected}`]: stacks + 1 });
+    await this.actor.update({ [`system.battleBorn.${selected}`]: stacks + 1 }, {
+      dbuRacialPassives: [{ id: 'battleBorn', stackType: selected, before: stacks, total: stacks + 1, source }]
+    });
     return selected;
   });
   wrap('_onTfNewLevelOfPower', async function(original, event) {

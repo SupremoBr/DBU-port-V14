@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.109] — Macros de passivas raciais
+
+- Em Macros visuais → Passivas raciais, cada usuário pode escolher os macros do personagem.
+- Chaos Die dispara o macro da face registrada, incluindo rerrolagens e rolagens extras. Battle Born, Overwhelm, Demonic Power e Demonic Fatigue disparam a cada stack registrado. Demonic Resilience dispara quando o sucesso concede Damage Reduction.
+- Os macros recebem o personagem, o token quando disponível e os dados do evento. O Chaos Die passa `face`, `mode` e `effect`. Ganhos de stack passam `stack`, `gained` e `total`. Battle Born também passa `stackType`.
+
 ## [1.0.12-rules093-alpha.108] — Passivas de acessórios
 
 - Acessórios equipados aplicam seus bônus de Damage Reduction, velocidade, salvamentos e perícias. Inclui Armored Gloves, Helmet, Bunny Ears, Champion Belt, Sash, Mask, Flowing Fashion e Trucker Hat.

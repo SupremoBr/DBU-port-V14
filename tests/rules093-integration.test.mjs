@@ -1013,6 +1013,11 @@ test('Legendary Saiyan raises only the Wound cap and the stack picker permits fo
     aptitudes: {}, status: { soak: 0 }, battleBorn: { strike: 3, dodge: 2, wound: 3 }
   };
   const actor = new ActorStub(system);
+  const gains = [];
+  actor.update = async (fields, options) => {
+    gains.push(...(options?.dbuRacialPassives || []));
+    applyUpdate(actor, fields);
+  };
   const sheet = new DBUCharacterSheet(actor);
   const prepare = () => applyRacial093(system, 2, 2);
   prepare();
@@ -1038,6 +1043,11 @@ test('Legendary Saiyan raises only the Wound cap and the stack picker permits fo
   assert.equal(await sheet._battleBornGrantStack('Racial Trait'), 'maxed');
   await sheet._onBBIncrement({ preventDefault() {}, currentTarget: { dataset: { bbType: 'wound' } } });
   assert.equal(system.battleBorn.wound, 4);
+  assert.deepEqual(gains, [{ id: 'battleBorn', stackType: 'wound', before: 3, total: 4, source: 'Racial Trait' }]);
+
+  system.battleBorn.wound = 3;
+  await sheet._onBBIncrement({ preventDefault() {}, currentTarget: { dataset: { bbType: 'wound' } } });
+  assert.deepEqual(gains.at(-1), { id: 'battleBorn', stackType: 'wound', before: 3, total: 4, source: 'Ficha' });
 
   system.rules093State = { bornLimitOverride: true };
   system.battleBorn.strike = 3;
@@ -1148,6 +1158,11 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     rulesVersion: '0.9.3', race: 'majin', tier: 3, baseTier: 2,
     transformations: [{ catalogKey: 'r093_pure_form_pure_form', active: true }]
   });
+  const events = [];
+  actor.update = async (fields, options) => {
+    events.push(...(options?.dbuRacialPassives || []));
+    applyUpdate(actor, fields);
+  };
   actor.isOwner = true;
   actor.testUserPermission = user => user.id === 'owner';
   const owner = { id: 'owner', isGM: false, active: true };
@@ -1175,6 +1190,8 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     assert.equal(messages, 1);
     assert.equal(await rollChaosDie093(actor, combat), false);
     assert.equal(chaosDieView093(actor, combat).result, 4);
+    assert.deepEqual(events.map(({ id, face, rollNumber, mode }) => [id, face, rollNumber, mode]),
+      [['chaosDie:4', 4, 1, 'opening']]);
 
     const expected = [
       { defense: -2, soak: -2 }, { strike: -2, wound: -2 }, { surgency: 6 },
@@ -1199,11 +1216,16 @@ test('Chaos Die keeps independent opening, extra and reroll limits with turn exp
     actor.system.transformations = [{ catalogKey: 'r093_chaotic_majin_internalized_chaos', active: true }];
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), true);
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
+    assert.deepEqual(events.map(({ id, face, previousFace, rollNumber, mode }) => [id, face, previousFace, rollNumber, mode]), [
+      ['chaosDie:4', 4, undefined, 1, 'opening'], ['chaosDie:4', 4, 6, 2, 'healing'],
+      ['chaosDie:4', 4, 4, 3, 'power'], ['chaosDie:4', 4, 4, 4, 'reroll']
+    ]);
     combat.previous = { combatantId: combatant.id };
     combat.turn = 1;
     combat.combatant = { id: 'next', actor: { uuid: 'Actor.next', system: {} } };
     await updateChaosDieTurn093(combat);
     assert.equal(actor.system.rules093State.chaosDie.die, null);
+    assert.equal(events.length, 4);
     const expired = {};
     addChaosDieBonuses093(expired, actor, 3, 2, combat);
     assert.deepEqual(expired, {});

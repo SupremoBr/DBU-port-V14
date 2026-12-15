@@ -122,13 +122,16 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     if (!effect) return false;
     const previous = currentResult(actor, combat)?.die;
     const encounter = encounterState(actor, combat);
-    const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: roll.total };
+    const rollNumber = (encounter?.rollNumber || 0) + 1;
+    const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: roll.total, rollNumber };
     if (mode === 'opening') state.openingKey = key;
     if (mode === 'reroll') state.rerolled = true;
     if (mode === 'healing') state.healingRound = combat.round;
     if (mode === 'power') state.powerRound = combat.round;
     if (mode === 'ki') state.kiUsed = true;
-    await actor.update({ [path]: state });
+    await actor.update({ [path]: state }, { dbuRacialPassives: [{
+      id: `chaosDie:${roll.total}`, face: roll.total, previousFace: previous, rollNumber, mode, effect: effect.label
+    }] });
     const title = mode === 'reroll' ? `Reroll de Internalized Chaos (${previous} → ${roll.total})` : extraSources[mode];
     await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor }),
