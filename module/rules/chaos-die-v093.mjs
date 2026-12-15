@@ -61,6 +61,10 @@ function currentResult(actor, combat) {
   return sameRound(state?.key, chaosRoundKey(combat)) ? state : null;
 }
 
+function channeledChaosCount(state) {
+  return Math.max(0, Math.trunc(Number(state?.channeledChaos) || 0));
+}
+
 export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   if (!hasChaosDie093(actor.system)) return null;
   const key = chaosRoundKey(combat);
@@ -70,6 +74,7 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   const participating = !!key && [...combatActors(combat)].some(candidate => candidate.uuid === actor.uuid);
   return {
     result: state?.die, effect: chaosEffect(actor.system, state?.die)?.label,
+    channeledChaos: key ? channeledChaosCount(uses) : 0,
     canRoll: participating && !sameRound(uses?.openingKey ?? uses?.key, key),
     canReroll: participating && !!state && !!activeInternalizedChaos(actor.system) && !uses?.rerolled,
     extras: Object.keys(extraSources).filter(source => participating && (
@@ -109,6 +114,20 @@ function canResolve(actor) {
   return actor.isOwner && owner && owner.id === globalThis.game?.user?.id;
 }
 
+export async function spendChanneledChaos093(actor, combat = globalThis.game?.combat) {
+  if (!canResolve(actor) || !chaosRoundKey(combat) || rolling.has(actor.uuid) || !hasChaosDie093(actor.system)) return false;
+  const state = encounterState(actor, combat);
+  const count = channeledChaosCount(state);
+  if (!count) return false;
+  rolling.add(actor.uuid);
+  try {
+    await actor.update({ [`${path}.channeledChaos`]: count - 1 });
+    return true;
+  } finally {
+    rolling.delete(actor.uuid);
+  }
+}
+
 export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening') {
   const key = chaosRoundKey(combat);
   const available = () => {
@@ -126,6 +145,8 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     const encounter = encounterState(actor, combat);
     const rollNumber = (encounter?.rollNumber || 0) + 1;
     const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: roll.total, rollNumber };
+    const gainedChaos = roll.total === 6;
+    if (gainedChaos) state.channeledChaos = channeledChaosCount(encounter) + 1;
     if (mode === 'opening') state.openingKey = key;
     if (mode === 'reroll') state.rerolled = true;
     if (mode === 'healing') state.healingRound = combat.round;
@@ -151,6 +172,7 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
             <strong class="dbu-roll-total">${roll.total}</strong>
           </div>
           <div class="dbu-attack-buffs"><strong>${escape(effect.label)}</strong> até o fim da rodada</div>
+          ${gainedChaos ? `<div class="dbu-attack-buffs"><strong>+1 Channeled Chaos</strong> · Total ${state.channeledChaos}</div>` : ''}
         </div>
       </article>`
     });
@@ -167,7 +189,7 @@ function combatActors(combat) {
 async function clearExpired(actor, combat, key) {
   const state = encounterState(actor, combat);
   if (state && canResolve(actor) && (!key || (state.key && !sameRound(state.key, key)))) {
-    await actor.update({ [path]: key ? { ...state, key: '', die: null } : null });
+    await actor.update(key ? { [`${path}.key`]: '', [`${path}.die`]: null } : { [path]: null });
   }
 }
 

@@ -1,6 +1,6 @@
 import { CATALOGS_093 } from "../../rules/catalogs-v093.mjs";
 import { battleBornCaps093 } from "../../rules/runtime-v093.mjs";
-import { chaosDieView093, rollChaosDie093, promptChaosDieExtra093 } from "../../rules/chaos-die-v093.mjs";
+import { chaosDieView093, rollChaosDie093, promptChaosDieExtra093, spendChanneledChaos093 } from "../../rules/chaos-die-v093.mjs";
 import { PURE_FORM_093 } from "../../rules/majin-transformations-v093.mjs";
 import { racialResourceView093, promptPressureCheck093, adjustRacialResource093, rollPhantomSteadfast093, useMakyanPower093 } from "../../rules/racial-resources-v093.mjs";
 
@@ -68,12 +68,13 @@ export function hudRacialResources(actor) {
   if (chaos) {
     const pure = system.transformations?.some(form => form.active && form.catalogKey === PURE_FORM_093);
     const source = CATALOGS_093.transformations[pure ? PURE_FORM_093 : "r093_chaotic_majin_internalized_chaos"]?.source;
-    const add = group("chaos-die", "Chaos Die", [chaos.result ? `D6 · ${chaos.result}` : "Sem resultado"],
+    const add = group("chaos-die", "Chaos Die", [chaos.result ? `D6 · ${chaos.result}` : "Sem resultado", `Channeled Chaos ${chaos.channeledChaos}`],
       [chaos.effect, "Role no início da rodada. O efeito dura até o fim dela. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". "),
       source);
     add("chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
     if (chaos.canReroll) add("reroll", "Rerrolar", true, () => rollChaosDie093(actor, game.combat, "reroll"));
     if (chaos.extras.length) add("extra", "Rolagem extra", true, () => promptChaosDieExtra093(actor));
+    add("spend-chaos", "Gastar 1 Channeled Chaos", chaos.channeledChaos > 0, () => spendChanneledChaos093(actor));
   }
   return groups;
 }

@@ -43,7 +43,9 @@
     {{#if chaosDie093.canReroll}}
     <button type="button" data-rules093-chaos-die="reroll">Reroll · Internalized Chaos</button>
     {{/if}}
+    <button type="button" data-rules093-chaos-die="spend" {{#unless chaosDie093.channeledChaos}}disabled{{/unless}}>Gastar 1 Channeled Chaos</button>
     {{/if}}
+    <span>Channeled Chaos <b>{{chaosDie093.channeledChaos}}</b></span>
     {{#if chaosDie093.result}}<span>Chaos Die {{chaosDie093.result}} · {{chaosDie093.effect}}</span>{{/if}}
   </div>
   {{/if}}

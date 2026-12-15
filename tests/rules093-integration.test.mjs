@@ -1185,7 +1185,7 @@ test('Internalized Chaos requires the factor and occupies a Form slot', () => {
 });
 
 test('Chaos Die keeps independent opening, extra and reroll limits with round expiry', async () => {
-  const { addChaosDieBonuses093, chaosDieView093, rollChaosDie093, updateChaosDieRound093 } =
+  const { addChaosDieBonuses093, chaosDieView093, clearChaosDieEncounter093, rollChaosDie093, spendChanneledChaos093, updateChaosDieRound093 } =
     await import('../module/rules/chaos-die-v093.mjs');
   const actor = new ActorStub({
     rulesVersion: '0.9.3', race: 'majin', tier: 3, baseTier: 2,
@@ -1201,14 +1201,14 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
   const owner = { id: 'owner', isGM: false, active: true };
   const gm = { id: 'gm', isGM: true, active: true };
   const old = { user: game.user, users: game.users, Roll: globalThis.Roll, ChatMessage: globalThis.ChatMessage, confirm: DialogStub.confirm };
-  let prompts = 0, rolls = 0;
+  let prompts = 0, rolls = 0, face = 4;
   const messages = [];
   actor.name = 'Majin <Ruu>';
   globalThis.ChatMessage = { getSpeaker: () => ({}) };
   globalThis.Roll = class {
     async evaluate() {
-      this.total = 4;
-      this.dice = [{ faces: 6, results: [{ result: 4 }] }];
+      this.total = face;
+      this.dice = [{ faces: 6, results: [{ result: face }] }];
       rolls++;
       return this;
     }
@@ -1291,6 +1291,31 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
     assert.equal(prompts, 2);
     assert.equal(chaosDieView093(actor, combat).result, 4);
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
+
+    actor.system.transformations = [{ catalogKey: 'r093_pure_form_pure_form', active: true, masteryLevel: 3 }];
+    face = 6;
+    assert.equal(await rollChaosDie093(actor, combat, 'healing'), true);
+    assert.match(messages.at(-1).content, /\+1 Channeled Chaos<\/strong> · Total 1/);
+    assert.equal(await rollChaosDie093(actor, combat, 'healing'), false);
+    assert.equal(await rollChaosDie093(actor, combat, 'other'), true);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 2);
+    assert.match(messages.at(-1).content, /Total 2/);
+
+    face = 5;
+    assert.equal(await rollChaosDie093(actor, combat, 'other'), true);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 2);
+    assert.doesNotMatch(messages.at(-1).content, /Channeled Chaos/);
+    assert.equal(await spendChanneledChaos093(actor, combat), true);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 1);
+
+    combat.round++;
+    DialogStub.confirm = async () => false;
+    await updateChaosDieRound093(combat);
+    assert.equal(chaosDieView093(actor, combat).result, undefined);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 1);
+    await clearChaosDieEncounter093(combat);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 0);
+    assert.equal(await spendChanneledChaos093(actor, combat), false);
   } finally {
     game.user = old.user;
     game.users = old.users;

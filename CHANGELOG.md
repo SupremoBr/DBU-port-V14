@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.114] — Channeled Chaos
+
+- Cada resultado 6 válido no Chaos Die concede um stack de Channeled Chaos. O chat mostra o ganho, e a ficha e o HUD exibem o saldo e permitem registrar um gasto. O saldo é zerado ao fim do encontro.
+
 ## [1.0.12-rules093-alpha.113] — Traços concedidos por formas Majin
 
 - Pure Form oferece a escolha de traço secundário no menu de transformação. O traço e seus buffs vinculados ficam disponíveis durante a forma.
