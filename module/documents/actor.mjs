@@ -15,6 +15,7 @@ import { racialSaves093, racialLife093, applyRacial093, applyCatalogPassives093,
 import { applyRacialResources093, applyResilienceSave093, racialResourceBonuses093 } from "../rules/racial-resources-v093.mjs";
 import { addChaosDieBonuses093 } from "../rules/chaos-die-v093.mjs";
 import { isNullStage093 } from "../rules/majin-transformations-v093.mjs";
+import { adaptationPath093, adaptationView093, larvaModifier093 } from "../rules/bio-android-v093.mjs";
 import { racialPassiveBonuses093 } from "../rules/racial-passives-v093.mjs";
 import { adversaryBenefits093, isAdversary093 } from "../rules/adversaries-v093.mjs";
 import { talentPassiveBonus093 } from "../rules/talent-passives-v093.mjs";
@@ -68,6 +69,15 @@ export class DBUActor extends Actor {
     if (resolution) {
       const threshold = this.system.thresholds[resolution.key];
       if (!threshold?.crossed || threshold.steadfast !== resolution.pending) return false;
+    }
+
+    const nextForms = changes["system.transformations"] ?? changes.system?.transformations;
+    const adaptation = this.system.rules093State?.adaptation;
+    if (adaptation && Array.isArray(nextForms)) {
+      const next = adaptationView093(this.system, nextForms);
+      if (next && next.points < adaptation.points) {
+        foundry.utils.setProperty(changes, `${adaptationPath093}.points`, next.points);
+      }
     }
 
     const nextLP = changes.system?.lifePoints?.value ?? changes["system.lifePoints.value"];
@@ -706,7 +716,7 @@ export class DBUActor extends Actor {
         const { preludeActive, higherScales } = entryAspects.get(trans);
         const grade = parseInt(String(trans.gradeOrStacks || "").match(/(\d+)/)?.[1] || "0");
         const scaling = (currentRules ? !["sc", "in", "pe"].includes(key) : key !== "in") ? higherScales * tier : 0;
-        let amb = DBUActor.parseAttrBonus(trans.attrBonuses?.[key], tier, system.baseTier, grade);
+        let amb = larvaModifier093(system, trans, key) ?? DBUActor.parseAttrBonus(trans.attrBonuses?.[key], tier, system.baseTier, grade);
         if (currentRules) amb += scaling;
         if (preludeActive && amb > 0) amb = Math.max(tier, amb - tier);
         if (amb) modifier += awakeningAMB(system, trans, amb);
@@ -2077,12 +2087,13 @@ export class DBUActor extends Actor {
       system.aptitudes.auraInSkillBonus = sensory;
     }
     // Critical Target adjustments (subtract from CT threshold to widen crit range; default CT is 6)
-    system.aptitudes.strikeCTBonus = this._getBuffTotal(system, "Strike CT (All)");
+    system.aptitudes.strikeCTBonus = this._getBuffTotal(system, "Strike CT (All)") + (racialBonuses.strikeCT || 0);
     system.aptitudes.strikeCTPhysical = this._getBuffTotal(system, "Strike CT (Physical)");
     system.aptitudes.strikeCTEnergy = this._getBuffTotal(system, "Strike CT (Energy)");
     system.aptitudes.strikeCTMagic = this._getBuffTotal(system, "Strike CT (Magic)");
-    system.aptitudes.dodgeCTBonus = this._getBuffTotal(system, "Dodge CT");
-    system.aptitudes.woundCTBonus = this._getBuffTotal(system, "Wound CT (All)");
+    system.aptitudes.dodgeCTBonus = this._getBuffTotal(system, "Dodge CT") + (racialBonuses.dodgeCT || 0);
+    system.aptitudes.intimidationRacialBonus093 = racialBonuses.intimidation || 0;
+    system.aptitudes.woundCTBonus = this._getBuffTotal(system, "Wound CT (All)") + (racialBonuses.woundCT || 0);
     system.aptitudes.woundCTPhysical = this._getBuffTotal(system, "Wound CT (Physical)");
     system.aptitudes.woundCTEnergy = this._getBuffTotal(system, "Wound CT (Energy)");
     system.aptitudes.woundCTMagic = this._getBuffTotal(system, "Wound CT (Magic)");

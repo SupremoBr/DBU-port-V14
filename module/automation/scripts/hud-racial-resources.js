@@ -1,3 +1,4 @@
+import { adaptationView093, adjustAdaptation093, hasUncannyMonster093 } from "../../rules/bio-android-v093.mjs";
 import { CATALOGS_093 } from "../../rules/catalogs-v093.mjs";
 import { battleBornCaps093 } from "../../rules/runtime-v093.mjs";
 import { chaosDieView093, rollChaosDie093, promptChaosDieExtra093, spendChanneledChaos093 } from "../../rules/chaos-die-v093.mjs";
@@ -63,6 +64,21 @@ export function hudRacialResources(actor) {
       "Distribua cada stack recebido entre Strike, Dodge e Wound. Cada stack concede +1(T) à rolagem escolhida.", born.source);
     add("battle-born", "Distribuir stack", caps.some(([roll, cap]) => (system.battleBorn?.[roll] || 0) < cap),
       () => actor.sheet._battleBornGrantStack("HUD"));
+  }
+  const adaptation = adaptationView093(system);
+  if (adaptation) {
+    const add = group("adaptation", "Adaptation Points", [`${adaptation.points}/${adaptation.max}`],
+      "Power Up concede 1 ponto. Use os pontos na janela de ataque ou defesa para somar +1(T) por ponto à rolagem ou à redução de dano.",
+      "https://dbu-rpg.com/bio-android/");
+    add("adaptation-spend", "Gastar 1", adaptation.points > 0, () => adjustAdaptation093(actor, -1));
+    add("adaptation-add", "Registrar +1", adaptation.points < adaptation.max, () => adjustAdaptation093(actor, 1));
+  }
+  if (hasUncannyMonster093(system)) {
+    const add = group("draining-attack", "Draining Attack", [], "1/rodada · 1 ação adicional · 2(T) Ki. Use com um Basic Attack Physical desarmado, sem área nem Ki Wager, ou com uma técnica Physical com Drain Life.", "https://dbu-rpg.com/actions-maneuvers/");
+    add("draining-attack", "Abrir ataque", true, async () => {
+      const { attack } = await import("./attack.js");
+      return attack({ actor, drainingAttack: true });
+    });
   }
   const chaos = chaosDieView093(actor);
   if (chaos) {

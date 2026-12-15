@@ -7,6 +7,10 @@ export function hasChaoticMajin093(system) {
   return system.race === 'majin' && system.racialTraits?.includes('r093_chaotic_majin_absolute_chaos');
 }
 
+export function isInternalizedChaos093(transformation) {
+  return transformation?.catalogKey === 'r093_chaotic_majin_internalized_chaos';
+}
+
 export function isNullStage093(transformation) {
   return CATALOGS_093.transformations[transformation?.catalogKey]?.stage === 0;
 }

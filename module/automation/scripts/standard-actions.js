@@ -1,3 +1,4 @@
+import { adaptationGain093 } from "../../rules/bio-android-v093.mjs";
 import { favoriteIdForManeuver, hudFavorites, toggleHudFavorite } from "./hud-favorites.js";
 import { rollBreakdown, rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { openMovementCalculator } from "./standard-actions/movement.js";
@@ -286,6 +287,7 @@ async function powerUp(context = {}) {
     name: "Power (DBU Automation)"
   });
   await actor.update({
+    ...adaptationGain093(actor, "power"),
     "system.combatTabState": cts,
     "system.tracking.powerStacks": newStacks,
     "system.customBuffs": powerBuffs,

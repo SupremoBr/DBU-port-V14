@@ -13,6 +13,8 @@
 // Name ↔ ID mapping (backward compat for string-based storage)
 // ============================================================
 
+import { uncannyTraitsView093 } from '../rules/bio-android-v093.mjs';
+
 const NAME_TO_ID = {
   "Alternate Sight": "bestial_alternate_sight",
   "Bestial Build": "bestial_build",
@@ -76,6 +78,9 @@ export function getActiveBestialTraits(system) {
       });
     }
   }
+
+  const uncanny = uncannyTraitsView093(system);
+  if (uncanny && !uncanny.selection.monster) addTraits(uncanny.selection.bestial, "Uncanny Monster");
 
   // Earthling "Part Beast" (Beastman subrace): gain two Bestial Traits at
   // Character Creation — permanent, no transformation required. Added first

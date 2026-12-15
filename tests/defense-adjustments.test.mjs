@@ -70,3 +70,36 @@ test('Healing Surge displays each die and keeps capped recovery separate', async
   assert.match(messages[0].content, /D10 = 9 \+ D10 = 8 \+ 7 → 24/);
   assert.match(messages[0].content, /LP 70 → <b>75<\/b> \/ 75/);
 });
+
+test('Adaptation adds tier per point to Dodge and reserves damage reduction for a resolved hit', async () => {
+  const { dbuResolveDefense } = createDefenseCore({ dbuPrepareSheet: async () => ({}) });
+  const actor = {
+    name: 'Bio-Android',
+    system: {
+      race: 'bioAndroid', rulesVersion: '0.9.3', tier: 2,
+      racialTraits: ['r093_bio_android_artificial_warrior'], rules093State: { adaptation: { points: 3 } }
+    },
+    async update(data) {
+      const points = data['system.rules093State.adaptation.points'];
+      if (points !== undefined) this.system.rules093State.adaptation.points = points;
+    }
+  };
+  const inputs = { 'adapt-roll': '1', 'adapt-hit': '2' };
+  globalThis.Dialog = { wait: async dialog => dialog.buttons.apply.callback({
+    find: selector => ({ val: () => inputs[selector.replace('#dbu-defense-', '')] })
+  }) };
+  globalThis.Roll = class {
+    constructor(formula) {
+      assert.equal(formula, '(1d10)+(2)');
+      this.dice = [{ faces: 10, results: [{ result: 6 }] }];
+      this.total = 8;
+    }
+    async evaluate() {}
+    toJSON() { return {}; }
+  };
+  const result = await dbuResolveDefense(actor, { sealedRoll: true }, 'dodge', { deferReveal: true });
+  assert.equal(actor.system.rules093State.adaptation.points, 2);
+  assert.equal(result.hiddenOutcome.incomingDamage.adaptHit, 2);
+  assert.equal(finishDefense({ strikeTotal: 5 }, result.hiddenOutcome, true).damageDefense, null);
+  assert.equal(actor.system.rules093State.adaptation.points, 2);
+});

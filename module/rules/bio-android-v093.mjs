@@ -1,0 +1,157 @@
+import { BESTIAL_TRAITS_CATALOG } from '../data/bestial-traits-catalog.mjs';
+import { CATALOGS_093 } from './catalogs-v093.mjs';
+import { uses093 } from './v093.mjs';
+
+const warrior = 'r093_bio_android_artificial_warrior';
+const uncanny = 'r093_bio_android_uncanny_monster';
+const baseForm = 'r093_bio_super_saiyan_bio_super_saiyan';
+const larva = 'r093_larva_form_larva_form';
+const evolved = 'r093_super_perfect_form_super_perfect_form';
+export const suppressedGenetics093 = 'r093_awoken_genetics_suppressed_genetics';
+export const adaptationPath093 = 'system.rules093State.adaptation';
+const spending = new WeakSet();
+const integer = value => Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : 0;
+
+export function hasUncannyMonster093(system, level = 3) {
+  return uses093(system) && system.race === 'bioAndroid' && system.racialTraits?.includes(uncanny)
+    && system.effectTracking?.enabledPassives?.[`racial_primary_uncanny_monster_${level}`] !== false;
+}
+
+export function adaptationView093(system, transformations = system.transformations || []) {
+  if (!uses093(system) || system.race !== 'bioAndroid' || !system.racialTraits?.includes(warrior)) return null;
+  const option = system.racialOptionSelections?.[warrior]?.[4];
+  const hasWeapon = system.racialTraits.includes('r093_weapon_of_mass_destruction_biological_weapon');
+  const holdingForm = transformations.some(form => form.catalogKey === suppressedGenetics093 && form.active);
+  const perfection = transformations
+    .filter(form => form.catalogKey === 'r093_perfection_perfection' && form.active)
+    .reduce((sum, form) => sum + Math.min(2, parseInt(form.gradeOrStacks, 10) || 1), 0);
+  const max = 3 + Number(option === 'Pursuit of Perfection') + Number(hasWeapon) + Number(!!holdingForm) + Math.min(2, perfection);
+  const state = system.rules093State?.adaptation || {};
+  return { points: Math.min(max, integer(state.points)), max, option, state };
+}
+
+export function adaptationGain093(actor, trigger, round) {
+  const view = adaptationView093(actor.system);
+  if (!view || view.points >= view.max) return {};
+  const choices = { dodge: 'Genetic Agility', survive: 'Genetic Survivor', damage: 'Genetic Aggressor' };
+  if (trigger !== 'power' && (!choices[trigger] || !round || view.option !== choices[trigger] || view.state.gainRound === round)) return {};
+  return { [adaptationPath093]: {
+    ...view.state, points: view.points + 1, ...(trigger === 'power' ? {} : { gainRound: round })
+  } };
+}
+
+export async function spendAdaptation093(actor, points, updates = {}) {
+  if (spending.has(actor) || !Number.isInteger(points) || points < 0) return false;
+  const view = adaptationView093(actor.system);
+  if (points > (view?.points || 0)) return false;
+  if (!points && !view) {
+    if (Object.keys(updates).length) await actor.update(updates);
+    return true;
+  }
+  const drainingRound = updates['system.rules093State.drainingAttackRound'];
+  if (drainingRound && drainingRound === actor.system.rules093State?.drainingAttackRound) return false;
+  spending.add(actor);
+  try {
+    await actor.update({ ...updates, ...(points ? {
+      [`${adaptationPath093}.points`]: view.points - points
+    } : {}) });
+    return true;
+  } finally {
+    spending.delete(actor);
+  }
+}
+
+export async function adjustAdaptation093(actor, delta) {
+  if ((!actor.isOwner && !globalThis.game?.user?.isGM) || spending.has(actor)) return false;
+  const view = adaptationView093(actor.system);
+  if (!view || ![-1, 1].includes(delta)) return false;
+  const points = Math.max(0, Math.min(view.max, view.points + delta));
+  if (view.points === points) return false;
+  return spendAdaptation093(actor, 0, { [`${adaptationPath093}.points`]: points });
+}
+
+export function larvaModifier093(system, transformation, attribute) {
+  if (!uses093(system) || transformation.catalogKey !== larva || !['ag', 'fo', 'te', 'ma'].includes(attribute)) return null;
+  return -integer(system.tracking?.holdingBackStacks);
+}
+
+export function bioAndroidStress093(system, transformation) {
+  if (!uses093(system) || transformation.catalogKey !== evolved) return null;
+  const base = system.transformations?.find(form => form.catalogKey === baseForm);
+  return (Number(base?.stressTest) || CATALOGS_093.transformations[baseForm].stressTest) + 4;
+}
+
+export function bioAndroidFormIssue093(system, transformation) {
+  if (!uses093(system)) return '';
+  if (transformation.catalogKey === larva && (!hasUncannyMonster093(system, 1) || !integer(system.tracking?.holdingBackStacks)))
+    return 'Larva Form exige Uncanny Monster e pelo menos 1 stack de Holding Back.';
+  if (transformation.catalogKey === suppressedGenetics093 || transformation.catalogKey === 'r093_awoken_genetics_true_genetics') {
+    const traits = ['combat_blueprint', 'offensive_design', 'defensive_design'];
+    if (system.race !== 'bioAndroid' || traits.filter(id => system.racialTraits?.includes('r093_bio_android_' + id)).length < 2)
+      return 'Awoken Genetics exige dois traços entre Combat Blueprint, Offensive Design e Defensive Design.';
+  }
+  if (transformation.catalogKey === evolved) {
+    const master = system.transformations?.find(form => form.catalogKey === baseForm && Number(form.masteryLevel ?? Number(!!form.mastered)) > 0);
+    const perfection = system.transformations?.some(form => form.catalogKey === 'r093_perfection_perfection' && form.active && parseInt(form.gradeOrStacks, 10) >= 2);
+    if (!master || !perfection) return 'Super Perfect Form exige Bio Super Saiyan dominada e 2 stacks de Perfection.';
+  }
+  return '';
+}
+
+const monstrousNames = [
+  'Adaptive Toughness', 'Bloodlust', 'Brood Parent', 'Dissipating Dodge', 'Elemental Assault',
+  'Extension Attack', 'Feast', 'Innate Weaponry', 'Light Consumption', 'Petrification Plating',
+  'Ravaging Charger', 'Shedding Transformation', 'Slimy Consistency', 'Spectral Monster',
+  'Super Elastic Body', 'Terrifying Visage', 'Unique Monstrosity', 'Unrelenting', 'Weather Environment'
+];
+const bestialTraits = BESTIAL_TRAITS_CATALOG.filter(trait => trait.id !== 'bestial_feast');
+const uncannyPath = `system.racialOptionSelections.${uncanny}.2`;
+
+export function uncannyTraitsView093(system) {
+  if (!hasUncannyMonster093(system, 2)) return null;
+  const selection = system.racialOptionSelections?.[uncanny]?.[2] || {};
+  const names = selection.monster ? [selection.monster] :
+    (selection.bestial || []).map(id => bestialTraits.find(trait => trait.id === id)?.name).filter(Boolean);
+  return { selection, names };
+}
+
+export async function editUncannyTraits093(actor) {
+  const view = uncannyTraitsView093(actor.system);
+  if (!view || (!actor.isOwner && !globalThis.game?.user?.isGM)) return false;
+  const options = (entries, selection) => '<option value="">Selecione</option>' +
+    entries.map(([value, name]) => `<option value="${value}" ${selection === value ? 'selected' : ''}>${name}</option>`).join('');
+  const bestial = bestialTraits.map(trait => [trait.id, trait.name]);
+  const { Dialog } = await import('../helpers/foundry-compat.mjs');
+  const result = await Dialog.wait({
+    title: 'Uncanny Monster',
+    content: `<div class="dbua-sheet-content">
+      <label>Bestial Trait 1 <select id="dbu-uncanny-first">${options(bestial, view.selection.bestial?.[0])}</select></label>
+      <label>Bestial Trait 2 <select id="dbu-uncanny-second">${options(bestial, view.selection.bestial?.[1])}</select></label>
+      <label>Ou um Monstrous Trait <select id="dbu-uncanny-monster">${options(monstrousNames.map(name => [name, name]), view.selection.monster)}</select></label>
+      <p><a href="https://dbu-rpg.com/bestial-traits/" target="_blank" rel="noopener noreferrer">Bestial Traits</a>
+      · <a href="https://dbu-rpg.com/monstrous-traits/" target="_blank" rel="noopener noreferrer">Monstrous Traits</a></p>
+    </div>`,
+    buttons: {
+      save: { label: 'Salvar', callback: html => ({
+        first: html.find('#dbu-uncanny-first').val(), second: html.find('#dbu-uncanny-second').val(),
+        monster: html.find('#dbu-uncanny-monster').val()
+      }) },
+      clear: { label: 'Limpar escolha', callback: () => ({}) },
+      cancel: { label: 'Cancelar', callback: () => null }
+    },
+    default: 'save',
+    close: () => null
+  }, { classes: ['dbua-system-dialog'] });
+  if (!result || !hasUncannyMonster093(actor.system, 2)) return false;
+  if (result.monster && monstrousNames.includes(result.monster)) {
+    await actor.update({ [uncannyPath]: { monster: result.monster, bestial: [] } });
+    return true;
+  }
+  const chosen = [result.first, result.second].filter(Boolean);
+  if (chosen.length && (chosen.length !== 2 || chosen[0] === chosen[1] || chosen.some(id => !bestial.some(([key]) => key === id)))) {
+    ui.notifications.warn('Escolha dois Bestial Traits diferentes ou um Monstrous Trait.');
+    return false;
+  }
+  await actor.update({ [uncannyPath]: { monster: '', bestial: chosen } });
+  return true;
+}

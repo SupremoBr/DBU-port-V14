@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.116] — Bio-Android
+
+- Adaptation Points na ficha e no HUD, com ganhos pelos gatilhos de Artificial Warrior e gastos em Strike, Wound, defesa e redução de dano.
+- Novos controles de Uncanny Monster, Draining Attack e Drain Life, além dos ajustes de Intimidation e Critical Target.
+- Suppressed Genetics reconhecida como Null Stage, Larva Form com modificadores de Holding Back e Super Perfect Form de Bio Super Saiyan com Stress calculado.
+
 ## [1.0.12-rules093-alpha.115] — Usos de Channeled Chaos
 
 - Traits e HUD → Recursos mostram o custo, o momento de uso e o efeito dos gastos de Channeled Chaos liberados por cada forma, maestria e Grand Awakening ativa.

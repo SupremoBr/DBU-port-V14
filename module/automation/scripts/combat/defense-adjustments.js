@@ -17,7 +17,7 @@ export function defenseAdjustments(value = {}) {
   };
 }
 
-export async function promptDefenseAdjustments({ title, type, category, maxWager }) {
+export async function promptDefenseAdjustments({ title, type, category, maxWager, adaptation = 0 }) {
   const numberField = (id, label, min = 0, max = 999) => `
     <div class="form-group dbua-dialog-field">
       <label for="dbu-defense-${id}">${label}</label>
@@ -33,6 +33,8 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
       ${type === "powerFlare" ? numberField("wager", "Ki Wager", 0, maxWager) : ""}
       ${numberField("soak", "Soak extra")}
       ${numberField("reduction", "Redução de dano extra (DR)")}
+      ${adaptation > 0 && rollDefenses.includes(type) ? numberField("adapt-roll", "Adaptation Points na rolagem", 0, adaptation) : ""}
+      ${adaptation > 0 ? numberField("adapt-hit", "Adaptation Points em DR, se atingido", 0, adaptation) : ""}
       <div class="form-group dbua-dialog-field">
         <label for="dbu-defense-category">Categoria do dano recebido</label>
         <select id="dbu-defense-category">
@@ -48,6 +50,10 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
         const value = key => html.find(`#dbu-defense-${key}`).val();
         return {
           ...defenseAdjustments({ bonus: value("bonus"), soak: value("soak"), reduction: value("reduction"), category: value("category") }),
+          ...(adaptation > 0 ? {
+            adaptRoll: boundedInteger(value("adapt-roll"), 0, adaptation),
+            adaptHit: boundedInteger(value("adapt-hit"), 0, adaptation)
+          } : {}),
           wager: boundedInteger(value("wager"), 0, maxWager ?? 0)
         };
       } },

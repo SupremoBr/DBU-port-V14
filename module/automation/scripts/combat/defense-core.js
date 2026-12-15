@@ -1,7 +1,14 @@
+import { adaptationGain093, adaptationView093, spendAdaptation093 } from "../../../rules/bio-android-v093.mjs";
+import { roundKey } from "../../../rules/racial-resources-v093.mjs";
 import { prepareAttackFollowUp, recordAttackFollowUp } from "./attack-follow-up.js";
 import { racialPassiveBonuses093 } from "../../../rules/racial-passives-v093.mjs";
 import { rollBreakdown as defenseRollBreakdown, rollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 export { defenseRollBreakdown };
+
+export async function gainAdaptationOnCombatEvent093(actor, trigger) {
+  const changes = adaptationGain093(actor, trigger, roundKey(actor, globalThis.game?.combat));
+  if (Object.keys(changes).length) await spendAdaptation093(actor, 0, changes);
+}
 import { weatherBotchThreshold } from "../../../rules/region-environment-v093.mjs";
 import { defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
 import { duelistParryBonus093, parryingArmorBonus093 } from "../../../helpers/weapon-state.mjs";
@@ -389,7 +396,9 @@ async function dbuApplyDamage(
   defense = "none",
   adjustments
 ) {
-  const { soak, reduction, category: categoryOverride } = defenseAdjustments(adjustments);
+  const { soak, reduction: extraReduction, category: categoryOverride } = defenseAdjustments(adjustments);
+  const adaptHit = Math.min(adaptationView093(defender.system)?.points || 0, Math.max(0, Math.trunc(Number(adjustments?.adaptHit) || 0)));
+  const reduction = extraReduction + adaptHit * (defender.system.tier || 1);
   const sheet = defender.sheet;
 
   if (!sheet) {
@@ -426,7 +435,7 @@ async function dbuApplyDamage(
     : Math.max(0, Number(attack.woundTotal || 0));
   const lifeBefore = Math.max(0, Number(defender.system.lifePoints?.value || 0));
 
-  await defender.update({
+  const spent = await spendAdaptation093(defender, adaptHit, {
     "system.damageCalc.source": "wound",
 
     "system.damageCalc.woundRoll":
@@ -451,6 +460,8 @@ async function dbuApplyDamage(
       String(attack.foundation || "")
         .toLowerCase() !== "physical"
   });
+
+  if (!spent) throw new Error("Os Adaptation Points do defensor mudaram. Tente aplicar o dano novamente.");
 
   if (
     typeof sheet._onApplyDamage !== "function"
@@ -498,6 +509,27 @@ async function dbuApplyDamage(
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: defender }),
         content: `<div class="dbu-attack-roll"><div class="dbu-card-body"><div class="dbu-defend-guide"><b>${String(attack.flatDamageLabel || "Collision")}</b>: ${defender.name} perde <b>${actualCollision} LP</b>${multiplier !== 1 ? ` (multiplicador de Collision ×${multiplier})` : ""}.</div></div></div>`
+      });
+    }
+  }
+
+  const lifeAfter = Math.max(0, Number(defender.system.lifePoints?.value || 0));
+  const inflicted = Math.max(0, lifeBefore - lifeAfter);
+  const crossedThreshold = Object.values(defender.system.thresholds || {}).some(({ value }) =>
+    Number(value) > 0 && lifeBefore > Number(value) && lifeAfter <= Number(value));
+  if (!crossedThreshold) await gainAdaptationOnCombatEvent093(defender, "survive");
+  if (inflicted && attacker && (attacker.isOwner || globalThis.game?.user?.isGM)) {
+    if (attacker !== defender) await gainAdaptationOnCombatEvent093(attacker, "damage");
+    if (attack.drainingAttack) {
+      const life = attacker.system.lifePoints;
+      const ki = attacker.system.kiPool;
+      await attacker.update({
+        "system.lifePoints.value": Math.min(life.max, life.value + inflicted),
+        "system.kiPool.value": Math.min(ki.max, ki.value + Math.ceil(inflicted / 2))
+      });
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor: attacker }),
+        content: `<div class="dbu-attack-roll"><div class="dbu-card-body">Draining Attack · Recuperação de até ${inflicted} LP e ${Math.ceil(inflicted / 2)} Ki.</div></div>`
       });
     }
   }
@@ -717,10 +749,17 @@ async function rollDefense(
   if (!Object.hasOwn(labels, defenseType)) return { cancelled: true };
   const adjustments = await promptDefenseAdjustments({
     title: `${defender.name} — ${labels[defenseType]}`, type: defenseType, maxWager,
-    category: attack.damageCategory || attack.damageCat
+    category: attack.damageCategory || attack.damageCat, adaptation: adaptationView093(defender.system)?.points
   });
   if (!adjustments) return { cancelled: true };
-  const { bonus, wager, ...incomingDamage } = adjustments;
+  const { bonus: extraBonus, wager, adaptRoll = 0, adaptHit = 0, ...incomingDamage } = adjustments;
+  if (adaptRoll + adaptHit > (adaptationView093(defender.system)?.points || 0)) {
+    ui.notifications.warn("Adaptation Points insuficientes para a rolagem e a redução de dano escolhidas.");
+    return { cancelled: true };
+  }
+  if (adaptRoll && !await spendAdaptation093(defender, adaptRoll)) return { cancelled: true };
+  if (adaptHit) incomingDamage.adaptHit = adaptHit;
+  const bonus = extraBonus + adaptRoll * (defender.system.tier || 1);
   const exploitDefense = attack.attackMode === "exploit"
     ? racialPassiveBonuses093(defender.system, defender.system.tier || 1, defender.system.baseTier || 1).exploitDefense || 0 : 0;
 
@@ -730,6 +769,7 @@ async function rollDefense(
     const success = roll.total >= strike;
 
     if (!deferReveal) {
+      if (success) await gainAdaptationOnCombatEvent093(defender, "dodge");
       await dbuDefenseResult(
         defender,
         "dodge",

@@ -1,3 +1,5 @@
+import { adaptationView093, hasUncannyMonster093, spendAdaptation093 } from "../../rules/bio-android-v093.mjs";
+import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { homingRanks093 } from "./combat/homing.js";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { confirmSelectedAttackTargets } from "./core/player-preferences.js";
@@ -663,7 +665,7 @@ function dbuPatchOriginalRevealHtml(originalHtml, data) {
 const attackerToken =
   context?.attackerToken
   ?? context?.token
-  ?? canvas.tokens.controlled[0];
+  ?? (context.actor ? context.actor.getActiveTokens?.()[0] : canvas.tokens.controlled[0]);
 
 if (!attackerToken) return ui.notifications.warn("Selecione o token atacante.");
 
@@ -882,6 +884,8 @@ const areaMagnitudeOptions = [
   [5, "Cataclysmic — especial / Battlefield"]
 ].map(([value, label]) => `<option value="${value}" ${Number(value) === initialAreaMagnitude ? "selected" : ""}>${label}</option>`).join("");
 
+const adaptation = adaptationView093(actor.system);
+const drainingAccess = hasUncannyMonster093(actor.system);
 const initialDamageCategory = dbuNormalizeDamageCategory(sources[initialSourceIndex]?.source?.damageCat);
 const damageCategoryOptions = ["Standard", "Direct", "Lethal"]
   .map(category => `<option value="${category}" ${category === initialDamageCategory ? "selected" : ""}>${category}</option>`)
@@ -934,6 +938,14 @@ const selection = await Dialog.wait({
         ${selectHTML}
       </div>
 
+      ${drainingAccess ? `<label><input type="checkbox" id="dbu-draining-attack" ${context.drainingAttack ? "checked" : ""}>
+        Draining Attack · 1 ação adicional · 2(T) Ki</label>` : ""}
+      ${adaptation?.points ? `<div class="dbua-dialog-field">
+        <label for="dbu-adapt-strike">Adaptation em Strike (${adaptation.points} disponíveis)</label>
+        <input id="dbu-adapt-strike" type="number" min="0" max="${adaptation.points}" value="0">
+        <label for="dbu-adapt-wound">Adaptation em Wound</label>
+        <input id="dbu-adapt-wound" type="number" min="0" max="${adaptation.points}" value="0">
+      </div>` : ""}
       ${uses093(actor.system) && (!context.effectiveType || context.effectiveType === "standard") ? '<div class="dbu-called-shot"><label><input type="checkbox" id="dbu-called-shot"> Called Shot · 1 Action + 2(T) KP</label><div class="dbua-dialog-field"><label for="dbu-called-location">Local visado</label><input type="text" id="dbu-called-location"></div></div>' : ""}
       <div class="dbu-auto-damage-category" style="margin-bottom:10px;">
         <div class="form-group">
@@ -1085,6 +1097,9 @@ const selection = await Dialog.wait({
           Number(context?.wagerMaxOverride) >= 0 ? Math.max(0, Math.trunc(Number(context.wagerMaxOverride))) : Number.POSITIVE_INFINITY,
           Math.max(0, Number(html.find("#dbu-wager").val()) || 0)
         ),
+        drainingAttack: !!html.find("#dbu-draining-attack").prop("checked"),
+        adaptStrike: Math.max(0, Math.trunc(Number(html.find("#dbu-adapt-strike").val()) || 0)),
+        adaptWound: Math.max(0, Math.trunc(Number(html.find("#dbu-adapt-wound").val()) || 0)),
         strikeExtra: String(html.find("#dbu-strike-extra").val() || "").trim(),
         woundExtra: String(html.find("#dbu-wound-extra").val() || "").trim(),
         strikeCTMod: Math.trunc(Number(html.find("#dbu-strike-ct-mod").val()) || 0),
@@ -1226,6 +1241,8 @@ const selected = sources[selection.index];
 if (!selected) return ui.notifications.error("Ataque selecionado não encontrado.");
 
 const source = selected.source;
+const adaptStrike = selection.adaptStrike || 0;
+const adaptWound = selection.adaptWound || 0;
 if (uses093(actor.system) && source.key?.startsWith("ref_")) {
   const ref = actor.system.attackRefs?.[Number(source.key.slice(4))];
   if (ref && !validFoundation(ref.profile, ref.foundation)) return ui.notifications.warn("Selecione um Profile compatível com a Foundation.");
@@ -1342,6 +1359,20 @@ if (selection.calledShot) {
   chosenDamageCategory = chosenDamageCategory === "Standard" ? "Direct" : "Lethal";
 }
 const wager = Number(selection.wager || 0);
+const drainingRound = roundKey(actor, game.combat);
+const draining = !!selection.drainingAttack;
+if (draining) {
+  const signature = source.key.startsWith("tech_") && source.advantages?.some(row => row.name === "Drain Life");
+  const basic = source.key.startsWith("ref_") && !source.weaponId && !areaEnabled && !areaSpec.isAoE && !wager && targetTokens.length === 1;
+  if (!hasUncannyMonster093(actor.system) || source.foundation !== "Physical" || (!basic && !signature)) {
+    return ui.notifications.warn("Draining Attack exige Basic Attack Physical desarmado, sem área ou Wager, ou uma técnica Physical com Drain Life.");
+  }
+  if (actor.system.rules093State?.drainingAttackRound === drainingRound) return ui.notifications.warn("Draining Attack já usado nesta rodada.");
+  const extraCost = 2 + Number(selection.calledShot);
+  if (!validateActionUse(actor, { label: "Draining Attack", actionCost: extraCost, attacking: true }).ok) return;
+  chosenDamageCategory = chosenDamageCategory === "Standard" ? "Direct" : "Lethal";
+}
+
 
 // ============================================================
 // PRÉ-VALIDAÇÃO DE KI + CAPACITY
@@ -1356,7 +1387,7 @@ const wager = Number(selection.wager || 0);
 // fluxo original do DBU e o interceptor Ki + Capacity do módulo.
 // ============================================================
 
-const attackKiCost = Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0)
+const attackKiCost = Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
   + (uses093(actor.system) && effectiveCondition(actor.system, "drained")?.active ? 2 * tier : 0);
 const attackTotalCost = attackKiCost + Math.max(0, wager);
 if (uses093(actor.system)) {
@@ -1423,17 +1454,20 @@ const attackGifHTML = dbuAttackGifHTML(attackGif);
 // Valida as fórmulas ANTES de registrar o ataque.
 let preparedStrikeBonus;
 let preparedWoundBonus;
+let manualStrikeBonus;
+const addAdaptation = (formula, points) => [formula, points ? `+${points * tier}` : ""].filter(Boolean).join(" ");
 
 try {
+  manualStrikeBonus = dbuValidateBonusFormula(selection.strikeExtra, tier, baseTier, "Strike Extra");
   preparedStrikeBonus = dbuValidateBonusFormula(
-    selection.strikeExtra,
+    addAdaptation(selection.strikeExtra, adaptStrike),
     tier,
     baseTier,
     "Strike Extra"
   );
 
   preparedWoundBonus = dbuValidateBonusFormula(
-    selection.woundExtra,
+    addAdaptation(selection.woundExtra, adaptWound),
     tier,
     baseTier,
     "Wound Extra"
@@ -1476,6 +1510,7 @@ currentRound.actions[actionIndex] = {
   effectiveType: context?.effectiveType || "standard",
   source: source.key,
   ...(selection.calledShot ? { dbuCalledShot: selection.calledLocation, actionCost: 2, calledStrikePenalty, calledWoundBonus } : {}),
+  ...(draining ? { actionCost: 2 + Number(selection.calledShot), dbuDrainingAttack: true } : {}),
   kiCost: attackKiCost,
   dkpCost: 0,
   kiWager: wager,
@@ -1503,9 +1538,13 @@ currentRound.actions[actionIndex] = {
   dbuExploitRecoveryActorId: String(context?.exploitRecoveryActorId || "")
 };
 
-await actor.update({
-  "system.combatTabState": cts
+const recorded = await spendAdaptation093(actor, adaptStrike + adaptWound, {
+  "system.combatTabState": cts,
+  ...(draining ? { "system.rules093State.drainingAttackRound": drainingRound } : {})
 });
+if (!recorded) return ui.notifications.warn(draining && actor.system.rules093State?.drainingAttackRound === drainingRound
+  ? "Draining Attack já usado nesta rodada."
+  : "Pontos de adaptação insuficientes. Confira o saldo e abra o ataque novamente.");
 
 await sheet.getData();
 
@@ -1823,7 +1862,7 @@ const attackData = {
     ranks: homingRanks,
     strikeFormula: strikeRoll.formula,
     strikeLinkMode: source.twinLinked === "strike" ? "high" : source.deadLinked === "strike" ? "low" : "",
-    strikeExtra: strikeBonus.translated || "",
+    strikeExtra: manualStrikeBonus.translated || "",
     strikeFlatAdjustment: preExistingDimPenalty + dimDefaultPenalty - dimUsedPenalty,
     critFormula, botchPenalty,
     damageCategory: selection.damageCategory || originalDamageCategory,
@@ -1835,7 +1874,7 @@ const attackData = {
     botchPenalty,
     strikeFlatAdjustment: preExistingDimPenalty + dimDefaultPenalty - dimUsedPenalty,
     extraChecks: Math.min(3, Math.max(0, Math.trunc(Number(source.advantages?.find(advantage => advantage.name === "Alotta Lotta Attacks")?.ranks) || 0))),
-    strikeExtra: strikeBonus.translated || "",
+    strikeExtra: manualStrikeBonus.translated || "",
     woundExtra: woundBonus.translated || ""
   } } : {}),
 
@@ -1845,6 +1884,7 @@ const attackData = {
   damageCategoryAdjusted,
 
   energyCharges: Number(source.energyCharges || 0) + bonusCharges,
+  drainingAttack: draining,
   minionDestroyer: uses093(actor.system) && source.key?.startsWith("tech_")
     && reflectAdvantages.some(row => row.name === "Minion Destroyer") ? source.damageAttribute : undefined,
   determined: uses093(actor.system) && !!actor.system.combatStates?.determined,
@@ -2036,6 +2076,8 @@ const metaChips = [
   source.powerShot ? `Power Shot ${source.powerShot}` : "",
   areaEnabled ? `🎯 ${areaResolution?.areaData?.label || `${magnitudeLabel(chosenMagnitude)} ${chosenShape === "circle" ? "Sphere" : chosenShape === "cone" ? "Cone" : "Line"} AoE`} · ${areaMode === "auto" ? "AUTO" : areaMode === "auto-adjusted" ? "AUTO + AJUSTE" : "MANUAL"}` : "",
   selection.calledShot ? "Called Shot · " + dbuEsc(selection.calledLocation) : "",
+  draining ? "Draining Attack" : "",
+  adaptStrike || adaptWound ? `Adaptation · Strike ${adaptStrike} · Wound ${adaptWound}` : "",
   selection.chargingAssault ? "🏃 Charging Assault" : "",
   chargeState
     ? `⚡ Charge +${Number(chargeState.gatheredCharges || 0)} EC${chargeReleaseActive ? " · LIBERANDO" : ""}`

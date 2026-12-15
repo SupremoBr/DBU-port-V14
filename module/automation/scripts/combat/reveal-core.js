@@ -1,6 +1,6 @@
 import { rollHoming } from "./homing.js";
 import { storedRollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
-import { defenseRollBreakdown } from "./defense-core.js";
+import { defenseRollBreakdown, gainAdaptationOnCombatEvent093 } from "./defense-core.js";
 import { attackForResolvedTarget, rollCombination } from "./combination.js";
 import { resolveUrgentWound } from "../intervene.js";
 import { sendRequest, listenRequests } from "../core/authorized-request.js";
@@ -280,6 +280,7 @@ async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage
     breakdown
   );
 
+  if (outcome.defenseType === "dodge" && outcome.success) await gainAdaptationOnCombatEvent093(defender, "dodge");
   const damagePending = !!outcome.damageDefense;
 
   // v6.8 / DBU Automation v1.4:

@@ -1,5 +1,6 @@
 import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093, spendChanneledChaos093 } from "./chaos-die-v093.mjs";
-import { hasChaoticMajin093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
+import { bioAndroidFormIssue093, adaptationView093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
+import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
 import { bindRuleSharing, ruleShareButton } from "../helpers/rule-share.mjs";
@@ -123,10 +124,14 @@ export function registerRacialRequests() {
 }
 
 export function transformationCanActivate093(actor, rows) {
-  if (rows.some(t => t.active && isNullStage093(t)) && !hasChaoticMajin093(actor.system)) {
+  if (rows.some(t => t.active && isInternalizedChaos093(t)) && !hasChaoticMajin093(actor.system)) {
     return { ok: false, reason: 'Internalized Chaos exige o Racial Factor Chaotic Majin.' };
   }
   if (rows.some(t => t.active && requiresTransformationReview093(t))) return { ok: false, reason: 'AMB variável: preencha os valores da tabela oficial antes de ativar.' };
+  for (const row of rows.filter(t => t.active)) {
+    const reason = bioAndroidFormIssue093(actor.system, row);
+    if (reason) return { ok: false, reason };
+  }
   const stacking = validateTransformationStack(rows);
   if (!stacking.ok) return { ok: false, reason: '0.9.3: limite de uma Form e um Enhancement. Enhancement Transcendente ocupa a vaga de Form.' };
   if (isAdversary093(actor.system)) return { ok: true };
@@ -232,6 +237,8 @@ export function installRulesSheet093(Sheet) {
         }
       } finally { button.disabled = false; }
     });
+    html.on('click', '[data-dbu-adaptation]', event => adjustAdaptation093(this.actor, Number(event.currentTarget.dataset.dbuAdaptation)));
+    html.on('click', '[data-dbu-uncanny]', () => editUncannyTraits093(this.actor));
     html.on('click', '[data-rules093-chaos-die]', async event => {
       const button = event.currentTarget;
       button.disabled = true;
@@ -325,6 +332,8 @@ export function installRulesSheet093(Sheet) {
   wrap('getData', async function(original, ...args) {
     const context = await original(...args);
     context.racialResources093 = racialResourceView093(this.actor);
+    context.adaptation093 = adaptationView093(this.actor.system);
+    context.uncanny093 = uncannyTraitsView093(this.actor.system);
     context.chaosDie093 = chaosDieView093(this.actor);
     context.racialTrackerTraits = racialTrackerTraits093(this.actor.system, context.characterTraits);
     context.canEditAttackVisual = context.editable && !!game.dbu?.automation?.editAttackVisual;
@@ -400,7 +409,7 @@ export function installRulesSheet093(Sheet) {
   wrap('_addTransformationFromCatalog', async function(original, key) {
     const entry = CATALOGS_093.transformations[key];
     if (!entry) return;
-    if (entry.stage === 0 && !hasChaoticMajin093(this.actor.system)) return warn("Internalized Chaos exige o Racial Factor Chaotic Majin.");
+    if (isInternalizedChaos093({ catalogKey: key }) && !hasChaoticMajin093(this.actor.system)) return warn("Internalized Chaos exige o Racial Factor Chaotic Majin.");
     const proposed = [...(this.actor.system.transformations || []), { ...entry, transformationType: entry.category, active: entry.category === 'manifested_power' && !entry.requiresReview }];
     const validation = transformationCanActivate093(this.actor, proposed);
     if (!validation.ok) return warn(validation.reason);

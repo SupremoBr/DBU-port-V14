@@ -1,3 +1,4 @@
+import { hasUncannyMonster093 } from './bio-android-v093.mjs';
 import { racialPassiveBonuses093 } from "./racial-passives-v093.mjs";
 import { perfectKiControlTier093 } from "./transformation-aspects-v093.mjs";
 import { adversaryRound093 } from "./adversaries-v093.mjs";
@@ -84,6 +85,9 @@ export function validateTechnique093(technique, system) {
   if (!validFoundation(technique.profile, technique.foundation)) issues.push('Perfil incompatível ou removido: ' + technique.profile);
   const advantages = new Map(profileAdvantages093(technique, technique.advantages || []).map(row => [row.name, row]));
   const disadvantages = new Map((technique.disadvantages || []).map(row => [row.name, row]));
+  if (advantages.has('Drain Life') && (technique.foundation !== 'Physical' || (system && !hasUncannyMonster093(system)))) {
+    issues.push('Drain Life exige uma técnica Physical e acesso a Draining Attack.');
+  }
   const conflicts = [
     [advantages, 'Efficiency', disadvantages, 'Inefficiency'],
     [advantages, 'Accurate', disadvantages, 'Inaccurate'],

@@ -7,7 +7,14 @@ import { REFERENCE_METADATA_093 } from './data/migration-maps-v093.mjs';
 export const CATALOGS_093 = {
   racialTraits: RACIAL_TRAITS_093, talents: TALENTS_093,
   transformations: TRANSFORMATIONS_093,
-  advantages: SIGNATURE_MODIFIERS_093.Advantages,
+  advantages: {
+    ...SIGNATURE_MODIFIERS_093.Advantages,
+    'Drain Life': {
+      tpPerRank: [8], maxRanks: 1, requirement: 'Physical com acesso a Draining Attack',
+      effect: 'Permite aplicar Draining Attack a esta Signature Technique.',
+      source: 'https://dbu-rpg.com/monstrous-traits/#drain-life'
+    }
+  },
   disadvantages: SIGNATURE_MODIFIERS_093.Disadvantages,
   ...REFERENCE_METADATA_093
 };

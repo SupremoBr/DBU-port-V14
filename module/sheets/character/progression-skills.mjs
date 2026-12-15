@@ -285,7 +285,8 @@ export const progressionSkillsMethods = {
     const unique = uniqueSkillPassives093(this.actor, skillKey);
     const traits = (skillKey === "perception"
       ? (Number(system._bestialPerceptionBonus) || 0) + (Number(system.aptitudes?.perceptionBonus) || 0) : 0)
-      + (skillKey === "stealth" ? (Number(system._cyberStealthBonus) || 0) : 0);
+      + (skillKey === "stealth" ? (Number(system._cyberStealthBonus) || 0) : 0)
+      + (skillKey === "intimidation" ? Number(system.aptitudes?.intimidationRacialBonus093 || 0) : 0);
     const groupNameMap = {
       ag: "Agility Skills", fo: "Force Skills", sc: "Scholarship Skills",
       in: "Insight Skills", ma: "Magic Skills", pe: "Personality Skills"

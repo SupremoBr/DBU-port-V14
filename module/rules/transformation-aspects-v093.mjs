@@ -1,3 +1,4 @@
+import { bioAndroidStress093 } from './bio-android-v093.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093 } from './v093.mjs';
 
@@ -108,7 +109,7 @@ export function transformationEntryAspects(system, transformation, chosen = {}) 
   const selected = chosen.higherScales ?? transformation.higherScales ?? (transformation.active || !current ? maxScales : 0);
   const higherScales = Math.max(0, Math.min(maxScales, Math.trunc(Number(selected) || 0)));
   const tierRequirement = Math.max(originalTier ? 1 : 0, originalTier + higherScales - Number(preludeActive));
-  const baseStress = Number(transformation.stressTest) || 0;
+  const baseStress = bioAndroidStress093(system, transformation) ?? (Number(transformation.stressTest) || 0);
   const stressRequirement = current ? Math.max(0, baseStress + 2 * higherScales - (preludeActive ? 3 : 0))
     : Math.max(0, baseStress - (preludeActive ? 5 : 0)) + 2 * higherScales;
   return { hasPrelude, preludeActive, scalingLevel, maxScales, higherScales, tierRequirement, stressRequirement };

@@ -955,6 +955,7 @@ export function computeSkillBonus(actor, skillKey) {
     ? (Number(actor.system._bestialPerceptionBonus) || 0)
       + (Number(actor.system.aptitudes?.perceptionBonus) || 0) : 0;
   // Cloaking System (cybernetic trait): +1 Stealth Dice Score
+  const intimidation = skillKey === "intimidation" ? Number(actor.system.aptitudes?.intimidationRacialBonus093 || 0) : 0;
   const cyber = skillKey === "stealth"
     ? (Number(actor.system._cyberStealthBonus) || 0) : 0;
   // Per-skill + attribute-group custom buffs and the Misc field (parity with sheet)
@@ -971,7 +972,7 @@ export function computeSkillBonus(actor, skillKey) {
   const auraMod = -(Number(actor.system.aptitudes?.auraSkillPenalty) || 0)
     + (attrKey === "in" ? (Number(actor.system.aptitudes?.auraInSkillBonus) || 0) : 0);
   const unique = uniqueSkillPassives093(actor, skillKey);
-  return Math.floor(attrScore / 2) + (Number(rank) || 0) * 2 + gs + equip + bestial + cyber + buffs + misc + knowledge + auraMod
+  return Math.floor(attrScore / 2) + (Number(rank) || 0) * 2 + gs + equip + bestial + cyber + intimidation + buffs + misc + knowledge + auraMod
     + unique.bonus + unique.check + mutationSkillRollBonus093(actor.system, attrKey);
 }
 

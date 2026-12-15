@@ -62,7 +62,12 @@ export const RACIAL_PASSIVES_093 = {
     { level: 4, option: 'Genetic Aggressor', bonuses: { strike: 1, wound: 1 } },
     { level: 4, option: 'Genetic Agility', bonuses: { dodge: 1, normalSpeed: 1, boostedSpeed: 1 } },
   ],
-  r093_bio_android_defensive_design: [{ level: 2, bonuses: { dr: 1 } }],
+  r093_bio_android_defensive_design: [
+    { level: 1, scale: 'flat', bonuses: { dodgeCT: 1 } },
+    { level: 2, bonuses: { dr: 1 } }
+  ],
+  r093_bio_android_offensive_design: [{ level: 1, scale: 'flat', bonuses: { strikeCT: 1, woundCT: 1 } }],
+  r093_bio_android_uncanny_monster: [{ level: 1, scale: 'flat', bonuses: { intimidation: 2 } }],
   r093_bio_focus_genetic_focus_android: [{ level: 3, bonuses: { surgency: 2 } }],
   r093_bio_focus_genetic_focus_majins: [{ level: 4, bonuses: { soak: 1, defense: 1 } }],
   r093_bio_focus_genetic_focus_namekians: [{ level: 1, bonuses: { surgency: 1 } }],

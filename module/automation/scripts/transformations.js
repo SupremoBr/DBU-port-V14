@@ -1,5 +1,6 @@
 import { preludeTrait093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
-import { hasChaoticMajin093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "../../rules/majin-transformations-v093.mjs";
+import { bioAndroidFormIssue093 } from "../../rules/bio-android-v093.mjs";
+import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "../../rules/majin-transformations-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
@@ -889,8 +890,13 @@ async function activateTransformation(actor, transIndex, options = {}) {
   const { sheet, transformations } = await prepare(actor);
   const trans = transformations[transIndex];
   if (!trans) throw new Error("Transformação não encontrada.");
-  if (isNullStage093(trans) && !hasChaoticMajin093(actor.system)) {
+  if (isInternalizedChaos093(trans) && !hasChaoticMajin093(actor.system)) {
     ui.notifications.warn("Internalized Chaos exige o Racial Factor Chaotic Majin.");
+    return false;
+  }
+  const bioIssue = bioAndroidFormIssue093(actor.system, trans);
+  if (bioIssue) {
+    ui.notifications.warn(bioIssue);
     return false;
   }
   if (trans.active) {
@@ -1175,7 +1181,7 @@ function detailHtml(actor, trans, sheet, action = {}) {
         <span class="dbu-meta-chip">${esc(transformationTypeLabel(trans.transformationType))}</span>
         <span class="dbu-meta-chip">Tier Req ${esc(current ? state.tierRequirement || trans.tierRequirement || "—" : trans.tierRequirement || "—")}</span>
         <span class="dbu-meta-chip">Stress ${current ? state.stressRequirement : esc(trans.stressTest ?? 0)}</span>
-        ${isNullStage093(trans) ? `<span class="dbu-meta-chip">Pure Majin · Null Stage</span>` : ""}
+        ${isNullStage093(trans) ? `<span class="dbu-meta-chip">Null Stage</span>` : ""}
         ${trans.mastered ? `<span class="dbu-meta-chip">Mastered</span>` : ""}
         ${trans.gradeOrStacks ? `<span class="dbu-meta-chip">Grade/Stacks ${esc(trans.gradeOrStacks)}</span>` : ""}
         ${trans.active ? `<span class="dbu-meta-chip">✅ ATIVA</span>` : ""}
@@ -1210,7 +1216,7 @@ export async function transformation(context = {}) {
 
   const prepared = await prepare(actor);
   const list = prepared.transformations.filter(t =>
-    !isManifestedPower(t) && (t.active || !isNullStage093(t) || hasChaoticMajin093(actor.system)));
+    !isManifestedPower(t) && (t.active || !isInternalizedChaos093(t) || hasChaoticMajin093(actor.system)));
   if (!list.length) {
     ui.notifications.warn(`${actor.name}: nenhuma Transformation configurada na ficha.`);
     return null;

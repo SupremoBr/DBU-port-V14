@@ -1,3 +1,4 @@
+import { adaptationPath093 } from './bio-android-v093.mjs';
 import { rollBreakdownHTML } from "../helpers/roll-breakdown.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { sendRequest } from "../automation/scripts/core/authorized-request.js";
@@ -311,12 +312,15 @@ export function racialTurnReset093(system, phase) {
 }
 
 export function racialEncounterReset093(system) {
-  if (!uses093(system) || !Object.keys(resources(system)).length) return {};
-  return updateFields({
+  if (!uses093(system)) return {};
+  const updates = Object.keys(resources(system)).length ? updateFields({
     demonicPower: 0, demonicFatigue: 0, overwhelm: 0, resilienceActive: false, resilienceSuccesses: 0,
     pressureRound: '', attackChecks: 0, defenseChecks: 0, steadfastCheckUsed: false,
     creativeRound: '', creativeUses: 0, makyanPowerRound: '', makyanPowerUses: 0
-  });
+  }) : {};
+  if (system.rules093State?.adaptation) updates[adaptationPath093] = null;
+  if (system.rules093State?.drainingAttackRound) updates['system.rules093State.drainingAttackRound'] = '';
+  return updates;
 }
 
 export async function updateRacialTurn093(combat) {

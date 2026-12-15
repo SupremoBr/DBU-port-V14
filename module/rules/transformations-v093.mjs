@@ -36,6 +36,7 @@ export async function newLevelOfPower093(actor, trans) {
   return { ok: true };
 }
 export function requiresTransformationReview093(trans) {
+  if (['r093_larva_form_larva_form', 'r093_super_perfect_form_super_perfect_form'].includes(trans?.catalogKey)) return false;
   const entry = CATALOGS_093.transformations[trans?.catalogKey];
   if (!entry) return false;
   if (!/^\d+$/.test(entry.stressFormula) && !(Number(trans.stressTest) > 0)) return true;

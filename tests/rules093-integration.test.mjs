@@ -1413,3 +1413,65 @@ test('Mutation passives adjust skill dice, signature costs and size by their own
   assert.equal(punchingSizeLead093(giant, medium, 'up'), 1);
   assert.equal(punchingSizeLead093(giant, medium, 'down'), 3);
 });
+
+test('Bio-Android adaptation tracks the option, the cap, encounter triggers and spending', async () => {
+  const { adaptationView093, adaptationGain093, spendAdaptation093 } = await import('../module/rules/bio-android-v093.mjs');
+  const { racialEncounterReset093 } = await import('../module/rules/racial-resources-v093.mjs');
+  const { hudV2Panel } = await import('../module/automation/scripts/hud-v2-menu.js');
+  const warrior = 'r093_bio_android_artificial_warrior';
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'bioAndroid', racialTraits: [warrior],
+    racialOptionSelections: { [warrior]: { 4: 'Genetic Agility' } }
+  });
+  const points = () => adaptationView093(actor.system).points;
+  assert.equal(adaptationView093(actor.system).max, 3);
+  assert.deepEqual(adaptationGain093(actor, 'damage', 'fight:1'), {});
+  await actor.update(adaptationGain093(actor, 'power'));
+  await actor.update(adaptationGain093(actor, 'dodge', 'fight:1'));
+  assert.equal(points(), 2);
+  assert.deepEqual(adaptationGain093(actor, 'dodge', 'fight:1'), {});
+  assert.match(hudV2Panel({ tab: 'resources', actor }), /Adaptation Points[^]*2\/3/);
+  await actor.update(adaptationGain093(actor, 'dodge', 'fight:2'));
+  assert.equal(points(), 3);
+  assert.deepEqual(adaptationGain093(actor, 'power'), {});
+  assert.equal(await spendAdaptation093(actor, 4), false);
+  assert.equal(await spendAdaptation093(actor, 2), true);
+  assert.equal(points(), 1);
+  await actor.update(racialEncounterReset093(actor.system));
+  assert.equal(points(), 0);
+  actor.system.racialOptionSelections[warrior][4] = 'Pursuit of Perfection';
+  assert.equal(adaptationView093(actor.system).max, 4);
+});
+
+test('Bio-Android forms use the right Null Stage, Holding Back AMB and base Stress', async () => {
+  const { bioAndroidFormIssue093, larvaModifier093 } = await import('../module/rules/bio-android-v093.mjs');
+  const { isNullStage093 } = await import('../module/rules/majin-transformations-v093.mjs');
+  const { transformationEntryAspects } = await import('../module/rules/transformation-aspects-v093.mjs');
+  const { requiresTransformationReview093 } = await import('../module/rules/transformations-v093.mjs');
+  const row = key => ({ ...CATALOGS_093.transformations[key], catalogKey: key, active: true, transformationType: 'form_alternate' });
+  const suppressed = row('r093_awoken_genetics_suppressed_genetics');
+  const larva = row('r093_larva_form_larva_form');
+  const evolved = row('r093_super_perfect_form_super_perfect_form');
+  const legendary = row('r093_super_perfecter_form_super_perfect_form');
+  const system = { rulesVersion: '0.9.3', race: 'bioAndroid', tier: 3, baseTier: 3, racialTraits: [
+    'r093_bio_android_uncanny_monster', 'r093_bio_android_offensive_design', 'r093_bio_android_defensive_design'
+  ], tracking: { holdingBackStacks: 2 } };
+  const actor = new ActorStub(system);
+  assert.equal(isNullStage093(suppressed), true);
+  assert.equal(transformationCanActivate093(actor, [suppressed]).ok, true);
+  assert.equal(larvaModifier093(system, larva, 'ag'), -2);
+  assert.equal(larvaModifier093(system, larva, 'in'), null);
+  assert.equal(transformationCanActivate093(actor, [larva]).ok, true);
+  assert.equal(requiresTransformationReview093(larva), false);
+  system.tracking.holdingBackStacks = 0;
+  assert.match(bioAndroidFormIssue093(system, larva), /Holding Back/);
+  assert.equal(transformationCanActivate093(actor, [evolved]).ok, false);
+  system.transformations = [
+    { ...row('r093_bio_super_saiyan_bio_super_saiyan'), masteryLevel: 1, stressTest: 13 },
+    { ...row('r093_perfection_perfection'), gradeOrStacks: '2/2' }
+  ];
+  assert.equal(transformationCanActivate093(actor, [evolved]).ok, true);
+  assert.equal(transformationEntryAspects(system, evolved).stressRequirement, 17);
+  assert.notEqual(evolved.name, legendary.name);
+  assert.equal(CATALOGS_093.advantages['Drain Life'].tpPerRank[0], 8);
+});
