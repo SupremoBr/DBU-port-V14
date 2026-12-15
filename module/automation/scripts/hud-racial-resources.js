@@ -72,6 +72,15 @@ export function hudRacialResources(actor) {
       "https://dbu-rpg.com/bio-android/");
     add("adaptation-spend", "Gastar 1", adaptation.points > 0, () => adjustAdaptation093(actor, -1));
     add("adaptation-add", "Registrar +1", adaptation.points < adaptation.max, () => adjustAdaptation093(actor, 1));
+    if (system.racialTraits?.includes("r093_bio_android_combat_blueprint")) {
+      const blueprintRule = {
+        "Genetic Survivor": "Ao gastar 2+ pontos em DR, pode reduzir em uma categoria o dano recebido. Uma vez por rodada.",
+        "Genetic Aggressor": "Ao gastar 2+ pontos em Strike, pode adicionar uma Energy Charge ao ataque. Uma vez por rodada.",
+        "Genetic Agility": "Ao gastar 2+ pontos em Dodge, pode ignorar Diminishing Defense nessa manobra. Uma vez por rodada.",
+        "Pursuit of Perfection": "Ganhe 1 Adaptation Point no início de cada rodada, até o seu limite."
+      }[adaptation.option];
+      if (blueprintRule) group("combat-blueprint", "Combat Blueprint", [adaptation.option], blueprintRule, "https://dbu-rpg.com/bio-android/");
+    }
   }
   if (hasUncannyMonster093(system)) {
     const add = group("draining-attack", "Draining Attack", [], "1/rodada · 1 ação adicional · 2(T) Ki. Use com um Basic Attack Physical desarmado, sem área nem Ki Wager, ou com uma técnica Physical com Drain Life.", "https://dbu-rpg.com/actions-maneuvers/");

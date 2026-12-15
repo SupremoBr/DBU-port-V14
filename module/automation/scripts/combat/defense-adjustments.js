@@ -17,7 +17,7 @@ export function defenseAdjustments(value = {}) {
   };
 }
 
-export async function promptDefenseAdjustments({ title, type, category, maxWager, adaptation = 0 }) {
+export async function promptDefenseAdjustments({ title, type, category, maxWager, adaptation = 0, blueprint }) {
   const numberField = (id, label, min = 0, max = 999) => `
     <div class="form-group dbua-dialog-field">
       <label for="dbu-defense-${id}">${label}</label>
@@ -35,6 +35,8 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
       ${numberField("reduction", "Redução de dano extra (DR)")}
       ${adaptation > 0 && rollDefenses.includes(type) ? numberField("adapt-roll", "Adaptation Points na rolagem", 0, adaptation) : ""}
       ${adaptation > 0 ? numberField("adapt-hit", "Adaptation Points em DR, se atingido", 0, adaptation) : ""}
+      ${blueprint === "Genetic Survivor" ? '<label><input id="dbu-defense-blueprint-survivor" type="checkbox"> Combat Blueprint · baixar a categoria do dano ao gastar 2+ em DR</label>' : ""}
+      ${blueprint === "Genetic Agility" && type === "dodge" ? '<label><input id="dbu-defense-blueprint-agility" type="checkbox"> Combat Blueprint · ignorar Diminishing Defense ao gastar 2+ em Dodge</label>' : ""}
       <div class="form-group dbua-dialog-field">
         <label for="dbu-defense-category">Categoria do dano recebido</label>
         <select id="dbu-defense-category">
@@ -54,6 +56,8 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
             adaptRoll: boundedInteger(value("adapt-roll"), 0, adaptation),
             adaptHit: boundedInteger(value("adapt-hit"), 0, adaptation)
           } : {}),
+          ...(blueprint === "Genetic Survivor" && html.find("#dbu-defense-blueprint-survivor").prop("checked") ? { blueprintSurvivor: true } : {}),
+          ...(blueprint === "Genetic Agility" && type === "dodge" && html.find("#dbu-defense-blueprint-agility").prop("checked") ? { blueprintAgility: true } : {}),
           wager: boundedInteger(value("wager"), 0, maxWager ?? 0)
         };
       } },

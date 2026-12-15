@@ -1,4 +1,4 @@
-import { adaptationGain093, adaptationView093, spendAdaptation093 } from "../../../rules/bio-android-v093.mjs";
+import { adaptationDamage093, adaptationGain093, adaptationView093, blueprintUsePath093, combatBlueprint093, spendAdaptation093 } from "../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../rules/racial-resources-v093.mjs";
 import { prepareAttackFollowUp, recordAttackFollowUp } from "./attack-follow-up.js";
 import { racialPassiveBonuses093 } from "../../../rules/racial-passives-v093.mjs";
@@ -66,7 +66,7 @@ async function dbuCritRoll(actor, sheet) {
 // DODGE
 // ============================================================
 
-async function dbuRollDodge(defender, { silent = false, bonus = 0 } = {}) {
+async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false } = {}) {
   const sheet = await dbuPrepareSheet(defender);
 
   const td = sheet._trackerDodge || {
@@ -87,7 +87,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0 } = {}) {
 
   const dodgeNum = currentCount + 1;
   const perStack = Math.ceil(baseTier / 2);
-  const penalty = (dodgeNum - 1) * perStack;
+  const penalty = ignoreDiminishing ? 0 : (dodgeNum - 1) * perStack;
 
   const modifier = bonus - penalty;
   const formula = modifier ? `(${td.formula})+(${modifier})` : String(td.formula);
@@ -397,8 +397,6 @@ async function dbuApplyDamage(
   adjustments
 ) {
   const { soak, reduction: extraReduction, category: categoryOverride } = defenseAdjustments(adjustments);
-  const adaptHit = Math.min(adaptationView093(defender.system)?.points || 0, Math.max(0, Math.trunc(Number(adjustments?.adaptHit) || 0)));
-  const reduction = extraReduction + adaptHit * (defender.system.tier || 1);
   const sheet = defender.sheet;
 
   if (!sheet) {
@@ -421,6 +419,9 @@ async function dbuApplyDamage(
     category = "lethal";
   }
 
+  const adaptation = adaptationDamage093(defender.system, adjustments, category, roundKey(defender, globalThis.game?.combat));
+  const reduction = extraReduction + adaptation.reduction;
+  category = adaptation.category;
   const followUp = prepareAttackFollowUp(defender, attack);
   attack = followUp.attack;
 
@@ -435,7 +436,8 @@ async function dbuApplyDamage(
     : Math.max(0, Number(attack.woundTotal || 0));
   const lifeBefore = Math.max(0, Number(defender.system.lifePoints?.value || 0));
 
-  const spent = await spendAdaptation093(defender, adaptHit, {
+  const spent = await spendAdaptation093(defender, adaptation.points, {
+    ...adaptation.updates,
     "system.damageCalc.source": "wound",
 
     "system.damageCalc.woundRoll":
@@ -747,25 +749,36 @@ async function rollDefense(
   const labels = { dodge: "Dodge", parry: "Parry", powerFlare: "Power Flare",
     crossCounter: "Cross Counter", guard: "Guard", directHit: "Direct Hit" };
   if (!Object.hasOwn(labels, defenseType)) return { cancelled: true };
+  const blueprintRound = roundKey(defender, globalThis.game?.combat);
   const adjustments = await promptDefenseAdjustments({
     title: `${defender.name} — ${labels[defenseType]}`, type: defenseType, maxWager,
-    category: attack.damageCategory || attack.damageCat, adaptation: adaptationView093(defender.system)?.points
+    category: attack.damageCategory || attack.damageCat, adaptation: adaptationView093(defender.system)?.points,
+    blueprint: combatBlueprint093(defender.system, blueprintRound)
   });
   if (!adjustments) return { cancelled: true };
-  const { bonus: extraBonus, wager, adaptRoll = 0, adaptHit = 0, ...incomingDamage } = adjustments;
+  const { bonus: extraBonus, wager, adaptRoll = 0, adaptHit = 0, blueprintAgility, blueprintSurvivor, ...incomingDamage } = adjustments;
   if (adaptRoll + adaptHit > (adaptationView093(defender.system)?.points || 0)) {
     ui.notifications.warn("Adaptation Points insuficientes para a rolagem e a redução de dano escolhidas.");
     return { cancelled: true };
   }
-  if (adaptRoll && !await spendAdaptation093(defender, adaptRoll)) return { cancelled: true };
+  const blueprint = combatBlueprint093(defender.system, blueprintRound);
+  if ((blueprintAgility && (defenseType !== "dodge" || adaptRoll < 2 || blueprint !== "Genetic Agility"))
+      || (blueprintSurvivor && (adaptHit < 2 || blueprint !== "Genetic Survivor"))) {
+    ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points no uso escolhido e está limitado a um uso por rodada.");
+    return { cancelled: true };
+  }
+  if (adaptRoll && !await spendAdaptation093(defender, adaptRoll, blueprintAgility ? {
+    [blueprintUsePath093]: blueprintRound
+  } : {})) return { cancelled: true };
   if (adaptHit) incomingDamage.adaptHit = adaptHit;
+  if (blueprintSurvivor) incomingDamage.blueprintSurvivor = true;
   const bonus = extraBonus + adaptRoll * (defender.system.tier || 1);
   const exploitDefense = attack.attackMode === "exploit"
     ? racialPassiveBonuses093(defender.system, defender.system.tier || 1, defender.system.baseTier || 1).exploitDefense || 0 : 0;
 
   // DODGE
   if (defenseType === "dodge") {
-    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense });
+    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense, ignoreDiminishing: blueprintAgility });
     const success = roll.total >= strike;
 
     if (!deferReveal) {
@@ -778,7 +791,7 @@ async function rollDefense(
         "Strike",
         strike,
         success,
-        "",
+        blueprintAgility ? "Combat Blueprint · Diminishing Defense ignorada" : "",
         [],
         roll.breakdown
       );
@@ -796,7 +809,8 @@ async function rollDefense(
       hiddenOutcome: deferReveal ? {
         incomingDamage,
         defenseType: "dodge", rollData: roll.rollData, breakdown: roll.breakdown, name: "Dodge", total: roll.total,
-        targetLabel: "Strike", target: strike, success, extra: "",
+        targetLabel: "Strike", target: strike, success,
+        extra: blueprintAgility ? "Combat Blueprint · Diminishing Defense ignorada" : "",
         damageDefense: success ? null : "none"
       } : null
     };

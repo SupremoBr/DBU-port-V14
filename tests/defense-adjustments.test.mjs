@@ -103,3 +103,44 @@ test('Adaptation adds tier per point to Dodge and reserves damage reduction for 
   assert.equal(finishDefense({ strikeTotal: 5 }, result.hiddenOutcome, true).damageDefense, null);
   assert.equal(actor.system.rules093State.adaptation.points, 2);
 });
+
+test('Combat Blueprint Agility removes only Diminishing Defense when spending two points on Dodge', async () => {
+  const { dbuResolveDefense } = createDefenseCore({ dbuPrepareSheet: async () => ({}) });
+  const warrior = 'r093_bio_android_artificial_warrior';
+  const state = { points: 2 };
+  const actor = {
+    name: 'Bio-Android',
+    system: {
+      race: 'bioAndroid', rulesVersion: '0.9.3', tier: 2, baseTier: 2,
+      racialTraits: [warrior, 'r093_bio_android_combat_blueprint'],
+      racialOptionSelections: { [warrior]: { 4: 'Genetic Agility' } },
+      rules093State: { adaptation: state },
+      combatTabState: { currentRound: 1, roundDodgeCount: 3 }
+    },
+    async update(data) {
+      for (const field of ['points', 'blueprintUseRound']) {
+        if (Object.hasOwn(data, 'system.rules093State.adaptation.' + field)) state[field] = data['system.rules093State.adaptation.' + field];
+      }
+    }
+  };
+  globalThis.Dialog = { wait: async dialog => {
+    assert.match(dialog.content, /Combat Blueprint · ignorar Diminishing Defense/);
+    return dialog.buttons.apply.callback({ find: selector => ({
+      val: () => selector.endsWith('adapt-roll') ? '2' : undefined,
+      prop: () => selector.endsWith('blueprint-agility')
+    }) });
+  } };
+  globalThis.Roll = class {
+    constructor(formula) {
+      assert.equal(formula, '(1d10)+(4)');
+      this.dice = [{ faces: 10, results: [{ result: 6 }] }];
+      this.total = 10;
+    }
+    async evaluate() {}
+    toJSON() { return {}; }
+  };
+  const result = await dbuResolveDefense(actor, { sealedRoll: true }, 'dodge', { deferReveal: true });
+  assert.equal(state.points, 0);
+  assert.equal(state.blueprintUseRound, 'sheet:1');
+  assert.match(result.hiddenOutcome.extra, /Diminishing Defense ignorada/);
+});

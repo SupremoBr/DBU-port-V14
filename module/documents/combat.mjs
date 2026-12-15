@@ -1,3 +1,4 @@
+import { combatBlueprintRound093 } from '../rules/bio-android-v093.mjs';
 import { areEnemies, getCombatantTeam } from "../automation/scripts/combat-teams.js";
 import { updateChaosDieRound093, clearChaosDieEncounter093 } from "../rules/chaos-die-v093.mjs";
 import { clearCombatRacialResources093, updateRacialTurn093 } from "../rules/racial-resources-v093.mjs";
@@ -122,8 +123,13 @@ export class DBUCombat extends Combat {
       }
       if (!("turn" in changes || "round" in changes)) return;
       if (!isPrimaryGM()) return;
-      if (combat.round > 0) await updateRacialTurn093(combat);
-      else if (changes.round === 0) await clearCombatRacialResources093(combat);
+      if (combat.round > 0) {
+        if ("round" in changes && combat.active !== false) {
+          const actors = new Set(Array.from(combat.combatants || [], row => row.actor).filter(Boolean));
+          await Promise.all([...actors].map(actor => combatBlueprintRound093(actor, `${combat.id}:${combat.round}`)));
+        }
+        await updateRacialTurn093(combat);
+      } else if (changes.round === 0) await clearCombatRacialResources093(combat);
     });
     Hooks.on("deleteCombat", async combat => {
       await clearChaosDieEncounter093(combat);

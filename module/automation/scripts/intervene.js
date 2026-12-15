@@ -1,3 +1,5 @@
+import { adaptationDamage093, spendAdaptation093 } from "../../rules/bio-android-v093.mjs";
+import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { prepareAttackFollowUp, recordAttackFollowUp } from "./combat/attack-follow-up.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
@@ -487,26 +489,29 @@ async function applyPreparedDamage(actor, attack, {
   const followUp = prepareAttackFollowUp(actor, attack);
   attack = followUp.attack;
   const adjustments = defenseAdjustments(incomingDamage);
-  const category = normalizeDamageCategory(adjustments.category || categoryOverride || attack.damageCategory || attack.damageCat || "standard");
+  const originalCategory = normalizeDamageCategory(adjustments.category || categoryOverride || attack.damageCategory || attack.damageCat || "standard");
+  const adaptation = adaptationDamage093(actor.system, incomingDamage, originalCategory, roundKey(actor, globalThis.game?.combat));
   const beforeLP = Number(actor.system.lifePoints?.value || 0);
   const terrainShield = prepareTerrainShield(actor, Math.max(0, Number(attack.woundTotal || 0)));
   const woundForDamage = terrainShield
     ? terrainShield.reducedWound
     : Math.max(0, Number(attack.woundTotal || 0));
 
-  await actor.update({
+  const spent = await spendAdaptation093(actor, adaptation.points, {
+    ...adaptation.updates,
     "system.damageCalc.source": "wound",
     "system.damageCalc.woundRoll": woundForDamage,
-    "system.damageCalc.category": category,
+    "system.damageCalc.category": adaptation.category,
     "system.damageCalc.defense": defense,
     "system.damageCalc.incomingEC": Math.max(0, Number(attack.energyCharges || 0)),
     "system.damageCalc.guardPaidViaCard": defense === "guard",
     "system.damageCalc.isRanged": String(attack.foundation || "").toLowerCase() !== "physical"
   });
 
+  if (!spent) throw new Error("Os Adaptation Points do defensor mudaram. Tente aplicar o dano novamente.");
   const system = actor.system;
   const dbuDamageCalc = actor._calculateDamageCalc(system, system.tier, system.baseTier,
-    { ...attack, defenseDamageReduction: adjustments.reduction }, extraSoak + adjustments.soak);
+    { ...attack, defenseDamageReduction: adjustments.reduction + adaptation.reduction }, extraSoak + adjustments.soak);
   const predicted = Math.max(0, Number(dbuDamageCalc?.healthReduction || 0));
   const damage = await sheet._onApplyDamage({
     preventDefault() {}, stopPropagation() {}, dbuAttackingManeuver: true, dbuDamageCalc,

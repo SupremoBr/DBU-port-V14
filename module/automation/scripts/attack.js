@@ -1,4 +1,4 @@
-import { adaptationView093, hasUncannyMonster093, spendAdaptation093 } from "../../rules/bio-android-v093.mjs";
+import { adaptationView093, blueprintUsePath093, combatBlueprint093, hasUncannyMonster093, spendAdaptation093 } from "../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { homingRanks093 } from "./combat/homing.js";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
@@ -885,6 +885,8 @@ const areaMagnitudeOptions = [
 ].map(([value, label]) => `<option value="${value}" ${Number(value) === initialAreaMagnitude ? "selected" : ""}>${label}</option>`).join("");
 
 const adaptation = adaptationView093(actor.system);
+const blueprintRound = roundKey(actor, game.combat);
+const blueprintAggressor = combatBlueprint093(actor.system, blueprintRound) === "Genetic Aggressor";
 const drainingAccess = hasUncannyMonster093(actor.system);
 const initialDamageCategory = dbuNormalizeDamageCategory(sources[initialSourceIndex]?.source?.damageCat);
 const damageCategoryOptions = ["Standard", "Direct", "Lethal"]
@@ -945,6 +947,7 @@ const selection = await Dialog.wait({
         <input id="dbu-adapt-strike" type="number" min="0" max="${adaptation.points}" value="0">
         <label for="dbu-adapt-wound">Adaptation em Wound</label>
         <input id="dbu-adapt-wound" type="number" min="0" max="${adaptation.points}" value="0">
+        ${blueprintAggressor ? '<label><input id="dbu-blueprint-aggressor" type="checkbox"> Combat Blueprint · +1 Energy Charge ao gastar 2+ em Strike</label>' : ""}
       </div>` : ""}
       ${uses093(actor.system) && (!context.effectiveType || context.effectiveType === "standard") ? '<div class="dbu-called-shot"><label><input type="checkbox" id="dbu-called-shot"> Called Shot · 1 Action + 2(T) KP</label><div class="dbua-dialog-field"><label for="dbu-called-location">Local visado</label><input type="text" id="dbu-called-location"></div></div>' : ""}
       <div class="dbu-auto-damage-category" style="margin-bottom:10px;">
@@ -1098,6 +1101,7 @@ const selection = await Dialog.wait({
           Math.max(0, Number(html.find("#dbu-wager").val()) || 0)
         ),
         drainingAttack: !!html.find("#dbu-draining-attack").prop("checked"),
+        blueprintAggressor: !!html.find("#dbu-blueprint-aggressor").prop("checked"),
         adaptStrike: Math.max(0, Math.trunc(Number(html.find("#dbu-adapt-strike").val()) || 0)),
         adaptWound: Math.max(0, Math.trunc(Number(html.find("#dbu-adapt-wound").val()) || 0)),
         strikeExtra: String(html.find("#dbu-strike-extra").val() || "").trim(),
@@ -1345,7 +1349,12 @@ if (!surgingTargetsAllowed093(actor.system, targetKeys, areaEnabled)) return ui.
 const focusCharge = surgingCharge093(actor.system, source);
 const concentratedCharge = uses093(actor.system)
   ? concentratedStrikeCharge093(actor.system, source, areaEnabled, targetTokens.length, focusCharge) : 0;
-const bonusCharges = focusCharge + concentratedCharge;
+const blueprintCharge = selection.blueprintAggressor ? 1 : 0;
+if (blueprintCharge && (adaptStrike < 2 || roundKey(actor, game.combat) !== blueprintRound ||
+    combatBlueprint093(actor.system, blueprintRound) !== "Genetic Aggressor")) {
+  return ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points em Strike e está limitado a um uso por rodada.");
+}
+const bonusCharges = focusCharge + concentratedCharge + blueprintCharge;
 let calledStrikePenalty = 0;
 let calledWoundBonus = 0;
 if (selection.calledShot) {
@@ -1540,6 +1549,7 @@ currentRound.actions[actionIndex] = {
 
 const recorded = await spendAdaptation093(actor, adaptStrike + adaptWound, {
   "system.combatTabState": cts,
+  ...(blueprintCharge ? { [blueprintUsePath093]: blueprintRound } : {}),
   ...(draining ? { "system.rules093State.drainingAttackRound": drainingRound } : {})
 });
 if (!recorded) return ui.notifications.warn(draining && actor.system.rules093State?.drainingAttackRound === drainingRound
@@ -2073,6 +2083,7 @@ const metaChips = [
   chosenDamageCategory,
   (source.energyCharges || bonusCharges) ? `EC ${Number(source.energyCharges || 0) + bonusCharges}` : "",
   concentratedCharge ? "Concentrated Strike +1 EC" : "",
+  blueprintCharge ? "Combat Blueprint +1 EC" : "",
   source.powerShot ? `Power Shot ${source.powerShot}` : "",
   areaEnabled ? `🎯 ${areaResolution?.areaData?.label || `${magnitudeLabel(chosenMagnitude)} ${chosenShape === "circle" ? "Sphere" : chosenShape === "cone" ? "Cone" : "Line"} AoE`} · ${areaMode === "auto" ? "AUTO" : areaMode === "auto-adjusted" ? "AUTO + AJUSTE" : "MANUAL"}` : "",
   selection.calledShot ? "Called Shot · " + dbuEsc(selection.calledLocation) : "",

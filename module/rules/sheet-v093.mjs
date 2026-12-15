@@ -1,5 +1,5 @@
 import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093, spendChanneledChaos093 } from "./chaos-die-v093.mjs";
-import { bioAndroidFormIssue093, adaptationView093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
+import { bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
@@ -560,7 +560,11 @@ export function installRulesSheet093(Sheet) {
   });
   wrap('_onCombatNewRound', async function(original, event) {
     const previous = this.actor.system.combatTabState?.rounds?.at(-1)?.rules093;
+    const priorRound = this.actor.system.combatTabState?.currentRound;
     await original(event);
+    if (!inCombat093(this.actor) && priorRound !== this.actor.system.combatTabState?.currentRound) {
+      await combatBlueprintRound093(this.actor, roundKey(this.actor, game.combat));
+    }
     if (previous?.reducedMomentumNext) {
       const cts = structuredClone(this.actor.system.combatTabState || {});
       cts.rounds.at(-1).rules093 = { reducedMomentum: true };

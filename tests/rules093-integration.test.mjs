@@ -669,7 +669,7 @@ test('the subrace selector lists real choices for the chosen race and leaves fac
 
 test('an automated attack publishes one card with the native roll and the defense controls', async () => {
   const { attack } = await import('../module/automation/scripts/attack.js');
-  const saved = { game, ChatMessage, Roll, Dialog, document: globalThis.document, randomID: foundry.utils.randomID };
+  const saved = { game, ChatMessage: globalThis.ChatMessage, Roll: globalThis.Roll, Dialog, document: globalThis.document, randomID: foundry.utils.randomID };
   const messages = [];
   const actor = new ActorStub({
     rulesVersion: '0.9.3', tier: 1, baseTier: 1, kiPool: { value: 30 },
@@ -696,6 +696,7 @@ test('an automated attack publishes one card with the native roll and the defens
       ? { attacks: { ref_0: { visualMode: 'custom', visualMacro: 'Visual Beam' } } } : undefined;
     let savedPage;
     let hasArea = false;
+    let blueprintAggressor = false;
     const journal = { id: 'journal', ownership: { gm: 3, default: 0 }, getFlag: () => 'gm',
       async createEmbeddedDocuments(_type, [page]) {
         savedPage = page;
@@ -713,7 +714,9 @@ test('an automated attack publishes one card with the native roll and the defens
       assert.doesNotMatch(data.content, /^\s*}\s*$/m);
       assert.match(data.content, /<details class="dbu-attack-advanced"\s*>/);
       assert.match(data.content, /for="dbu-source"/);
-      return { index: 0, wager: 0, strikeBotch: 1, woundBotch: 1, hasArea };
+      if (blueprintAggressor) assert.match(data.content, /Combat Blueprint · \+1 Energy Charge/);
+      return { index: 0, wager: 0, strikeBotch: 1, woundBotch: 1, hasArea,
+        ...(blueprintAggressor ? { blueprintAggressor, adaptStrike: 2 } : {}) };
     } };
     globalThis.ChatMessage = { getSpeaker: () => ({ actor: actor.id }), create: async (data, options) => {
       messages.push({ data, options });
@@ -762,6 +765,19 @@ test('an automated attack publishes one card with the native roll and the defens
     assert.equal(signature.minionDestroyer, 10);
     assert.match(signature.woundBaseFormula, /\+2d8$/);
     assert.match(messages[1].data.content, /Concentrated Strike \+1 EC/);
+
+    const warrior = 'r093_bio_android_artificial_warrior';
+    actor.system.race = 'bioAndroid';
+    actor.system.racialTraits = [warrior, 'r093_bio_android_combat_blueprint'];
+    actor.system.racialOptionSelections = { [warrior]: { 4: 'Genetic Aggressor' } };
+    actor.system.rules093State = { adaptation: { points: 2 } };
+    blueprintAggressor = true;
+    const charged = await attack({ attackerToken, targets: [target], skipAreaTemplate: true, __dbuaActionValidated: true });
+    assert.equal(charged.energyCharges, 2);
+    assert.match(charged.woundBaseFormula, /\+2d8\+2d8$/);
+    assert.equal(actor.system.rules093State.adaptation.points, 0);
+    assert.equal(actor.system.rules093State.adaptation.blueprintUseRound, 'sheet:1');
+    assert.match(messages[2].data.content, /Combat Blueprint \+1 EC/);
   } finally {
     const { randomID, ...globals } = saved;
     Object.assign(globalThis, globals);
@@ -1474,4 +1490,36 @@ test('Bio-Android forms use the right Null Stage, Holding Back AMB and base Stre
   assert.equal(transformationEntryAspects(system, evolved).stressRequirement, 17);
   assert.notEqual(evolved.name, legendary.name);
   assert.equal(CATALOGS_093.advantages['Drain Life'].tpPerRank[0], 8);
+});
+
+test('Combat Blueprint grants Pursuit once at round start and Survivor only on a qualifying spend', async () => {
+  const { adaptationDamage093, combatBlueprintRound093, spendAdaptation093 } = await import('../module/rules/bio-android-v093.mjs');
+  const warrior = 'r093_bio_android_artificial_warrior';
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'bioAndroid', tier: 2,
+    racialTraits: [warrior, 'r093_bio_android_combat_blueprint'],
+    racialOptionSelections: { [warrior]: { 4: 'Pursuit of Perfection' } },
+    rules093State: { adaptation: { points: 3 } }
+  });
+  const points = () => actor.system.rules093State.adaptation.points;
+  assert.equal(await combatBlueprintRound093(actor, 'battle:1'), true);
+  assert.equal(await combatBlueprintRound093(actor, 'battle:1'), false);
+  assert.equal(points(), 4);
+  await combatBlueprintRound093(actor, 'battle:2');
+  await spendAdaptation093(actor, 1);
+  assert.equal(await combatBlueprintRound093(actor, 'battle:2'), false);
+  assert.equal(points(), 3);
+  actor.system.racialOptionSelections[warrior][4] = 'Genetic Survivor';
+  const incoming = { adaptHit: 2, blueprintSurvivor: true };
+  const damage = (category, round = 'battle:2') => adaptationDamage093(actor.system, incoming, category, round);
+  const effect = damage('lethal');
+  assert.equal(effect.category, 'direct');
+  assert.equal(effect.reduction, 4);
+  assert.deepEqual(damage('standard').updates, {});
+  await spendAdaptation093(actor, effect.points, effect.updates);
+  await actor.update({ 'system.rules093State.adaptation.points': 3 });
+  assert.equal(damage('lethal').category, 'lethal');
+  assert.equal(damage('direct', 'battle:3').category, 'standard');
+  actor.system.racialTraits.pop();
+  assert.equal(damage('lethal', 'battle:3').category, 'lethal');
 });

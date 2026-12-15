@@ -9,6 +9,8 @@ const larva = 'r093_larva_form_larva_form';
 const evolved = 'r093_super_perfect_form_super_perfect_form';
 export const suppressedGenetics093 = 'r093_awoken_genetics_suppressed_genetics';
 export const adaptationPath093 = 'system.rules093State.adaptation';
+export const blueprintUsePath093 = `${adaptationPath093}.blueprintUseRound`;
+const blueprintGainPath = `${adaptationPath093}.blueprintGainRound`;
 const spending = new WeakSet();
 const integer = value => Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : 0;
 
@@ -40,6 +42,36 @@ export function adaptationGain093(actor, trigger, round) {
   } };
 }
 
+export function combatBlueprint093(system, round) {
+  const adaptation = adaptationView093(system);
+  const hasTrait = system.racialTraits?.includes('r093_bio_android_combat_blueprint');
+  if (!adaptation || !hasTrait || !round) return null;
+  if (adaptation.option === 'Pursuit of Perfection') return adaptation.option;
+  return adaptation.points >= 2 && adaptation.state.blueprintUseRound !== round ? adaptation.option : null;
+}
+
+export async function combatBlueprintRound093(actor, round) {
+  if (combatBlueprint093(actor.system, round) !== 'Pursuit of Perfection') return false;
+  const view = adaptationView093(actor.system);
+  if (view.state.blueprintGainRound === round) return false;
+  return spendAdaptation093(actor, 0, {
+    [blueprintGainPath]: round,
+    [`${adaptationPath093}.points`]: Math.min(view.max, view.points + 1)
+  });
+}
+
+export function adaptationDamage093(system, adjustments, category, round) {
+  const points = Math.min(adaptationView093(system)?.points || 0, integer(adjustments?.adaptHit));
+  const survivor = category !== 'standard' && points >= 2 && adjustments?.blueprintSurvivor === true
+    && combatBlueprint093(system, round) === 'Genetic Survivor';
+  return {
+    points,
+    reduction: points * (system.tier || 1),
+    category: survivor ? (category === 'lethal' ? 'direct' : 'standard') : category,
+    updates: survivor ? { [blueprintUsePath093]: round } : {}
+  };
+}
+
 export async function spendAdaptation093(actor, points, updates = {}) {
   if (spending.has(actor) || !Number.isInteger(points) || points < 0) return false;
   const view = adaptationView093(actor.system);
@@ -50,6 +82,8 @@ export async function spendAdaptation093(actor, points, updates = {}) {
   }
   const drainingRound = updates['system.rules093State.drainingAttackRound'];
   if (drainingRound && drainingRound === actor.system.rules093State?.drainingAttackRound) return false;
+  if (updates[blueprintUsePath093] && updates[blueprintUsePath093] === view?.state.blueprintUseRound) return false;
+  if (updates[blueprintGainPath] && updates[blueprintGainPath] === view?.state.blueprintGainRound) return false;
   spending.add(actor);
   try {
     await actor.update({ ...updates, ...(points ? {

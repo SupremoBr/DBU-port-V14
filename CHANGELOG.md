@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.117] — Combat Blueprint
+
+- Bio-Androids com Combat Blueprint podem reduzir a categoria do dano, adicionar uma Energy Charge ou ignorar Diminishing Defense nas janelas de combate, conforme a opção de Artificial Warrior e o gasto de Adaptation Points. Pursuit of Perfection ganha um ponto no início de cada rodada.
+
 ## [1.0.12-rules093-alpha.116] — Bio-Android
 
 - Adaptation Points na ficha e no HUD, com ganhos pelos gatilhos de Artificial Warrior e gastos em Strike, Wound, defesa e redução de dano.
