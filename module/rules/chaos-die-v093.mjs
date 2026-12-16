@@ -195,6 +195,7 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   });
   return {
     dieActive, spendUses, rollHistory,
+    adjustHint: points ? 'Cada ajuste custa 1 stack.' : 'Sem stacks para ajustar os dados.',
     canControl, hasReroll,
     canAdjustStacks: canControl && participating,
     controlOwner: participating ? resolutionOwner(actor)?.name : undefined,

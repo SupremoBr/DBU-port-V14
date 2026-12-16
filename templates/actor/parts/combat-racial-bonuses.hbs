@@ -198,6 +198,7 @@
                 {{#if active}}<span>Efeito ativo</span>{{/if}}
               </div>
               <div>{{effect}}</div>
+              {{#if adjusted}}<small class="dbua-chaos-hint">Ajuste já usado neste dado.</small>{{/if}}
               {{#if @root.editable}}
               <div class="dbua-resource-controls">
                 {{#each actions}}
@@ -208,6 +209,7 @@
             </li>
             {{/each}}
           </ul>
+          {{#if @root.editable}}<small class="dbua-chaos-hint">{{chaosDie093.adjustHint}}</small>{{/if}}
         </div>
         {{/if}}
         <details class="dbua-channeled-chaos-uses">

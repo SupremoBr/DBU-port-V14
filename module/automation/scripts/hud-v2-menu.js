@@ -181,26 +181,28 @@ function hudResourcesPanel(actor) {
   return `<section class="dbua-v2-panel" id="dbua-v2-action-panel" data-dbu-hud-region="panel" data-dbu-hud-view="resources" aria-label="Recursos raciais">
     <div class="dbua-v2-panel-head"><strong>Recursos raciais</strong><span>${esc(actor.name)}</span>
       <button type="button" data-dbu-hud-action="hud-tab-close" aria-label="Fechar menu"><i class="fas fa-times" aria-hidden="true"></i></button></div>
-    <div class="dbua-resource-list">${resources.map(({ id, name, counters, rule, source, controls, spendUses, rollHistory }) => `
+    <div class="dbua-resource-list">${resources.map(({ id, name, counters, rule, source, controls, spendUses, rollHistory, adjustHint }) => `
       <details class="dbua-racial-tools" data-hud-rule="resource:${esc(id)}">
         <summary><i class="fas fa-chevron-right" aria-hidden="true"></i><strong>${esc(name)}</strong>
           ${counters.length ? `<span class="dbua-resource-counters">${counters.map(value => `<span>${esc(value)}</span>`).join("")}</span>` : ""}</summary>
         <div class="dbua-resource-details">
-          ${rule ? `<p>${esc(rule)}</p>` : ""}
-          <div class="dbua-resource-controls">${controls.filter(row => row.rollId == null).map(button).join("")}
-            ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : ""}</div>
           ${rollHistory.length ? `<div class="dbua-chaos-history">
             <strong>Rolagens desta rodada</strong>
-            <ul>${rollHistory.map(entry => `<li${entry.active ? ' class="is-active"' : ""}>
+            <ul>${[...rollHistory].sort((a, b) => Number(b.active) - Number(a.active)).map(entry => `<li${entry.active ? ' class="is-active"' : ""}>
               <div class="dbua-chaos-history-result">
                 <b>Dado ${entry.number} · ${esc(entry.faceLabel)}</b>
                 <small>${esc(entry.source)}${entry.rerolled ? " · Rerrolado" : ""}${entry.manual ? " · Manual" : ""}</small>
                 ${entry.active ? "<span>Efeito ativo</span>" : ""}
               </div>
               <div>${esc(entry.effect)}</div>
+              ${entry.adjusted ? '<small class="dbua-chaos-hint">Ajuste já usado neste dado.</small>' : ""}
               <div class="dbua-resource-controls">${controls.filter(row => row.rollId === entry.id).map(button).join("")}</div>
             </li>`).join("")}</ul>
+            <small class="dbua-chaos-hint">${esc(adjustHint)}</small>
           </div>` : ""}
+          ${rule ? `<p>${esc(rule)}</p>` : ""}
+          <div class="dbua-resource-controls">${controls.filter(row => row.rollId == null).map(button).join("")}
+            ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : ""}</div>
           ${spendUses.length ? `<div class="dbua-channeled-chaos-uses">
             <strong>Usos de Channeled Chaos</strong>
             <ul>${spendUses.map(use => `<li>

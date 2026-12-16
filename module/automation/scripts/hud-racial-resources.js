@@ -13,9 +13,9 @@ export function hudRacialResources(actor) {
   const view = racialResourceView093(actor);
   const groups = [];
 
-  function group(id, name, counters, rule, source, spendUses = [], rollHistory = []) {
+  function group(id, name, counters, rule, source, spendUses = [], rollHistory = [], adjustHint = "") {
     const controls = [];
-    groups.push({ id, name, counters, rule, source, controls, spendUses, rollHistory });
+    groups.push({ id, name, counters, rule, source, controls, spendUses, rollHistory, adjustHint });
     return (key, label, enabled, run, rollId, title) => controls.push({ id: key, label, enabled, run, rollId, title });
   }
 
@@ -99,7 +99,7 @@ export function hudRacialResources(actor) {
       : !chaos.canControl ? (chaos.controlOwner ? `Controles disponíveis para ${chaos.controlOwner}.` : "Controles disponíveis para o responsável pela rolagem.")
       : chaos.dieActive && !chaos.canRoll ? "Chaos Die inicial já rolado nesta rodada." : "";
     const rule = [chaos.effect, status, chaos.dieActive ? "O efeito dura até o fim da rodada." : ""].filter(Boolean).join(" · ");
-    const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses, chaos.rollHistory);
+    const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses, chaos.rollHistory, chaos.adjustHint);
     if (chaos.dieActive) add("chaos", "Rolar", chaos.canControl && chaos.canRoll, () => rollChaosDie093(actor));
     if (chaos.extras.length) add("extra", "Rolagem extra", chaos.canControl, () => promptChaosDieExtra093(actor));
     for (const use of chaos.spendUses) {

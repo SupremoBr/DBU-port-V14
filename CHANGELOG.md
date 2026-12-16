@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.124] — Leitura do Chaos Die
+
+- O HUD prioriza o dado ativo. A ficha e o HUD mostram o custo ou a falta de stacks, indicam quando o ajuste já foi usado e ampliam os controles em telas de toque.
+
 ## [1.0.12-rules093-alpha.123] — Chaos Die por dado
 
 - A ficha e o HUD mostram as rolagens numeradas da rodada, a origem e o efeito de cada dado. Os controles de ajuste e rerrolagem operam sobre o dado escolhido. O indicador de efeito ativo identifica o resultado em vigor.
