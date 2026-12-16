@@ -164,6 +164,9 @@
           <i class="fas fa-dice-d6" aria-hidden="true"></i>
           {{#if chaosDie093.dieActive}}Chaos Die{{else}}Channeled Chaos{{/if}}
           <span class="bb-total">Channeled Chaos {{chaosDie093.channeledChaos}}</span>
+          {{#if editable}}
+          <button type="button" class="bb-resource-adjust" data-dbu-chaos-tracker="add" aria-label="Adicionar 1 Channeled Chaos" title="{{#if chaosDie093.canAdjustStacks}}Registrar ganho manual de 1 stack{{else}}Disponível durante o combate para o responsável pelo Chaos Die{{/if}}" {{#unless chaosDie093.canAdjustStacks}}disabled{{/unless}}><i class="fas fa-plus" aria-hidden="true"></i></button>
+          {{/if}}
         </div>
         {{#if chaosDie093.dieActive}}
         <div class="bb-row">
@@ -173,6 +176,13 @@
           <span class="bb-bonus">{{chaosDie093.effect}}</span>
           {{else}}
           <span>Sem resultado nesta rodada</span>
+          {{/if}}
+          {{#if editable}}
+          {{#if chaosDie093.hasReroll}}
+          <button type="button" class="bb-resource-adjust dbu-chaos-reroll" data-dbu-chaos-tracker="reroll" title="Internalized Chaos · uma vez por encontro, após ver o resultado" {{#unless chaosDie093.canControl}}disabled{{else}}{{#unless chaosDie093.canReroll}}disabled{{/unless}}{{/unless}}>
+            <i class="fas fa-redo-alt" aria-hidden="true"></i> Rerrolar
+          </button>
+          {{/if}}
           {{/if}}
         </div>
         {{/if}}

@@ -15731,6 +15731,11 @@
 }
 .dbu-old.sheet .dbu-racial-combat .bonus-card-note { grid-column: 1 / -1; text-align: start; }
 .dbu-old.sheet .dbu-racial-combat .dbua-channeled-chaos-uses summary { cursor: pointer; font-weight: 600; }
+.dbu-old.sheet .dbu-racial-combat .dbu-chaos-reroll {
+  width: auto;
+  padding-inline: 8px;
+  gap: 5px;
+}
 .dbu-old.sheet .dbu-demonic-pressure .bb-label { inline-size: 10rem; }
 .dbu-old.sheet .dbu-racial-combat .bb-row > .bb-bonus {
   min-inline-size: 0;

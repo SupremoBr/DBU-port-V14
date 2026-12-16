@@ -1,4 +1,4 @@
-import { chaosDieView093 } from "./chaos-die-v093.mjs";
+import { addChanneledChaos093, chaosDieView093, rollChaosDie093 } from "./chaos-die-v093.mjs";
 import { bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
@@ -239,6 +239,20 @@ export function installRulesSheet093(Sheet) {
     });
     html.on('click', '[data-dbu-adaptation]', event => adjustAdaptation093(this.actor, Number(event.currentTarget.dataset.dbuAdaptation)));
     html.on('click', '[data-dbu-uncanny]', () => editUncannyTraits093(this.actor));
+    html.on('click', '[data-dbu-chaos-tracker]', async event => {
+      event.preventDefault();
+      const button = event.currentTarget;
+      if (button.disabled) return;
+      const reroll = button.dataset.dbuChaosTracker === 'reroll';
+      button.disabled = true;
+      try {
+        const ok = reroll ? await rollChaosDie093(this.actor, undefined, 'reroll') : await addChanneledChaos093(this.actor);
+        if (!ok) warn(reroll ? 'A rerrolagem de Internalized Chaos não está disponível.' : 'O ganho manual de Channeled Chaos está indisponível.');
+      } finally {
+        const view = chaosDieView093(this.actor);
+        button.disabled = reroll ? !(view?.canControl && view.canReroll) : !view?.canAdjustStacks;
+      }
+    });
     html.on('click', '[data-rules093-pressure]', async event => {
       const button = event.currentTarget;
       button.disabled = true;

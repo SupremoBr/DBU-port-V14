@@ -7,6 +7,10 @@ import { uses093 } from './v093.mjs';
 
 const IMMEMORIAL_CHAOS_093 = 'r093_immemorial_chaos_immemorial_chaos';
 const path = 'system.rules093State.chaosDie';
+const initialEncounterState = {
+  key: '', die: null, openingKey: '', rerolled: false, healingRound: null,
+  powerRound: null, kiUsed: false, rollNumber: 0, channeledChaos: 0
+};
 const rolling = new Set();
 const prompted = new WeakMap();
 
@@ -123,18 +127,21 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   const mastery = masteryLevel093(activePureForm(system) || {});
   const participating = !!key && [...combatActors(combat)].some(candidate => candidate.uuid === actor.uuid);
   const dieActive = hasChaosDie093(system);
+  const canControl = Boolean(canResolve(actor));
+  const hasReroll = !!activeInternalizedChaos(system);
   const spendUses = channeledChaosUses(system, participating ? combat : null);
   if (!spendUses.length) return null;
   return {
     dieActive, spendUses,
-    canControl: Boolean(canResolve(actor)),
+    canControl, hasReroll,
+    canAdjustStacks: canControl && participating,
     controlOwner: participating ? resolutionOwner(actor)?.name : undefined,
     participating,
     result: dieActive ? state?.die : undefined,
     effect: dieActive ? chaosEffect(system, state?.die)?.label : undefined,
     channeledChaos: participating ? channeledChaosCount(encounter) : 0,
     canRoll: dieActive && participating && !sameRound(encounter?.openingKey ?? encounter?.key, key),
-    canReroll: participating && !!state && !!activeInternalizedChaos(system) && !encounter?.rerolled,
+    canReroll: participating && !!state && hasReroll && !encounter?.rerolled,
     extras: dieActive && participating ? Object.keys(extraSources).filter(source =>
       (source === 'healing' && activePureForm(system) && encounter?.healingRound !== combat.round)
       || (source === 'power' && mastery >= 2 && encounter?.powerRound !== combat.round)
@@ -176,17 +183,29 @@ function canResolve(actor) {
   return actor.isOwner && owner && owner.id === globalThis.game?.user?.id;
 }
 
-export async function spendChanneledChaos093(actor, combat = globalThis.game?.combat) {
-  if (!canResolve(actor) || rolling.has(actor.uuid)) return false;
-  const count = chaosDieView093(actor, combat)?.channeledChaos;
-  if (!count) return false;
+async function adjustChanneledChaos093(actor, delta, combat) {
+  if (rolling.has(actor.uuid)) return false;
+  const view = chaosDieView093(actor, combat);
+  if (!view?.canAdjustStacks || (delta < 0 && !view.channeledChaos)) return false;
+  const channeledChaos = view.channeledChaos + delta;
+  const state = encounterState(actor, combat);
   rolling.add(actor.uuid);
   try {
-    await actor.update({ [`${path}.channeledChaos`]: count - 1 });
+    await actor.update(state
+      ? { [`${path}.channeledChaos`]: channeledChaos }
+      : { [path]: { ...initialEncounterState, combatId: combat.id, channeledChaos } });
     return true;
   } finally {
     rolling.delete(actor.uuid);
   }
+}
+
+export async function addChanneledChaos093(actor, combat = globalThis.game?.combat) {
+  return adjustChanneledChaos093(actor, 1, combat);
+}
+
+export async function spendChanneledChaos093(actor, combat = globalThis.game?.combat) {
+  return adjustChanneledChaos093(actor, -1, combat);
 }
 
 export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening') {
@@ -203,7 +222,7 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     const effect = chaosEffect(actor.system, roll.total);
     if (!effect) return false;
     const previous = currentResult(actor, combat)?.die;
-    const encounter = encounterState(actor, combat);
+    const encounter = encounterState(actor, combat) ?? initialEncounterState;
     const rollNumber = (encounter?.rollNumber || 0) + 1;
     const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: roll.total, rollNumber };
     const gainedChaos = roll.total === 6;

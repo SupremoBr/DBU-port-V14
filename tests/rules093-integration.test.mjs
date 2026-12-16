@@ -1201,7 +1201,7 @@ test('Internalized Chaos requires the factor and occupies a Form slot', () => {
 });
 
 test('Chaos Die keeps independent opening, extra and reroll limits with round expiry', async () => {
-  const { addChaosDieBonuses093, chaosDieView093, clearChaosDieEncounter093, rollChaosDie093, spendChanneledChaos093, updateChaosDieRound093 } =
+  const { addChanneledChaos093, addChaosDieBonuses093, chaosDieView093, clearChaosDieEncounter093, rollChaosDie093, spendChanneledChaos093, updateChaosDieRound093 } =
     await import('../module/rules/chaos-die-v093.mjs');
   const actor = new ActorStub({
     rulesVersion: '0.9.3', race: 'majin', tier: 3, baseTier: 2,
@@ -1239,6 +1239,7 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
     game.user = gm;
     await updateChaosDieRound093(combat);
     assert.equal(prompts, 0);
+    assert.equal(await addChanneledChaos093(actor, combat), false);
     game.user = owner;
     await updateChaosDieRound093(combat);
     await updateChaosDieRound093(combat);
@@ -1332,6 +1333,13 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
     await clearChaosDieEncounter093(combat);
     assert.equal(chaosDieView093(actor, combat).channeledChaos, 0);
     assert.equal(await spendChanneledChaos093(actor, combat), false);
+    assert.equal(await addChanneledChaos093(actor, null), false);
+    assert.equal(await addChanneledChaos093(actor, combat), true);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 1);
+    assert.equal(chaosDieView093(actor, combat).result, undefined);
+    assert.equal(chaosDieView093(actor, combat).canRoll, true);
+    assert.equal(await rollChaosDie093(actor, combat), true);
+    assert.equal(chaosDieView093(actor, combat).channeledChaos, 1);
   } finally {
     game.user = old.user;
     game.users = old.users;
