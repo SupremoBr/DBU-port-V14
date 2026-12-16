@@ -88,8 +88,8 @@
 
       {{!-- ==================== EARTHLING TRACKER (Earthling only) ==================== --}}
       {{#if isEarthling}}
-      <div class="earthling-tracker">
-        <div class="earthling-header">
+      <div class="earthling-tracker dbu-racial-tracker">
+        <div class="earthling-header bb-header">
           <i class="fas fa-user-shield"></i> Earthling Traits
         </div>
 
@@ -158,10 +158,43 @@
       </div>
       {{/if}}
 
+      {{#if chaosDie093}}
+      <section class="battle-born-tracker" aria-label="Chaos Die e Channeled Chaos">
+        <div class="bb-header">
+          <i class="fas fa-dice-d6" aria-hidden="true"></i>
+          {{#if chaosDie093.dieActive}}Chaos Die{{else}}Channeled Chaos{{/if}}
+          <span class="bb-total">Channeled Chaos {{chaosDie093.channeledChaos}}</span>
+        </div>
+        {{#if chaosDie093.dieActive}}
+        <div class="bb-row">
+          <span class="bb-label">D6</span>
+          {{#if chaosDie093.result}}
+          <b>{{chaosDie093.result}}</b>
+          <span class="bb-bonus">{{chaosDie093.effect}}</span>
+          {{else}}
+          <span>Sem resultado nesta rodada</span>
+          {{/if}}
+        </div>
+        {{/if}}
+        <details class="dbua-channeled-chaos-uses">
+          <summary>Usos de Channeled Chaos</summary>
+          <ul>
+            {{#each chaosDie093.spendUses}}
+            <li>
+              <strong>{{name}}</strong><span class="dbua-chaos-cost">{{cost}}</span>
+              <small>{{source}} · {{timing}}</small>
+              <div>{{effect}}</div>
+            </li>
+            {{/each}}
+          </ul>
+        </details>
+      </section>
+      {{/if}}
+
       {{!-- ==================== MAJIN TRACKER (Majin only) ==================== --}}
       {{#if isMajin}}
-      <div class="majin-tracker">
-        <div class="majin-header">
+      <div class="majin-tracker dbu-racial-tracker">
+        <div class="majin-header bb-header">
           <i class="fas fa-ghost"></i> Majin Traits
         </div>
 
@@ -251,10 +284,35 @@
 
       {{!-- ==================== BIO-ANDROID TRACKER (Bio-Android only) ==================== --}}
       {{#if isBioAndroid}}
-      <div class="bio-android-tracker">
-        <div class="bio-android-header">
+      <div class="bio-android-tracker dbu-racial-tracker">
+        <div class="bio-android-header bb-header">
           <i class="fas fa-dna"></i> Bio-Android Traits
         </div>
+
+        {{#if adaptation093}}
+        <div class="bb-allocations">
+          <div class="bb-row dbu-adaptation-row">
+            <span class="bb-label">Adaptation Points</span>
+            {{#if editable}}
+            <button type="button" class="bb-resource-adjust" data-dbu-adaptation="-1" aria-label="Registrar gasto de 1 Adaptation Point" title="Registrar gasto de 1 Adaptation Point" {{#unless adaptation093.points}}disabled{{/unless}}><i class="fas fa-minus" aria-hidden="true"></i></button>
+            {{/if}}
+            <div class="bb-pips" aria-hidden="true">
+              {{#each adaptationPips093}}<span class="bb-pip {{#if this}}filled{{/if}}"></span>{{/each}}
+            </div>
+            {{#if editable}}
+            <button type="button" class="bb-resource-adjust" data-dbu-adaptation="1" aria-label="Registrar ganho de 1 Adaptation Point" title="Registrar ganho de 1 Adaptation Point" {{#if (gte adaptation093.points adaptation093.max)}}disabled{{/if}}><i class="fas fa-plus" aria-hidden="true"></i></button>
+            {{/if}}
+            <span class="bb-bonus">{{adaptation093.points}}/{{adaptation093.max}}</span>
+          </div>
+        </div>
+        {{/if}}
+        {{#if uncanny093}}
+        <div class="bb-row dbu-racial-resource-actions">
+          <span class="bb-label">Uncanny Monster</span>
+          {{#each uncanny093.names}}<span>{{this}}</span>{{/each}}
+          {{#if editable}}<button type="button" data-dbu-uncanny>Escolher traços</button>{{/if}}
+        </div>
+        {{/if}}
 
         {{!-- Genetic Splicing Option Selector --}}
         {{#if bioAndroidBonuses.has.geneticSplicing}}
@@ -329,8 +387,8 @@
 
       {{!-- ==================== ANDROID TRACKER (Android only) ==================== --}}
       {{#if isAndroid}}
-      <div class="android-tracker">
-        <div class="android-header">
+      <div class="android-tracker dbu-racial-tracker">
+        <div class="android-header bb-header">
           <i class="fas fa-robot"></i> Android Traits
         </div>
 
@@ -478,8 +536,8 @@
 
       {{!-- ======== ARCOSIAN TRACKER ======== --}}
       {{#if isArcosian}}
-      <div class="arcosian-tracker">
-        <div class="arcosian-header">
+      <div class="arcosian-tracker dbu-racial-tracker">
+        <div class="arcosian-header bb-header">
           <i class="fas fa-snowflake"></i> Arcosian Traits
         </div>
 
@@ -550,8 +608,8 @@
 
       {{!-- ======== CEREALIAN TRACKER ======== --}}
       {{#if isCerealian}}
-      <div class="cerealian-tracker">
-        <div class="cerealian-header">
+      <div class="cerealian-tracker dbu-racial-tracker">
+        <div class="cerealian-header bb-header">
           <i class="fas fa-crosshairs"></i> Cerealian Traits
         </div>
 
@@ -598,8 +656,8 @@
 
       {{!-- ======== NAMEKIAN TRACKER ======== --}}
       {{#if isNamekian}}
-      <div class="namekian-tracker">
-        <div class="namekian-header">
+      <div class="namekian-tracker dbu-racial-tracker">
+        <div class="namekian-header bb-header">
           <i class="fas fa-leaf"></i> Namekian Traits
         </div>
 
@@ -720,8 +778,8 @@
 
       {{!-- ======== NEKO MAJIN TRACKER ======== --}}
       {{#if isNekoMajin}}
-      <div class="neko-majin-tracker">
-        <div class="neko-majin-header">
+      <div class="neko-majin-tracker dbu-racial-tracker">
+        <div class="neko-majin-header bb-header">
           <i class="fas fa-cat"></i> Neko Majin Traits
         </div>
 
@@ -750,8 +808,8 @@
 
       {{!-- ======== NEO-TUFFLE TRACKER ======== --}}
       {{#if isNeoTuffle}}
-      <div class="neo-tuffle-tracker">
-        <div class="neo-tuffle-header">
+      <div class="neo-tuffle-tracker dbu-racial-tracker">
+        <div class="neo-tuffle-header bb-header">
           <i class="fas fa-flask"></i> Neo-Tuffle Traits
         </div>
 
@@ -794,8 +852,8 @@
 
       {{!-- ======== SHADOW DRAGON TRACKER ======== --}}
       {{#if isShadowDragon}}
-      <div class="shadow-dragon-tracker">
-        <div class="shadow-dragon-header">
+      <div class="shadow-dragon-tracker dbu-racial-tracker">
+        <div class="shadow-dragon-header bb-header">
           <i class="fas fa-dragon"></i> Shadow Dragon Traits
         </div>
 
@@ -848,8 +906,8 @@
 
       {{!-- ======== SHINJIN TRACKER ======== --}}
       {{#if isShinjin}}
-      <div class="shinjin-tracker">
-        <div class="shinjin-header">
+      <div class="shinjin-tracker dbu-racial-tracker">
+        <div class="shinjin-header bb-header">
           <i class="fas fa-sun"></i> Shinjin Traits
         </div>
 
@@ -975,8 +1033,8 @@
 
       {{!-- ======== UNDEAD TRACKER ======== --}}
       {{#if isUndead}}
-      <div class="undead-tracker">
-        <div class="undead-header">
+      <div class="undead-tracker dbu-racial-tracker">
+        <div class="undead-header bb-header">
           <i class="fas fa-skull"></i> Undead Traits
         </div>
 

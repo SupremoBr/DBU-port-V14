@@ -10656,7 +10656,8 @@
    BATTLE BORN TRACKER (Saiyan Racial)
    ============================================================= */
 
-.battle-born-tracker {
+.battle-born-tracker,
+.dbu-old.sheet .dbu-racial-combat .dbu-racial-tracker {
   background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
   border: 1px solid #e94560;
   border-radius: 8px;
@@ -15697,6 +15698,39 @@
 .dbu-old.sheet .dbu-racial-combat { display: grid; gap: .45rem; margin-block-start: .65rem; min-width: 0; }
 .dbu-old.sheet .dbu-racial-combat :is(.bb-header, .bb-row) { flex-wrap: wrap; }
 .dbu-old.sheet .dbu-racial-combat .bb-label { overflow-wrap: normal; }
+.dbu-old.sheet .dbu-racial-combat .dbu-racial-tracker .bb-header { color: #e94560; }
+.dbu-old.sheet .dbu-racial-combat .dbu-adaptation-row .bb-label,
+.dbu-old.sheet .dbu-racial-combat .dbu-racial-resource-actions .bb-label { inline-size: 10rem; }
+.dbu-old.sheet .dbu-racial-combat .bonus-cards-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.dbu-old.sheet .dbu-racial-combat .bonus-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border-color: #38394e;
+  text-align: start;
+}
+.dbu-old.sheet .dbu-racial-combat .bonus-card-header,
+.dbu-old.sheet .dbu-racial-combat .bonus-card-stat {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.dbu-old.sheet .dbu-racial-combat .bonus-card-value {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
+  color: #f27991;
+  font-size: .85rem;
+}
+.dbu-old.sheet .dbu-racial-combat .bonus-card-note { grid-column: 1 / -1; text-align: start; }
+.dbu-old.sheet .dbu-racial-combat .dbua-channeled-chaos-uses summary { cursor: pointer; font-weight: 600; }
 .dbu-old.sheet .dbu-demonic-pressure .bb-label { inline-size: 10rem; }
 .dbu-old.sheet .dbu-racial-combat .bb-row > .bb-bonus {
   min-inline-size: 0;

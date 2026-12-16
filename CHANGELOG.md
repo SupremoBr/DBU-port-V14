@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.119] — Painéis raciais da ficha
+
+- Racial Bonuses & Activables usa o formato do Battle Born Tracker para os painéis de raça. Chaos Die, Adaptation Points e Uncanny Monster aparecem nessa seção, com círculos e botões de ajuste no contador de Adaptation Points.
+
 ## [1.0.12-rules093-alpha.118] — Painel de Chaos Die
 
 - Traits exibe o resultado, o efeito, o saldo e os usos de Channeled Chaos. Os controles de rolagem e gasto ficam no HUD em Recursos, com indicação de disponibilidade.

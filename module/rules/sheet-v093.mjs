@@ -322,6 +322,10 @@ export function installRulesSheet093(Sheet) {
     const context = await original(...args);
     context.racialResources093 = racialResourceView093(this.actor);
     context.adaptation093 = adaptationView093(this.actor.system);
+    if (context.adaptation093) {
+      const { points, max } = context.adaptation093;
+      context.adaptationPips093 = Array.from({ length: max }, (_, index) => index < points);
+    }
     context.uncanny093 = uncannyTraitsView093(this.actor.system);
     context.chaosDie093 = chaosDieView093(this.actor);
     context.racialTrackerTraits = racialTrackerTraits093(this.actor.system, context.characterTraits);

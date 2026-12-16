@@ -31,46 +31,6 @@
   <p class="dbu-catalog-description">Adicione o traço da sub-raça com o botão + e marque-o pelo lápis. Racial Factors normalmente trocam um traço secundário, conforme a regra de cada fator.</p>
   {{/if}}
 
-  {{#if adaptation093}}
-  <div class="dbu-factor-toolbar">
-    <span>Adaptation Points <b>{{adaptation093.points}}/{{adaptation093.max}}</b></span>
-    {{#if editable}}
-    <button type="button" data-dbu-adaptation="-1">Gastar 1</button>
-    <button type="button" data-dbu-adaptation="1">Registrar +1</button>
-    {{/if}}
-  </div>
-  {{/if}}
-  {{#if uncanny093}}
-  <div class="dbu-factor-toolbar">
-    {{#if editable}}<button type="button" data-dbu-uncanny>Escolher traços de Uncanny Monster</button>{{/if}}
-    {{#each uncanny093.names}}<span>{{this}}</span>{{/each}}
-  </div>
-  {{/if}}
-
-  {{#if chaosDie093}}
-  <section class="dbu-chaos-panel" aria-label="Chaos Die e Channeled Chaos">
-    <div class="dbu-chaos-summary">
-      {{#if chaosDie093.dieActive}}
-      <span>Chaos Die <b>{{#if chaosDie093.result}}{{chaosDie093.result}}{{else}}—{{/if}}</b></span>
-      {{/if}}
-      <span>Channeled Chaos <b>{{chaosDie093.channeledChaos}}</b></span>
-    </div>
-    {{#if chaosDie093.effect}}<p>{{chaosDie093.effect}}</p>{{/if}}
-    <div class="dbua-channeled-chaos-uses">
-      <strong>Usos de Channeled Chaos</strong>
-      <ul>
-        {{#each chaosDie093.spendUses}}
-        <li>
-          <strong>{{name}}</strong><span class="dbua-chaos-cost">{{cost}}</span>
-          <small>{{source}} · {{timing}}</small>
-          <div>{{effect}}</div>
-        </li>
-        {{/each}}
-      </ul>
-    </div>
-  </section>
-  {{/if}}
-
   {{!-- Traits List --}}
   <div class="traits-list">
     {{#if (gt characterTraits.length 0)}}
