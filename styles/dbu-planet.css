@@ -1,0 +1,96 @@
+.dbu-old.sheet.dbu-planet .window-content {
+  overflow: auto;
+}
+
+.dbu-planet-form {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+  color: #e6f1f9;
+}
+
+.dbu-planet-form :is(.dbu-planet-header, .dbu-planet-section) {
+  min-width: 0;
+  padding: 12px;
+  background: #111d2a;
+  border: 1px solid #315374;
+  border-radius: 5px;
+}
+
+.dbu-planet-header {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.dbu-planet-header img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+}
+
+.dbu-planet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.dbu-planet-form .dbu-planet-section {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.dbu-planet-form h2 {
+  margin: 0;
+  color: var(--accent-cyan-light, #33d4ff);
+  border-bottom-color: #315374;
+  font-size: 1.15rem;
+}
+
+.dbu-planet-form :is(p, label, small) { margin: 0; }
+.dbu-planet-form label { display: grid; gap: 4px; min-width: 0; }
+.dbu-planet-form small { color: #b9cedf; }
+.dbu-planet-form .dbu-planet-stat { font-weight: 700; }
+.dbu-planet-form .dbu-planet-warning { color: #ffbc7c; }
+.dbu-planet-form a { color: var(--accent-cyan-light, #33d4ff); }
+.dbu-planet-form a:hover { text-decoration: underline; }
+
+.dbu-old.sheet .dbu-planet-form :is(input[type="number"], input[type="text"], textarea, button) {
+  min-height: 32px;
+  color: #e6f1f9;
+  background: #1b2b3b;
+  border: 1px solid #426987;
+  border-radius: 4px;
+}
+
+.dbu-planet-form textarea { width: 100%; resize: vertical; }
+
+.dbu-planet-form button[data-planet-action] {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  white-space: normal;
+}
+
+.dbu-planet-form button:disabled { opacity: .65; }
+.dbu-planet-form :is(a, input, button, textarea):focus-visible { outline: 2px solid #ffdb68; outline-offset: 2px; }
+
+.dbu-planet-form .dbu-planet-factor {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  padding: 6px;
+  border: 1px solid #315374;
+  border-radius: 4px;
+}
+
+.dbu-planet-factor small { display: block; }
+.dbu-planet-gravity { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }

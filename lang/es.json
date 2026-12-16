@@ -1,4 +1,6 @@
 {
+  "TYPES.Actor.planet": "Planeta",
+  "DBU.SheetLabel.Planet": "Planeta",
   "DBU": {
     "SheetCharacter": "Hoja de Personaje DBU",
     "SheetNPC": "Hoja de NPC DBU",

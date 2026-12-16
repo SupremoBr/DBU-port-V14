@@ -1,4 +1,6 @@
 {
+  "TYPES.Actor.planet": "Planeta",
+  "DBU.SheetLabel.Planet": "Planeta",
   "DBUA.Language.Name": "DBU Automation — Idioma",
   "DBUA.Language.Hint": "Escolha o idioma da interface do módulo. Automático usa o idioma configurado no Foundry.",
   "DBUA.Language.Auto": "Automático",

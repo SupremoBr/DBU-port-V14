@@ -41,7 +41,7 @@ export function onRenderChatMessage(callback) {
   return Hooks.on(generation >= 13 ? 'renderChatMessageHTML' : 'renderChatMessage', callback);
 }
 
-export function registerSystemSheets(character, jacket, item) {
+export function registerSystemSheets(character, jacket, item, planet) {
   const config = globalThis.foundry?.applications?.apps?.DocumentSheetConfig;
   if (config) {
     const docs = globalThis.foundry?.documents;
@@ -52,6 +52,7 @@ export function registerSystemSheets(character, jacket, item) {
     config.unregisterSheet(itemClass, 'core', sheets?.ItemSheetV2 ?? sheets?.ItemSheet ?? ItemSheet);
     config.registerSheet(actorClass, 'DBU-MRR-OLD', character, { types: ['character'], makeDefault: true, label: 'DBU.SheetLabel.Character' });
     config.registerSheet(actorClass, 'DBU-MRR-OLD', jacket, { types: ['battleJacket'], makeDefault: true, label: 'DBU.SheetLabel.BattleJacket' });
+    if (planet) config.registerSheet(actorClass, 'DBU-MRR-OLD', planet, { types: ['planet'], makeDefault: true, label: 'DBU.SheetLabel.Planet' });
     config.registerSheet(itemClass, 'DBU-MRR-OLD', item, { makeDefault: true, label: 'DBU.SheetLabel.Item' });
     return;
   }
@@ -59,5 +60,6 @@ export function registerSystemSheets(character, jacket, item) {
   globalThis.Items.unregisterSheet('core', ItemSheet);
   globalThis.Actors.registerSheet('DBU-MRR-OLD', character, { types: ['character'], makeDefault: true, label: 'DBU.SheetLabel.Character' });
   globalThis.Actors.registerSheet('DBU-MRR-OLD', jacket, { types: ['battleJacket'], makeDefault: true, label: 'DBU.SheetLabel.BattleJacket' });
+  if (planet) globalThis.Actors.registerSheet('DBU-MRR-OLD', planet, { types: ['planet'], makeDefault: true, label: 'DBU.SheetLabel.Planet' });
   globalThis.Items.registerSheet('DBU-MRR-OLD', item, { makeDefault: true, label: 'DBU.SheetLabel.Item' });
 }

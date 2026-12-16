@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.125] — Ficha de planeta
+
+- Novo tipo de ator Planeta, com atributos, fatores oficiais, gravidade, atmosfera e Lifeforce com recuperação mensal. Inclui campos para fatores próprios, locais, habitantes e história.
+
 ## [1.0.12-rules093-alpha.124] — Leitura do Chaos Die
 
 - O HUD prioriza o dado ativo. A ficha e o HUD mostram o custo ou a falta de stacks, indicam quando o ajuste já foi usado e ampliam os controles em telas de toque.

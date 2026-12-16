@@ -1,0 +1,84 @@
+<form class="{{cssClass}} dbu-planet-form" autocomplete="off">
+  <header class="dbu-planet-header">
+    <img src="{{actor.img}}" data-edit="img" alt="Retrato de {{actor.name}}">
+    <label>
+      <span>Nome do planeta</span>
+      <input type="text" name="name" value="{{actor.name}}" required>
+    </label>
+  </header>
+
+  <div class="dbu-planet-grid">
+    <section class="dbu-planet-section">
+      <h2>Lifeforce</h2>
+      <label>
+        <span>Atual de {{statistics.max}}</span>
+        <input type="number" name="system.lifeforce" value="{{statistics.lifeforce}}" min="0" max="{{statistics.max}}" step="any" required>
+      </label>
+      <p>Recuperação mensal de {{statistics.monthlyRecovery}} (¼ da máxima).</p>
+      {{#if editable}}
+        <button type="button" data-planet-action="recover" {{#unless canRecover}}disabled{{/unless}}>Aplicar recuperação mensal</button>
+      {{/if}}
+    </section>
+
+    <section class="dbu-planet-section">
+      <h2>Ambiente</h2>
+      <p class="dbu-planet-stat">Gravidade {{statistics.gravity}}</p>
+      {{#if system.inhospitable}}
+        <p class="dbu-planet-warning">Atmosfera irrespirável</p>
+        <a href="https://dbu-rpg.com/battle-environments/" target="_blank" rel="noopener">Regra de ambientes de batalha</a>
+      {{else}}
+        <p>Atmosfera respirável</p>
+      {{/if}}
+      <a href="https://dbu-rpg.com/gravity/" target="_blank" rel="noopener">Regra de gravidade</a>
+    </section>
+  </div>
+
+  <section class="dbu-planet-section">
+    <h2>Atributos planetários</h2>
+    <div class="dbu-planet-grid">
+      {{#each attributes}}
+        <label>
+          <span>{{label}}</span>
+          <input type="number" name="system.{{key}}" value="{{value}}" min="{{min}}" max="6" step="1" required {{#if locked}}disabled aria-describedby="planet-advancement-{{../actor.id}}"{{/if}}>
+          {{#if locked}}<small id="planet-advancement-{{../actor.id}}">Sem fauna, o avanço é 0.</small>{{/if}}
+        </label>
+      {{/each}}
+    </div>
+    {{#if editable}}<button type="button" data-planet-action="roll-attributes">Rolar 1d6 por atributo</button>{{/if}}
+  </section>
+
+  <section class="dbu-planet-section">
+    <h2>Fatores planetários</h2>
+    <div class="dbu-planet-gravity">
+      <label>
+        <span>Gravidade anormal (bônus de 0 a 3)</span>
+        <input type="number" name="system.abnormalGravity" value="{{system.abnormalGravity}}" min="0" max="3" step="1" required>
+      </label>
+      {{#if editable}}<button type="button" data-planet-action="roll-gravity">Rolar bônus (1d6 ÷ 2)</button>{{/if}}
+    </div>
+    <div class="dbu-planet-grid">
+      {{#each factors}}
+        <label class="dbu-planet-factor">
+          <input type="checkbox" name="system.{{key}}" {{checked checked}}>
+          <span>{{label}}<small>{{description}}</small></span>
+        </label>
+      {{/each}}
+    </div>
+    <label>
+      <span>Fatores personalizados e seus efeitos</span>
+      <textarea name="system.customFactors" rows="2">{{system.customFactors}}</textarea>
+    </label>
+  </section>
+
+  <section class="dbu-planet-section">
+    <h2>História e habitantes</h2>
+    <div class="dbu-planet-grid">
+      <label><span>Espécies dominantes</span><textarea name="system.species" rows="2">{{system.species}}</textarea></label>
+      <label><span>Sociedades e culturas</span><textarea name="system.societies" rows="2">{{system.societies}}</textarea></label>
+      <label><span>Locais importantes</span><textarea name="system.locations" rows="2">{{system.locations}}</textarea></label>
+      <label><span>Figuras importantes</span><textarea name="system.figures" rows="2">{{system.figures}}</textarea></label>
+    </div>
+    <label><span>Notas</span><textarea name="system.notes" rows="3">{{system.notes}}</textarea></label>
+    <a href="https://dbu-rpg.com/planets/" target="_blank" rel="noopener">Regra de criação de planetas</a>
+  </section>
+</form>

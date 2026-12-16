@@ -8,7 +8,8 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
   globalThis.ActorSheet=class{ activateListeners() {} }; globalThis.ItemSheet=class{};
   let selectedAbility;
   globalThis.Dialog=class{ static async prompt() { return selectedAbility; } };
-  globalThis.Actors={unregisterSheet(){},registerSheet(){}};
+  const actorSheets = [];
+  globalThis.Actors={unregisterSheet(){},registerSheet(_, sheet, options){actorSheets.push({ sheet, options });}};
   globalThis.Items={unregisterSheet(){},registerSheet(){}};
   globalThis.Handlebars={registerHelper(){}};
   class TestField { constructor(definition) { this.definition = definition; } }
@@ -62,6 +63,10 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.equal(actor._getEquipmentCombatPenalty(), 4);
   });
   assert.equal(typeof CONFIG.Actor.dataModels.character.defineSchema,'function');
+  const planetSheet = actorSheets.find(({ options }) => options.types.includes('planet'));
+  assert.equal(planetSheet?.options.makeDefault, true);
+  assert.equal(planetSheet?.sheet.name, 'DBUPlanetSheet');
+  assert.equal(CONFIG.Actor.dataModels.planet.defineSchema().size.definition.min, 1);
   assert.equal(typeof game.dbu.exportRulesBackup,'function');
   assert.ok(settings.has('DBU-MRR-OLD.rules093Migration'));
   assert.ok(hooks.has('ready'));

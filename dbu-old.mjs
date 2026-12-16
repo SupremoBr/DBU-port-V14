@@ -17,6 +17,7 @@ import { DBUItem } from "./module/documents/item.mjs";
 import { DBUCombat } from "./module/documents/combat.mjs";
 
 // TypeDataModels
+import DBUPlanetData from "./module/data-models/planet.mjs";
 import DBUCharacterData from "./module/data-models/character.mjs";
 import DBUTechniqueData from "./module/data-models/items/technique.mjs";
 import DBUAuraData from "./module/data-models/items/aura.mjs";
@@ -27,6 +28,7 @@ import DBUTransformationData from "./module/data-models/items/transformation.mjs
 import DBUEquipmentData from "./module/data-models/items/equipment.mjs";
 
 // Sheet classes
+import { DBUPlanetSheet } from "./module/sheets/planet-sheet.mjs";
 import { DBUCharacterSheet } from "./module/sheets/character-sheet.mjs";
 import { DBUItemSheet } from "./module/sheets/item-sheet.mjs";
 
@@ -137,7 +139,8 @@ Hooks.once("init", async () => {
   // Register TypeDataModels
   CONFIG.Actor.dataModels = {
     character: DBUCharacterData,
-    battleJacket: DBUBattleJacketData
+    battleJacket: DBUBattleJacketData,
+    planet: DBUPlanetData
   };
   CONFIG.Item.dataModels = {
     technique: DBUTechniqueData,
@@ -149,7 +152,7 @@ Hooks.once("init", async () => {
     equipment: DBUEquipmentData
   };
 
-  registerSystemSheets(DBUCharacterSheet, DBUBattleJacketSheet, DBUItemSheet);
+  registerSystemSheets(DBUCharacterSheet, DBUBattleJacketSheet, DBUItemSheet, DBUPlanetSheet);
 
   // Preload Handlebars templates
   await preloadHandlebarsTemplates();
