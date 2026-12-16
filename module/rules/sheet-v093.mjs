@@ -1,4 +1,4 @@
-import { chaosDieView093, promptChaosDieExtra093, rollChaosDie093, spendChanneledChaos093 } from "./chaos-die-v093.mjs";
+import { chaosDieView093 } from "./chaos-die-v093.mjs";
 import { bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
@@ -239,17 +239,6 @@ export function installRulesSheet093(Sheet) {
     });
     html.on('click', '[data-dbu-adaptation]', event => adjustAdaptation093(this.actor, Number(event.currentTarget.dataset.dbuAdaptation)));
     html.on('click', '[data-dbu-uncanny]', () => editUncannyTraits093(this.actor));
-    html.on('click', '[data-rules093-chaos-die]', async event => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try {
-        const mode = button.dataset.rules093ChaosDie;
-        if (mode === 'extra') await promptChaosDieExtra093(this.actor);
-        else if (mode === 'spend') {
-          if (!await spendChanneledChaos093(this.actor)) warn('Não há um stack disponível para gastar.');
-        } else if (!(await rollChaosDie093(this.actor, undefined, mode))) warn('Esta rolagem de Chaos Die não está disponível.');
-      } finally { button.disabled = false; }
-    });
     html.on('click', '[data-rules093-pressure]', async event => {
       const button = event.currentTarget;
       button.disabled = true;

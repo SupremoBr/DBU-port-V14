@@ -127,6 +127,9 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   if (!spendUses.length) return null;
   return {
     dieActive, spendUses,
+    canControl: Boolean(canResolve(actor)),
+    controlOwner: participating ? resolutionOwner(actor)?.name : undefined,
+    participating,
     result: dieActive ? state?.die : undefined,
     effect: dieActive ? chaosEffect(system, state?.die)?.label : undefined,
     channeledChaos: participating ? channeledChaosCount(encounter) : 0,
@@ -150,7 +153,11 @@ export async function promptChaosDieExtra093(actor, combat = globalThis.game?.co
     source = await Dialog.wait({
       title: 'Chaos Die · Rolagem extra',
       content: '<p>Escolha o efeito que permitiu esta rolagem.</p>',
-      buttons: Object.fromEntries(available.map(id => [id, { label: extraSources[id], callback: () => id }]))
+      buttons: {
+        ...Object.fromEntries(available.map(id => [id, { label: extraSources[id], callback: () => id }])),
+        cancel: { label: 'Cancelar', callback: () => null }
+      },
+      close: () => null
     }, { classes: ['dbua-system-dialog'] });
   } catch {
     return false;

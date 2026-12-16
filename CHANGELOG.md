@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.118] — Painel de Chaos Die
+
+- Traits exibe o resultado, o efeito, o saldo e os usos de Channeled Chaos. Os controles de rolagem e gasto ficam no HUD em Recursos, com indicação de disponibilidade.
+
 ## [1.0.12-rules093-alpha.117] — Combat Blueprint
 
 - Bio-Androids com Combat Blueprint podem reduzir a categoria do dano, adicionar uma Energy Charge ou ignorar Diminishing Defense nas janelas de combate, conforme a opção de Artificial Warrior e o gasto de Adaptation Points. Pursuit of Perfection ganha um ponto no início de cada rodada.

@@ -95,14 +95,15 @@ export function hudRacialResources(actor) {
     const source = CATALOGS_093.transformations[internalized ? "r093_chaotic_majin_internalized_chaos" : PURE_FORM_093]?.source;
     const counters = [`Channeled Chaos ${chaos.channeledChaos}`];
     if (chaos.dieActive) counters.unshift(chaos.result ? `D6 · ${chaos.result}` : "Sem resultado");
-    const rule = chaos.dieActive
-      ? [chaos.effect, "Role no início da rodada. O efeito dura até o fim dela. Rerrolagens e rolagens extras dependem dos efeitos disponíveis."].filter(Boolean).join(". ")
-      : "";
+    const status = !chaos.participating ? "Disponível durante um combate com este personagem."
+      : !chaos.canControl ? (chaos.controlOwner ? `Controles disponíveis para ${chaos.controlOwner}.` : "Controles disponíveis para o responsável pela rolagem.")
+      : chaos.dieActive && !chaos.canRoll ? "Chaos Die inicial já rolado nesta rodada." : "";
+    const rule = [chaos.effect, status, chaos.dieActive ? "O efeito dura até o fim da rodada." : ""].filter(Boolean).join(" · ");
     const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses);
-    if (chaos.dieActive) add("chaos", "Rolar", chaos.canRoll, () => rollChaosDie093(actor));
-    if (chaos.canReroll) add("reroll", "Rerrolar", true, () => rollChaosDie093(actor, game.combat, "reroll"));
-    if (chaos.extras.length) add("extra", "Rolagem extra", true, () => promptChaosDieExtra093(actor));
-    add("spend-chaos", "Gastar 1 Channeled Chaos", chaos.channeledChaos > 0, () => spendChanneledChaos093(actor));
+    if (chaos.dieActive) add("chaos", "Rolar", chaos.canControl && chaos.canRoll, () => rollChaosDie093(actor));
+    if (chaos.canReroll) add("reroll", "Rerrolar", chaos.canControl, () => rollChaosDie093(actor, game.combat, "reroll"));
+    if (chaos.extras.length) add("extra", "Rolagem extra", chaos.canControl, () => promptChaosDieExtra093(actor));
+    add("spend-chaos", "Registrar gasto manual · 1 stack", chaos.canControl && chaos.channeledChaos > 0, () => spendChanneledChaos093(actor));
   }
   return groups;
 }
