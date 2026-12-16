@@ -1305,6 +1305,10 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), true);
     assert.match(messages.at(-1).content, /Internalized Chaos · 4 → 4/);
     assert.equal(await rollChaosDie093(actor, combat, 'reroll'), false);
+    assert.deepEqual(chaosDieView093(actor, combat).rollHistory.map(row => [row.source, row.result, row.active]), [
+      ['Início da rodada', 4, false], ['Healing Surge', 4, false], ['Controlled Chaos · Power', 4, true]
+    ]);
+    assert.equal(chaosDieView093(actor, combat).rollHistory.at(-1).faceLabel, 'D6 4 → 4');
     assert.deepEqual(events.map(({ id, face, previousFace, rollNumber, mode }) => [id, face, previousFace, rollNumber, mode]), [
       ['chaosDie:4', 4, undefined, 1, 'opening'], ['chaosDie:4', 4, 6, 2, 'healing'],
       ['chaosDie:4', 4, 4, 3, 'power'], ['chaosDie:4', 4, 4, 4, 'reroll']
@@ -1325,6 +1329,7 @@ test('Chaos Die keeps independent opening, extra and reroll limits with round ex
     assert.deepEqual(stillActive, { fo: 3, ma: 3 });
     combat.round++;
     combat.turn = 0;
+    assert.deepEqual(chaosDieView093(actor, combat).rollHistory, []);
     combat.combatant = other;
     const expired = {};
     addChaosDieBonuses093(expired, actor, 3, 2, combat);
@@ -1601,6 +1606,10 @@ test('Chaos Die extras record a manual D6 result and enforce the selected source
     assert.equal(chaosDieView093(actor).result, 3);
     assert.equal(chaosDieView093(actor).channeledChaos, 1);
     assert.doesNotMatch(messages[1].content, /Resultado manual/);
+    assert.deepEqual(chaosDieView093(actor).rollHistory.map(row => [row.faceLabel, row.manual, row.active, row.effect]), [
+      ['D6 6', true, false, 'Combat Rolls e Soak +2'],
+      ['D6 3', false, true, 'Surgency +4']
+    ]);
   } finally {
     Object.assign(game, { combat: old.combat, user: old.user, users: old.users });
     globalThis.ChatMessage = old.chat;
@@ -1642,6 +1651,10 @@ test('Channeled Chaos applies the chosen start-of-round effects and adjusts a re
     assert.equal(chaosDieView093(actor).result, 5);
     assert.equal(chaosDieView093(actor).channeledChaos, 0);
     assert.match(messages.at(-1).content, /Chaos Die 4 → 5/);
+    const [adjusted] = chaosDieView093(actor).rollHistory;
+    assert.equal(adjusted.faceLabel, 'D6 4 → 5');
+    assert.equal(adjusted.effect, 'Modificadores de Agility e Tenacity +2');
+    assert.equal(adjusted.active, true);
     const bonuses = {};
     addChaosDieBonuses093(bonuses, actor, 2, 1);
     assert.deepEqual(bonuses, { ag: 2, te: 2 });
@@ -1658,5 +1671,60 @@ test('Channeled Chaos applies the chosen start-of-round effects and adjusts a re
     globalThis.ChatMessage = old.chat;
     globalThis.Roll = old.roll;
     DialogStub.wait = old.wait;
+  }
+});
+
+test('Chaos Die controls target a die in the current round from the resource panel', async () => {
+  const { addChaosDieBonuses093, chaosDieView093, rollChaosDie093, useChanneledChaos093 } =
+    await import('../module/rules/chaos-die-v093.mjs');
+  const { hudRacialResources } = await import('../module/automation/scripts/hud-racial-resources.js');
+  const { hudV2Panel } = await import('../module/automation/scripts/hud-v2-menu.js');
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'majin', tier: 2, baseTier: 1,
+    racialTraits: ['r093_chaotic_majin_absolute_chaos'],
+    transformations: [{ catalogKey: 'r093_chaotic_majin_internalized_chaos', active: true }],
+    rules093State: { chaosDie: { combatId: 'chaos-dice', channeledChaos: 2 } }
+  });
+  actor.isOwner = true;
+  const owner = { id: 'owner', active: true };
+  actor.testUserPermission = user => user === owner;
+  const combat = { id: 'chaos-dice', round: 1, turn: 0, combatants: [{ actor }] };
+  const old = { user: game.user, users: game.users, combat: game.combat, chat: globalThis.ChatMessage, roll: globalThis.Roll };
+  const dice = [1, 4, 5];
+  try {
+    Object.assign(game, { user: owner, users: [owner], combat });
+    globalThis.ChatMessage = { getSpeaker: () => ({}), create: async () => {} };
+    globalThis.Roll = class {
+      async evaluate() { this.total = dice.shift(); return this; }
+      async toMessage() {}
+    };
+    assert.equal(await rollChaosDie093(actor), true);
+    assert.equal(await rollChaosDie093(actor, combat, 'other'), true);
+    const [first, second] = chaosDieView093(actor).rollHistory;
+    assert.deepEqual([first.effect, second.effect], ['Defense Value e Soak −1', 'Modificadores de Force e Magic +2']);
+    const panel = hudV2Panel({ tab: 'resources', actor });
+    assert.match(panel, /Dado 1 · D6 1[^]*data-hud-id="chaos-roll-1-adjustUp"/);
+    assert.match(panel, /Dado 2 · D6 4[^]*data-hud-id="chaos-roll-2-reroll"/);
+    const control = hudRacialResources(actor).flatMap(group => group.controls)
+      .find(entry => entry.id === 'chaos-roll-1-adjustUp');
+    assert.equal(await control.run(), true);
+    assert.equal(await useChanneledChaos093(actor, 'adjustUp', combat, first.id), false);
+    assert.equal(chaosDieView093(actor).result, 4);
+    assert.equal(await useChanneledChaos093(actor, 'reroll', combat, first.id), true);
+    assert.equal(await useChanneledChaos093(actor, 'reroll', combat, second.id), false);
+    const view = chaosDieView093(actor);
+    assert.deepEqual(view.rollHistory.map(row => [row.faceLabel, row.active]), [
+      ['D6 1 → 2 → 5', false], ['D6 4', true]
+    ]);
+    const bonuses = {};
+    addChaosDieBonuses093(bonuses, actor, 2, 1);
+    assert.deepEqual(bonuses, { fo: 2, ma: 2 });
+    combat.round++;
+    assert.deepEqual(chaosDieView093(actor).rollHistory, []);
+    assert.equal(await useChanneledChaos093(actor, 'adjustUp', combat, first.id), false);
+  } finally {
+    Object.assign(game, { user: old.user, users: old.users, combat: old.combat });
+    globalThis.ChatMessage = old.chat;
+    globalThis.Roll = old.roll;
   }
 });

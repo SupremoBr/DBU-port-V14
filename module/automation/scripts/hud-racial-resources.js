@@ -13,10 +13,10 @@ export function hudRacialResources(actor) {
   const view = racialResourceView093(actor);
   const groups = [];
 
-  function group(id, name, counters, rule, source, spendUses = []) {
+  function group(id, name, counters, rule, source, spendUses = [], rollHistory = []) {
     const controls = [];
-    groups.push({ id, name, counters, rule, source, controls, spendUses });
-    return (key, label, enabled, run) => controls.push({ id: key, label, enabled, run });
+    groups.push({ id, name, counters, rule, source, controls, spendUses, rollHistory });
+    return (key, label, enabled, run, rollId, title) => controls.push({ id: key, label, enabled, run, rollId, title });
   }
 
   function tracker(add, key, label, count, max = Infinity) {
@@ -99,14 +99,19 @@ export function hudRacialResources(actor) {
       : !chaos.canControl ? (chaos.controlOwner ? `Controles disponíveis para ${chaos.controlOwner}.` : "Controles disponíveis para o responsável pela rolagem.")
       : chaos.dieActive && !chaos.canRoll ? "Chaos Die inicial já rolado nesta rodada." : "";
     const rule = [chaos.effect, status, chaos.dieActive ? "O efeito dura até o fim da rodada." : ""].filter(Boolean).join(" · ");
-    const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses);
+    const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses, chaos.rollHistory);
     if (chaos.dieActive) add("chaos", "Rolar", chaos.canControl && chaos.canRoll, () => rollChaosDie093(actor));
-    if (chaos.canReroll) add("reroll", "Rerrolar", chaos.canControl, () => rollChaosDie093(actor, game.combat, "reroll"));
     if (chaos.extras.length) add("extra", "Rolagem extra", chaos.canControl, () => promptChaosDieExtra093(actor));
     for (const use of chaos.spendUses) {
       for (const action of use.actions || []) {
-        const label = use.id === "adjust" ? action.label : use.name + " · " + use.cost;
-        add("chaos-use-" + action.id, label, action.enabled, () => useChanneledChaos093(actor, action.id));
+        add("chaos-use-" + action.id, use.name + " · " + use.cost, action.enabled,
+          () => useChanneledChaos093(actor, action.id));
+      }
+    }
+    for (const roll of chaos.rollHistory) {
+      for (const action of roll.actions) {
+        add(`chaos-roll-${roll.id}-${action.id}`, action.label, action.enabled,
+          () => useChanneledChaos093(actor, action.id, undefined, roll.id), roll.id, `${action.title} no dado ${roll.number}`);
       }
     }
     add("spend-chaos", "Registrar gasto manual · 1 stack", chaos.canControl && chaos.channeledChaos > 0, () => spendChanneledChaos093(actor));

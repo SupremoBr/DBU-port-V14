@@ -183,12 +183,31 @@
             <i class="fas fa-plus" aria-hidden="true"></i> Rolagem extra
           </button>
           {{/if}}
-          {{#if chaosDie093.hasReroll}}
-          <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-tracker="reroll" title="Internalized Chaos · uma vez por encontro, após ver o resultado" {{#unless chaosDie093.canControl}}disabled{{else}}{{#unless chaosDie093.canReroll}}disabled{{/unless}}{{/unless}}>
-            <i class="fas fa-redo-alt" aria-hidden="true"></i> Rerrolar
-          </button>
           {{/if}}
-          {{/if}}
+        </div>
+        {{/if}}
+        {{#if chaosDie093.rollHistory.length}}
+        <div class="dbua-chaos-history">
+          <strong>Rolagens desta rodada</strong>
+          <ul>
+            {{#each chaosDie093.rollHistory}}
+            <li{{#if active}} class="is-active"{{/if}}>
+              <div class="dbua-chaos-history-result">
+                <b>Dado {{number}} · {{faceLabel}}</b>
+                <small>{{source}}{{#if rerolled}} · Rerrolado{{/if}}{{#if manual}} · Manual{{/if}}</small>
+                {{#if active}}<span>Efeito ativo</span>{{/if}}
+              </div>
+              <div>{{effect}}</div>
+              {{#if @root.editable}}
+              <div class="dbua-resource-controls">
+                {{#each actions}}
+                <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-use="{{id}}" data-dbu-chaos-roll="{{../id}}" title="{{title}}" aria-label="{{title}} no dado {{../number}}" {{#unless enabled}}disabled{{/unless}}>{{label}}</button>
+                {{/each}}
+              </div>
+              {{/if}}
+            </li>
+            {{/each}}
+          </ul>
         </div>
         {{/if}}
         <details class="dbua-channeled-chaos-uses">

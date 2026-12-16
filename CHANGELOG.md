@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.123] — Chaos Die por dado
+
+- A ficha e o HUD mostram as rolagens numeradas da rodada, a origem e o efeito de cada dado. Os controles de ajuste e rerrolagem operam sobre o dado escolhido. O indicador de efeito ativo identifica o resultado em vigor.
+
 ## [1.0.12-rules093-alpha.122] — Gastos de Channeled Chaos
 
 - A ficha e o HUD permitem gastar 1 stack para ajustar o D6 em ±1. O bônus da rodada acompanha o resultado ajustado.

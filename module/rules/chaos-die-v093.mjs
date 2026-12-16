@@ -10,7 +10,7 @@ const path = 'system.rules093State.chaosDie';
 const initialEncounterState = {
   key: '', die: null, openingKey: '', rerolled: false, healingRound: null,
   powerRound: null, kiUsed: false, rollNumber: 0, channeledChaos: 0,
-  adjustedRoll: null, freeKiRound: '', extraDamageRound: ''
+  adjustedRoll: null, freeKiRound: '', extraDamageRound: '', rollHistory: []
 };
 const rolling = new Set();
 const prompted = new WeakMap();
@@ -77,6 +77,16 @@ function encounterState(actor, combat) {
 function currentResult(actor, combat) {
   const state = encounterState(actor, combat);
   return sameRound(state?.key, chaosRoundKey(combat)) ? state : null;
+}
+
+function roundRollHistory(system, state) {
+  if (Array.isArray(state?.rollHistory) && state.rollHistory.length) return state.rollHistory;
+  // Sheets updated mid-round can still display the last result saved by earlier versions.
+  const effect = chaosEffect(system, state?.die);
+  return effect ? [{
+    id: state.rollNumber ?? 0, rolled: state.die, result: state.die, effect: effect.label, source: 'Resultado da ficha',
+    adjusted: state.adjustedRoll != null && state.adjustedRoll === (state.rollNumber ?? 0)
+  }] : [];
 }
 
 function channeledChaosCount(state) {
@@ -155,33 +165,45 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   if (!spendUses.length) return null;
   const points = participating ? channeledChaosCount(encounter) : 0;
   const attackEffects = channeledChaosAttackEffects093(actor, combat);
-  const canAdjust = canControl && participating && dieActive && points > 0 && !!state?.die
-    && (state.adjustedRoll == null || state.adjustedRoll !== (state.rollNumber ?? 0));
   const canSpendAtStart = canControl && participating && !!activePureForm(system) && roundOpening(combat);
 
   for (const use of spendUses) {
-    if (use.id === 'adjust') {
-      use.actions = [
-        { id: 'adjustDown', label: 'Reduzir D6 em 1', enabled: canAdjust && state.die > 1 },
-        { id: 'adjustUp', label: 'Aumentar D6 em 1', enabled: canAdjust && state.die < 6 }
-      ];
-    } else if (Object.hasOwn(roundSpends, use.id)) {
+    if (Object.hasOwn(roundSpends, use.id)) {
       use.active = attackEffects[use.id];
       use.actions = [{ id: use.id, label: `Ativar · ${use.cost}`,
         enabled: canSpendAtStart && !use.active && points >= roundSpends[use.id].cost }];
     }
   }
+  const effect = dieActive ? chaosEffect(system, state?.die)?.label : undefined;
+  const history = participating ? roundRollHistory(system, state) : [];
+  const canReroll = participating && !!history.length && hasReroll && !encounter?.rerolled;
+  const canAdjust = canControl && dieActive && points > 0 && spendUses.some(use => use.id === 'adjust');
+  const rollHistory = history.map((entry, index) => {
+    const active = !!effect && index === history.length - 1;
+    const faces = [...(entry.previousFaces || []), entry.rolled];
+    if (entry.rolled !== entry.result) faces.push(entry.result);
+    return {
+      ...entry, active, number: index + 1,
+      faceLabel: `D6 ${faces.join(' → ')}`,
+      effect: active ? effect : entry.effect,
+      actions: [
+        { id: 'adjustDown', label: '−1', title: 'Reduzir o D6 em 1 · 1 stack', enabled: canAdjust && !entry.adjusted && entry.result > 1 },
+        { id: 'adjustUp', label: '+1', title: 'Aumentar o D6 em 1 · 1 stack', enabled: canAdjust && !entry.adjusted && entry.result < 6 },
+        ...(hasReroll ? [{ id: 'reroll', label: 'Rerrolar', title: 'Internalized Chaos · uma vez por encontro', enabled: canControl && canReroll }] : [])
+      ]
+    };
+  });
   return {
-    dieActive, spendUses,
+    dieActive, spendUses, rollHistory,
     canControl, hasReroll,
     canAdjustStacks: canControl && participating,
     controlOwner: participating ? resolutionOwner(actor)?.name : undefined,
     participating,
     result: dieActive ? state?.die : undefined,
-    effect: dieActive ? chaosEffect(system, state?.die)?.label : undefined,
+    effect,
     channeledChaos: points, attackEffects,
     canRoll: dieActive && participating && !sameRound(encounter?.openingKey ?? encounter?.key, key),
-    canReroll: participating && !!state && hasReroll && !encounter?.rerolled,
+    canReroll,
     extras: dieActive && participating ? Object.keys(extraSources).filter(source =>
       (source === 'healing' && activePureForm(system) && encounter?.healingRound !== combat.round)
       || (source === 'power' && mastery >= 2 && encounter?.powerRound !== combat.round)
@@ -191,15 +213,18 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   };
 }
 
-export async function useChanneledChaos093(actor, action, combat = globalThis.game?.combat) {
-  return applyChanneledChaosUses093(actor, [action], combat);
+export async function useChanneledChaos093(actor, action, combat = globalThis.game?.combat, rollId) {
+  if (action === 'reroll') return rollChaosDie093(actor, combat, action, { rollId });
+  return applyChanneledChaosUses093(actor, [action], combat, rollId);
 }
 
-async function applyChanneledChaosUses093(actor, requested, combat) {
+async function applyChanneledChaosUses093(actor, requested, combat, rollId) {
   if (!requested.length || rolling.has(actor.uuid)) return false;
   const view = chaosDieView093(actor, combat);
   const actions = [...new Set(requested)];
-  const enabled = view?.spendUses.flatMap(use => (use.actions || []).filter(button => button.enabled).map(button => button.id)) || [];
+  const selected = rollId == null ? view?.rollHistory.at(-1) : view?.rollHistory.find(row => row.id === rollId);
+  const enabled = [...(view?.spendUses.flatMap(use => use.actions || []) || []), ...(selected?.actions || [])]
+    .filter(button => button.enabled).map(button => button.id);
   if (!actions.every(action => enabled.includes(action))) return false;
   const roundEffects = actions.filter(action => Object.hasOwn(roundSpends, action)).map(action => roundSpends[action]);
   if (actions.length > 1 && actions.length !== roundEffects.length) return false;
@@ -212,10 +237,14 @@ async function applyChanneledChaosUses093(actor, requested, combat) {
     for (const effect of roundEffects) updates[`${path}.${effect.field}`] = chaosRoundKey(combat);
     description = `${roundEffects.map(effect => effect.label).join(' · ')} até o fim da rodada`;
   } else {
-    const result = view.result + (actions[0] === 'adjustUp' ? 1 : -1);
-    updates[`${path}.die`] = result;
-    updates[`${path}.adjustedRoll`] = encounterState(actor, combat)?.rollNumber ?? 0;
-    description = `Chaos Die ${view.result} → ${result} · ${chaosEffect(actor.system, result).label}`;
+    const result = selected.result + (actions[0] === 'adjustUp' ? 1 : -1);
+    const history = roundRollHistory(actor.system, currentResult(actor, combat));
+    const effect = chaosEffect(actor.system, result).label;
+    const index = selected.number - 1;
+    if (selected.active) updates[`${path}.die`] = result;
+    updates[`${path}.rollHistory`] = history.map((entry, position) =>
+      position === index ? { ...entry, result, effect, adjusted: true } : entry);
+    description = `Chaos Die ${selected.result} → ${result} · Dado ${selected.number} · ${effect}`;
   }
 
   const balance = view.channeledChaos - cost;
@@ -316,13 +345,15 @@ export async function spendChanneledChaos093(actor, combat = globalThis.game?.co
   return adjustChanneledChaos093(actor, -1, combat);
 }
 
-export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening', { face } = {}) {
+export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening', { face, rollId } = {}) {
   const manual = face !== undefined;
   if (manual && (!Object.hasOwn(extraSources, mode) || !Number.isInteger(face) || face < 1 || face > 6)) return false;
   const key = chaosRoundKey(combat);
   const available = () => {
     const view = chaosDieView093(actor, combat);
-    return mode === 'opening' ? view?.canRoll : mode === 'reroll' ? view?.canReroll : view?.extras.includes(mode);
+    if (mode === 'opening') return view?.canRoll;
+    if (mode === 'reroll') return view?.canReroll && (rollId == null || view.rollHistory.some(row => row.id === rollId));
+    return view?.extras.includes(mode);
   };
   if (!canResolve(actor) || !key || !available() || rolling.has(actor.uuid)) return false;
   rolling.add(actor.uuid);
@@ -332,10 +363,28 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     if (key !== chaosRoundKey(combat) || !available()) return false;
     const effect = chaosEffect(actor.system, result);
     if (!effect) return false;
-    const previous = currentResult(actor, combat)?.die;
+    const current = currentResult(actor, combat);
+    const history = [...roundRollHistory(actor.system, current)];
+    const rerollIndex = mode !== 'reroll' ? -1 : rollId == null
+      ? history.length - 1 : history.findIndex(row => row.id === rollId);
+    const rerolled = history[rerollIndex];
+    const previous = rerolled?.result ?? current?.die;
     const encounter = encounterState(actor, combat) ?? initialEncounterState;
     const rollNumber = (encounter?.rollNumber || 0) + 1;
-    const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: result, rollNumber };
+    const source = mode === 'opening' ? 'Início da rodada' : extraSources[mode];
+    const entry = { id: rollNumber, rolled: result, result, source, manual, effect: effect.label };
+    if (rerolled) {
+      const previousFaces = [...(rerolled.previousFaces || []), rerolled.rolled];
+      if (rerolled.rolled !== rerolled.result) previousFaces.push(rerolled.result);
+      history[rerollIndex] = { ...entry, id: rerolled.id, source: rerolled.source,
+        manual: false, previousFaces, rerolled: true };
+    } else {
+      history.push(entry);
+    }
+    const state = {
+      ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id,
+      die: history.at(-1).result, rollNumber, rollHistory: history
+    };
     const gainedChaos = result === 6;
     if (gainedChaos) state.channeledChaos = channeledChaosCount(encounter) + 1;
     if (mode === 'opening') state.openingKey = key;
@@ -346,7 +395,7 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     await actor.update({ [path]: state }, { dbuRacialPassives: [{
       id: `chaosDie:${result}`, face: result, previousFace: previous, rollNumber, mode, effect: effect.label
     }] });
-    const detail = mode === 'reroll' ? `Internalized Chaos · ${previous} → ${result}` : extraSources[mode];
+    const detail = mode === 'reroll' ? `Internalized Chaos · ${previous} → ${result} · Dado ${rerollIndex + 1}` : extraSources[mode];
     const escape = foundry.utils.escapeHTML;
     const message = {
       speaker: ChatMessage.getSpeaker({ actor }),
@@ -384,7 +433,9 @@ function combatActors(combat) {
 async function clearExpired(actor, combat, key) {
   const state = encounterState(actor, combat);
   if (state && canResolve(actor) && (!key || (state.key && !sameRound(state.key, key)))) {
-    await actor.update(key ? { [`${path}.key`]: '', [`${path}.die`]: null } : { [path]: null });
+    await actor.update(key ? {
+      [`${path}.key`]: '', [`${path}.die`]: null, [`${path}.rollHistory`]: []
+    } : { [path]: null });
   }
 }
 
