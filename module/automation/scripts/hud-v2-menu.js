@@ -193,6 +193,7 @@ function hudResourcesPanel(actor) {
               <strong>${esc(use.name)}</strong><span class="dbua-chaos-cost">${esc(use.cost)}</span>
               <small>${esc(use.source)} · ${esc(use.timing)}</small>
               <div>${esc(use.effect)}</div>
+              ${use.active ? '<strong>Ativo nesta rodada</strong>' : ""}
             </li>`).join("")}</ul>
           </div>` : ""}
         </div>

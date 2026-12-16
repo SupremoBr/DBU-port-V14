@@ -697,6 +697,7 @@ test('an automated attack publishes one card with the native roll and the defens
     let savedPage;
     let hasArea = false;
     let blueprintAggressor = false;
+    let wager = 0;
     const journal = { id: 'journal', ownership: { gm: 3, default: 0 }, getFlag: () => 'gm',
       async createEmbeddedDocuments(_type, [page]) {
         savedPage = page;
@@ -715,7 +716,7 @@ test('an automated attack publishes one card with the native roll and the defens
       assert.match(data.content, /<details class="dbu-attack-advanced"\s*>/);
       assert.match(data.content, /for="dbu-source"/);
       if (blueprintAggressor) assert.match(data.content, /Combat Blueprint · \+1 Energy Charge/);
-      return { index: 0, wager: 0, strikeBotch: 1, woundBotch: 1, hasArea,
+      return { index: 0, wager, strikeBotch: 1, woundBotch: 1, hasArea,
         ...(blueprintAggressor ? { blueprintAggressor, adaptStrike: 2 } : {}) };
     } };
     globalThis.ChatMessage = { getSpeaker: () => ({ actor: actor.id }), create: async (data, options) => {
@@ -778,6 +779,30 @@ test('an automated attack publishes one card with the native roll and the defens
     assert.equal(actor.system.rules093State.adaptation.points, 0);
     assert.equal(actor.system.rules093State.adaptation.blueprintUseRound, 'sheet:1');
     assert.match(messages[2].data.content, /Combat Blueprint \+1 EC/);
+
+    blueprintAggressor = false;
+    hasArea = false;
+    wager = 3;
+    const combatant = { actor, id: 'caster' };
+    game.combat = { id: 'chaos-attack', round: 1, turn: 0, combatant, combatants: [combatant] };
+    actor.system.race = 'majin';
+    actor.system.kiPool.value = 3;
+    actor.system.rules093State = { chaosDie: { combatId: 'chaos-attack', freeKiRound: 'chaos-attack:1', extraDamageRound: 'chaos-attack:1' } };
+    actor.sheet._trackerSourceGroups = [{ label: 'Attack Refs', sources: [{
+      key: 'ref_0', name: 'Chaos Strike', foundation: 'Physical', profile: 'Simple',
+      strikeFormula: '1d10+10', woundFormula: '1d10+10', kiCost: 7, damageAttribute: 6
+    }] }];
+    const boosted = await attack({ attackerToken, targets: [target], __dbuaActionValidated: true });
+    assert.equal(boosted.kiCost, 0);
+    assert.equal(boosted.wager, 3);
+    assert.match(boosted.woundBaseFormula, /1d10\+10\+\(6\)\+3/);
+    assert.match(messages[3].data.content, /Channeled Chaos · atributo de dano extra/);
+
+    game.combat.round++;
+    actor.system.kiPool.value = 30;
+    const expired = await attack({ attackerToken, targets: [target], __dbuaActionValidated: true });
+    assert.equal(expired.kiCost, 7);
+    assert.match(expired.woundBaseFormula, /1d10\+10\+3/);
   } finally {
     const { randomID, ...globals } = saved;
     Object.assign(globalThis, globals);
@@ -1578,6 +1603,58 @@ test('Chaos Die extras record a manual D6 result and enforce the selected source
     assert.doesNotMatch(messages[1].content, /Resultado manual/);
   } finally {
     Object.assign(game, { combat: old.combat, user: old.user, users: old.users });
+    globalThis.ChatMessage = old.chat;
+    globalThis.Roll = old.roll;
+    DialogStub.wait = old.wait;
+  }
+});
+
+test('Channeled Chaos applies the chosen start-of-round effects and adjusts a result only once', async () => {
+  const { addChaosDieBonuses093, chaosDieView093, channeledChaosAttackEffects093, useChanneledChaos093,
+    updateChaosDieRound093 } = await import('../module/rules/chaos-die-v093.mjs');
+  const owner = { id: 'owner', active: true };
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'majin', tier: 2,
+    transformations: [{ catalogKey: 'r093_pure_form_pure_form', active: true }],
+    rules093State: { chaosDie: { combatId: 'chaos-spend', channeledChaos: 6 } }
+  });
+  actor.isOwner = true;
+  actor.testUserPermission = user => user === owner;
+  const combat = { id: 'chaos-spend', round: 1, turn: 0, combatants: [{ actor }] };
+  const old = { user: game.user, users: game.users, combat: game.combat, chat: globalThis.ChatMessage,
+    wait: DialogStub.wait, roll: globalThis.Roll };
+  const messages = [];
+  try {
+    Object.assign(game, { user: owner, users: [owner], combat });
+    globalThis.ChatMessage = { getSpeaker: () => ({}), create: async data => messages.push(data) };
+    globalThis.Roll = class {
+      async evaluate() { this.total = 4; return this; }
+      async toMessage(data) { messages.push(data); }
+    };
+    DialogStub.wait = async ({ content, buttons }) => {
+      assert.match(content, /Aplicar os dois efeitos · 5 stacks/);
+      return buttons.roll.callback({ find: () => ({ val: () => 'freeKi,extraDamage' }) });
+    };
+    await updateChaosDieRound093(combat);
+    assert.deepEqual(channeledChaosAttackEffects093(actor), { freeKi: true, extraDamage: true });
+    assert.equal(chaosDieView093(actor).channeledChaos, 1);
+    assert.equal(await useChanneledChaos093(actor, 'adjustUp'), true);
+    assert.equal(chaosDieView093(actor).result, 5);
+    assert.equal(chaosDieView093(actor).channeledChaos, 0);
+    assert.match(messages.at(-1).content, /Chaos Die 4 → 5/);
+    const bonuses = {};
+    addChaosDieBonuses093(bonuses, actor, 2, 1);
+    assert.deepEqual(bonuses, { ag: 2, te: 2 });
+
+    actor.system.rules093State.chaosDie.channeledChaos = 6;
+    assert.equal(await useChanneledChaos093(actor, 'adjustUp'), false);
+    assert.equal(await useChanneledChaos093(actor, 'freeKi'), false);
+    combat.round++;
+    combat.turn = 1;
+    assert.deepEqual(channeledChaosAttackEffects093(actor), { freeKi: false, extraDamage: false });
+    assert.equal(await useChanneledChaos093(actor, 'extraDamage'), false);
+  } finally {
+    Object.assign(game, { user: old.user, users: old.users, combat: old.combat });
     globalThis.ChatMessage = old.chat;
     globalThis.Roll = old.roll;
     DialogStub.wait = old.wait;

@@ -1,3 +1,4 @@
+import { channeledChaosAttackEffects093 } from "../../rules/chaos-die-v093.mjs";
 import { homingRanks093 } from "../../automation/scripts/combat/homing.js";
 import { transformationEntryAspects } from "../../rules/transformation-aspects-v093.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
@@ -288,7 +289,7 @@ export const combatTrackerMethods = {
    * auto-deducts Ki (cost + wager), and whispers the remaining KP to the GM
    * and the actor's owner. Reveal logic lives in dbu-old.mjs (renderChatMessage).
    */
-  async _onRollTrackerAttack(event, { prepareOnly = false, focusCharge = 0 } = {}) {
+  async _onRollTrackerAttack(event, { prepareOnly = false, focusCharge = 0, chaosEffects } = {}) {
     event.preventDefault();
     const btn = event.currentTarget;
     const roundNum = Number(btn.dataset.round);
@@ -401,7 +402,9 @@ export const combatTrackerMethods = {
     const strikeFormulaRaw = dimOffensePen > 0
       ? `${strikeFormulaBase}-${dimOffensePen}`
       : strikeFormulaBase;
-    const woundFormulaBase = sd.woundFormula || "1d10";
+    const chaos = chaosEffects ?? channeledChaosAttackEffects093(this.actor);
+    const extraDamageAttribute = chaos.extraDamage ? Number(sd.damageAttribute) || 0 : 0;
+    const woundFormulaBase = (sd.woundFormula || "1d10") + (extraDamageAttribute ? `+(${extraDamageAttribute})` : "");
     // Impaling Horns (bestial trait): +2(T) Wound on Physical attacks with Charging Assault
     const chargingBonus = action.charging
       ? (Number(this.actor.system._bestialChargingWoundBonus) || 0) : 0;
@@ -494,7 +497,7 @@ export const combatTrackerMethods = {
     const woundTag = woundCritRoll ? ` ${critTag(woundCritRoll)}` : (woundBotch ? ` ${botchTag()}` : "");
 
     const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-    const kiCost = (sd.kiCost || 0) + (action.dbuCalledShot ? 2 * sysTier : 0);
+    const kiCost = chaos.freeKi ? 0 : (sd.kiCost || 0) + (action.dbuCalledShot ? 2 * sysTier : 0);
 
     // ---- HIDDEN content: EVERYTHING except the attack name is masked —
     // profile/foundation, damage category, EC, cost, wager, buffs, CTs

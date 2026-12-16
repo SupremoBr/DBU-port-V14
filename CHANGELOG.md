@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.122] — Gastos de Channeled Chaos
+
+- A ficha e o HUD permitem gastar 1 stack para ajustar o D6 em ±1. O bônus da rodada acompanha o resultado ajustado.
+- Pure Form pode gastar 2 stacks para zerar o custo de Ki dos ataques ou 3 para somar o Damage Attribute mais uma vez. As escolhas aparecem no início da rodada e os efeitos expiram no fim dela.
+
 ## [1.0.12-rules093-alpha.121] — Rolagem extra de Chaos Die
 
 - O card da ficha abre a janela de rolagem extra, que permite escolher a origem e rolar o D6 ou registrar uma face de 1 a 6. O chat identifica resultados registrados manualmente.

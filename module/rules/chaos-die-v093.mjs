@@ -9,10 +9,23 @@ const IMMEMORIAL_CHAOS_093 = 'r093_immemorial_chaos_immemorial_chaos';
 const path = 'system.rules093State.chaosDie';
 const initialEncounterState = {
   key: '', die: null, openingKey: '', rerolled: false, healingRound: null,
-  powerRound: null, kiUsed: false, rollNumber: 0, channeledChaos: 0
+  powerRound: null, kiUsed: false, rollNumber: 0, channeledChaos: 0,
+  adjustedRoll: null, freeKiRound: '', extraDamageRound: ''
 };
 const rolling = new Set();
 const prompted = new WeakMap();
+const roundSpends = {
+  freeKi: { label: 'Ataques sem custo de Ki', cost: 2, field: 'freeKiRound' },
+  extraDamage: { label: 'Atributo de dano extra', cost: 3, field: 'extraDamageRound' }
+};
+
+function roundOpening(combat) {
+  if (!chaosRoundKey(combat) || (combat.turn ?? 0) > 0) return false;
+  return [...combatActors(combat)].every(actor => {
+    const round = actor.system?.combatTabState?.rounds?.at(-1);
+    return round?.roundNumber !== combat.round || !round.actions?.some(action => !action?.dbuOutsideCombat);
+  });
+}
 
 function chaosRoundKey(combat) {
   return combat?.active !== false && combat?.round > 0 ? `${combat.id}:${combat.round}` : '';
@@ -80,18 +93,18 @@ function channeledChaosUses(system, combat) {
   if (pure || internalized || legendary) {
     const source = pure ? 'Pure Form · Unpredictable' : internalized ? 'Internalized Chaos · Unpredictable' : 'Sensation of Purity';
     uses.push({
-      source, name: 'Ajustar o Chaos Die', cost: '1 stack',
+      source, id: 'adjust', name: 'Ajustar o Chaos Die', cost: '1 stack',
       timing: 'Após ver o resultado do Chaos Die',
       effect: 'Aumente ou reduza o resultado em 1.'
     });
   }
   if (pure) {
     uses.push({
-      source: 'Pure Form · Unpredictable', name: 'Ataques sem custo de Ki', cost: '2 stacks',
+      source: 'Pure Form · Unpredictable', id: 'freeKi', name: 'Ataques sem custo de Ki', cost: '2 stacks',
       timing: 'No início da rodada',
       effect: 'Reduza a 0 o custo de Ki das suas manobras de ataque até o fim da rodada.'
     }, {
-      source: 'Pure Form · Unpredictable', name: 'Atributo de dano extra', cost: '3 stacks',
+      source: 'Pure Form · Unpredictable', id: 'extraDamage', name: 'Atributo de dano extra', cost: '3 stacks',
       timing: 'No início da rodada',
       effect: 'Aplique seu Damage Attribute uma vez a mais em todas as suas manobras de ataque até o fim da rodada.'
     });
@@ -118,6 +131,15 @@ function channeledChaosUses(system, combat) {
   return uses;
 }
 
+export function channeledChaosAttackEffects093(actor, combat = globalThis.game?.combat) {
+  const state = encounterState(actor, combat);
+  const key = chaosRoundKey(combat);
+  return {
+    freeKi: sameRound(state?.freeKiRound, key),
+    extraDamage: sameRound(state?.extraDamageRound, key)
+  };
+}
+
 export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   const { system } = actor;
   if (!uses093(system) || system.race !== 'majin') return null;
@@ -131,6 +153,24 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   const hasReroll = !!activeInternalizedChaos(system);
   const spendUses = channeledChaosUses(system, participating ? combat : null);
   if (!spendUses.length) return null;
+  const points = participating ? channeledChaosCount(encounter) : 0;
+  const attackEffects = channeledChaosAttackEffects093(actor, combat);
+  const canAdjust = canControl && participating && dieActive && points > 0 && !!state?.die
+    && (state.adjustedRoll == null || state.adjustedRoll !== (state.rollNumber ?? 0));
+  const canSpendAtStart = canControl && participating && !!activePureForm(system) && roundOpening(combat);
+
+  for (const use of spendUses) {
+    if (use.id === 'adjust') {
+      use.actions = [
+        { id: 'adjustDown', label: 'Reduzir D6 em 1', enabled: canAdjust && state.die > 1 },
+        { id: 'adjustUp', label: 'Aumentar D6 em 1', enabled: canAdjust && state.die < 6 }
+      ];
+    } else if (Object.hasOwn(roundSpends, use.id)) {
+      use.active = attackEffects[use.id];
+      use.actions = [{ id: use.id, label: `Ativar · ${use.cost}`,
+        enabled: canSpendAtStart && !use.active && points >= roundSpends[use.id].cost }];
+    }
+  }
   return {
     dieActive, spendUses,
     canControl, hasReroll,
@@ -139,7 +179,7 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
     participating,
     result: dieActive ? state?.die : undefined,
     effect: dieActive ? chaosEffect(system, state?.die)?.label : undefined,
-    channeledChaos: participating ? channeledChaosCount(encounter) : 0,
+    channeledChaos: points, attackEffects,
     canRoll: dieActive && participating && !sameRound(encounter?.openingKey ?? encounter?.key, key),
     canReroll: participating && !!state && hasReroll && !encounter?.rerolled,
     extras: dieActive && participating ? Object.keys(extraSources).filter(source =>
@@ -149,6 +189,54 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
       || source === 'other'
     ) : []
   };
+}
+
+export async function useChanneledChaos093(actor, action, combat = globalThis.game?.combat) {
+  return applyChanneledChaosUses093(actor, [action], combat);
+}
+
+async function applyChanneledChaosUses093(actor, requested, combat) {
+  if (!requested.length || rolling.has(actor.uuid)) return false;
+  const view = chaosDieView093(actor, combat);
+  const actions = [...new Set(requested)];
+  const enabled = view?.spendUses.flatMap(use => (use.actions || []).filter(button => button.enabled).map(button => button.id)) || [];
+  if (!actions.every(action => enabled.includes(action))) return false;
+  const roundEffects = actions.filter(action => Object.hasOwn(roundSpends, action)).map(action => roundSpends[action]);
+  if (actions.length > 1 && actions.length !== roundEffects.length) return false;
+  const cost = roundEffects.length ? roundEffects.reduce((sum, effect) => sum + effect.cost, 0) : 1;
+  if (cost > view.channeledChaos) return false;
+
+  const updates = {};
+  let description;
+  if (roundEffects.length) {
+    for (const effect of roundEffects) updates[`${path}.${effect.field}`] = chaosRoundKey(combat);
+    description = `${roundEffects.map(effect => effect.label).join(' · ')} até o fim da rodada`;
+  } else {
+    const result = view.result + (actions[0] === 'adjustUp' ? 1 : -1);
+    updates[`${path}.die`] = result;
+    updates[`${path}.adjustedRoll`] = encounterState(actor, combat)?.rollNumber ?? 0;
+    description = `Chaos Die ${view.result} → ${result} · ${chaosEffect(actor.system, result).label}`;
+  }
+
+  const balance = view.channeledChaos - cost;
+  rolling.add(actor.uuid);
+  try {
+    await actor.update({ ...updates, [`${path}.channeledChaos`]: balance });
+    const escape = foundry.utils.escapeHTML;
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<article class="dbu-attack-roll">
+        <h3 class="dbu-attack-title"><span class="dbu-card-title-text">${escape(actor.name || '')} — Channeled Chaos</span></h3>
+        <div class="dbu-card-body">
+          <div class="dbu-attack-buffs"><strong>${escape(description)}</strong></div>
+          <div class="dbu-attack-buffs">−${cost} Channeled Chaos · Saldo ${balance}</div>
+        </div>
+      </article>`
+    });
+    return true;
+  } finally {
+    rolling.delete(actor.uuid);
+  }
 }
 
 export async function promptChaosDieExtra093(actor, combat = globalThis.game?.combat) {
@@ -304,6 +392,42 @@ export async function clearChaosDieEncounter093(combat) {
   await Promise.all(Array.from(combatActors(combat), actor => clearExpired(actor, combat, '')));
 }
 
+async function askChaosRoundStart(actor, combat, view) {
+  const title = `${actor.name} — Chaos Die`;
+  const choices = view.spendUses.filter(use => Object.hasOwn(roundSpends, use.id) && use.actions?.[0]?.enabled);
+  if (!choices.length) {
+    return Dialog.confirm({
+      title, content: '<p>Role 1d6 para aplicar o efeito até o fim desta rodada.</p>', defaultYes: true
+    }, { classes: ['dbua-system-dialog'] });
+  }
+
+  const key = chaosRoundKey(combat);
+  const actions = await Dialog.wait({
+    title,
+    content: `<p>Role 1d6 e escolha se quer gastar Channeled Chaos no início da rodada. Saldo ${view.channeledChaos}.</p>
+      <div class="dbua-dialog-field">
+        <label for="dbu-chaos-round-spend">Usar Channeled Chaos</label>
+        <select id="dbu-chaos-round-spend">
+          <option value="">Só rolar o dado</option>
+          ${choices.map(use => `<option value="${use.id}">${use.name} · ${use.cost}</option>`).join('')}
+          ${choices.length === 2 && view.channeledChaos >= 5 ? '<option value="freeKi,extraDamage">Aplicar os dois efeitos · 5 stacks</option>' : ''}
+        </select>
+      </div>`,
+    buttons: {
+      roll: { label: 'Confirmar e rolar', callback: html => String(html.find('#dbu-chaos-round-spend').val() || '').split(',').filter(Boolean) },
+      cancel: { label: 'Agora não', callback: () => null }
+    },
+    default: 'roll',
+    close: () => null
+  }, { width: 440, classes: ['dbua-system-dialog'] });
+  if (!actions || chaosRoundKey(combat) !== key) return false;
+  if (actions.length && (!actions.every(action => choices.some(use => use.id === action))
+      || !await applyChanneledChaosUses093(actor, actions, combat))) {
+    globalThis.ui?.notifications?.warn('Este uso de Channeled Chaos está indisponível.');
+  }
+  return true;
+}
+
 export async function updateChaosDieRound093(combat) {
   const key = chaosRoundKey(combat);
   if (!key) return combat.round > 0 ? undefined : clearChaosDieEncounter093(combat);
@@ -316,13 +440,11 @@ export async function updateChaosDieRound093(combat) {
   prompted.set(combat, { key, actors: asked });
   for (const actor of actors) {
     if (chaosRoundKey(combat) !== key) return;
-    if (!canResolve(actor) || !chaosDieView093(actor, combat)?.canRoll || asked.has(actor.uuid)) continue;
+    const view = chaosDieView093(actor, combat);
+    if (!view?.canControl || !view.canRoll || asked.has(actor.uuid)) continue;
     asked.add(actor.uuid);
-    const confirmed = await Dialog.confirm({
-      title: `${actor.name} — Chaos Die`,
-      content: '<p>Role 1d6 para aplicar o efeito até o fim desta rodada.</p>',
-      defaultYes: true
-    }, { classes: ['dbua-system-dialog'] });
-    if (confirmed && chaosRoundKey(combat) === key) await rollChaosDie093(actor, combat);
+    if (await askChaosRoundStart(actor, combat, view) && chaosRoundKey(combat) === key) {
+      await rollChaosDie093(actor, combat);
+    }
   }
 }

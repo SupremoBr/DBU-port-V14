@@ -1,3 +1,4 @@
+import { channeledChaosAttackEffects093 } from "../../rules/chaos-die-v093.mjs";
 import { adaptationView093, blueprintUsePath093, combatBlueprint093, hasUncannyMonster093, spendAdaptation093 } from "../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { homingRanks093 } from "./combat/homing.js";
@@ -830,7 +831,7 @@ for (const group of availableGroups) {
       initialSourceIndex = index;
     }
 
-    const cost = Number(source.kiCost || 0);
+    const cost = channeledChaosAttackEffects093(actor).freeKi ? 0 : Number(source.kiCost || 0);
     const markers = [gif ? "🎞" : "", visual ? "✨" : ""].filter(Boolean).join(" ");
 
     selectHTML += `
@@ -1396,7 +1397,8 @@ if (draining) {
 // fluxo original do DBU e o interceptor Ki + Capacity do módulo.
 // ============================================================
 
-const attackKiCost = Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
+const chaos = channeledChaosAttackEffects093(actor);
+const attackKiCost = chaos.freeKi ? 0 : Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
   + (uses093(actor.system) && effectiveCondition(actor.system, "drained")?.active ? 2 * tier : 0);
 const attackTotalCost = attackKiCost + Math.max(0, wager);
 if (uses093(actor.system)) {
@@ -1567,7 +1569,7 @@ try {
   nativeMessage = await sheet._onRollTrackerAttack({
     preventDefault() {},
     currentTarget: { dataset: { round: String(currentRound.roundNumber), actionIndex: String(actionIndex) } }
-  }, { prepareOnly: true, focusCharge: bonusCharges });
+  }, { prepareOnly: true, focusCharge: bonusCharges, chaosEffects: chaos });
 } catch (error) {
   console.error("DBU | _onRollTrackerAttack:", error);
   return ui.notifications.error("Erro executando a rolagem original do DBU.");
@@ -2084,6 +2086,8 @@ const metaChips = [
   (source.energyCharges || bonusCharges) ? `EC ${Number(source.energyCharges || 0) + bonusCharges}` : "",
   concentratedCharge ? "Concentrated Strike +1 EC" : "",
   blueprintCharge ? "Combat Blueprint +1 EC" : "",
+  chaos.freeKi ? "Channeled Chaos · custo 0 KP" : "",
+  chaos.extraDamage ? "Channeled Chaos · atributo de dano extra" : "",
   source.powerShot ? `Power Shot ${source.powerShot}` : "",
   areaEnabled ? `🎯 ${areaResolution?.areaData?.label || `${magnitudeLabel(chosenMagnitude)} ${chosenShape === "circle" ? "Sphere" : chosenShape === "cone" ? "Cone" : "Line"} AoE`} · ${areaMode === "auto" ? "AUTO" : areaMode === "auto-adjusted" ? "AUTO + AJUSTE" : "MANUAL"}` : "",
   selection.calledShot ? "Called Shot · " + dbuEsc(selection.calledLocation) : "",

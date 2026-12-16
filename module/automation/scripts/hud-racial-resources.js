@@ -1,7 +1,7 @@
 import { adaptationView093, adjustAdaptation093, hasUncannyMonster093 } from "../../rules/bio-android-v093.mjs";
 import { CATALOGS_093 } from "../../rules/catalogs-v093.mjs";
 import { battleBornCaps093 } from "../../rules/runtime-v093.mjs";
-import { chaosDieView093, rollChaosDie093, promptChaosDieExtra093, spendChanneledChaos093 } from "../../rules/chaos-die-v093.mjs";
+import { chaosDieView093, rollChaosDie093, promptChaosDieExtra093, spendChanneledChaos093, useChanneledChaos093 } from "../../rules/chaos-die-v093.mjs";
 import { PURE_FORM_093 } from "../../rules/majin-transformations-v093.mjs";
 import { racialResourceView093, promptPressureCheck093, adjustRacialResource093, rollPhantomSteadfast093, useMakyanPower093 } from "../../rules/racial-resources-v093.mjs";
 
@@ -103,6 +103,12 @@ export function hudRacialResources(actor) {
     if (chaos.dieActive) add("chaos", "Rolar", chaos.canControl && chaos.canRoll, () => rollChaosDie093(actor));
     if (chaos.canReroll) add("reroll", "Rerrolar", chaos.canControl, () => rollChaosDie093(actor, game.combat, "reroll"));
     if (chaos.extras.length) add("extra", "Rolagem extra", chaos.canControl, () => promptChaosDieExtra093(actor));
+    for (const use of chaos.spendUses) {
+      for (const action of use.actions || []) {
+        const label = use.id === "adjust" ? action.label : use.name + " · " + use.cost;
+        add("chaos-use-" + action.id, label, action.enabled, () => useChanneledChaos093(actor, action.id));
+      }
+    }
     add("spend-chaos", "Registrar gasto manual · 1 stack", chaos.canControl && chaos.channeledChaos > 0, () => spendChanneledChaos093(actor));
   }
   return groups;

@@ -199,6 +199,16 @@
               <strong>{{name}}</strong><span class="dbua-chaos-cost">{{cost}}</span>
               <small>{{source}} · {{timing}}</small>
               <div>{{effect}}</div>
+              {{#if active}}<strong class="bb-bonus">Ativo nesta rodada</strong>{{/if}}
+              {{#if @root.editable}}
+              {{#if actions.length}}
+              <div class="bb-row dbu-racial-resource-actions">
+                {{#each actions}}
+                <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-use="{{id}}" {{#unless enabled}}disabled{{/unless}}>{{label}}</button>
+                {{/each}}
+              </div>
+              {{/if}}
+              {{/if}}
             </li>
             {{/each}}
           </ul>

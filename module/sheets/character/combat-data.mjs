@@ -380,6 +380,7 @@ export const combatDataMethods = {
         weaponCategory: uses093(system) ? prep.selectedWeapon?.system.weaponCategory : undefined,
         weaponId: uses093(system) ? prep.selectedWeapon?.id : undefined,
         woundFormula: prep.woundFormula || "",
+        damageAttribute: prep.damageAttr,
         strikeCT: refCTs.strikeCT,
         woundCT: refCTs.woundCT,
         damageCat: prep.damageCat || "Standard",
