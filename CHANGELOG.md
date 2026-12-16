@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.121] — Rolagem extra de Chaos Die
+
+- O card da ficha abre a janela de rolagem extra, que permite escolher a origem e rolar o D6 ou registrar uma face de 1 a 6. O chat identifica resultados registrados manualmente.
+
 ## [1.0.12-rules093-alpha.120] — Controles de Chaos Die na ficha
 
 - O card em Racial Bonuses & Activables permite registrar 1 stack de Channeled Chaos durante o combate e usar a rerrolagem de Internalized Chaos uma vez por encontro.

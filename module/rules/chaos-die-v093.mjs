@@ -155,21 +155,41 @@ export async function promptChaosDieExtra093(actor, combat = globalThis.game?.co
   const available = chaosDieView093(actor, combat)?.extras || [];
   if (!available.length || !canResolve(actor)) return false;
   const key = chaosRoundKey(combat);
-  let source;
+  const openedInActiveCombat = globalThis.game?.combat?.id === combat.id;
+  let selection;
   try {
-    source = await Dialog.wait({
+    selection = await Dialog.wait({
       title: 'Chaos Die · Rolagem extra',
-      content: '<p>Escolha o efeito que permitiu esta rolagem.</p>',
+      content: `<div class="dbua-sheet-content">
+        <div class="form-group dbua-dialog-field">
+          <label for="dbu-chaos-source">Origem da rolagem</label>
+          <select id="dbu-chaos-source">${available.map(id => `<option value="${id}">${extraSources[id]}</option>`).join('')}</select>
+        </div>
+        <div class="form-group dbua-dialog-field">
+          <label for="dbu-chaos-face">Resultado do D6</label>
+          <select id="dbu-chaos-face">
+            <option value="">Rolar o dado</option>
+            ${[1, 2, 3, 4, 5, 6].map(face => `<option value="${face}">Registrar ${face} manualmente</option>`).join('')}
+          </select>
+        </div>
+      </div>`,
       buttons: {
-        ...Object.fromEntries(available.map(id => [id, { label: extraSources[id], callback: () => id }])),
+        apply: { label: 'Confirmar', callback: html => ({
+          source: html.find('#dbu-chaos-source').val(),
+          face: html.find('#dbu-chaos-face').val()
+        }) },
         cancel: { label: 'Cancelar', callback: () => null }
       },
+      default: 'apply',
       close: () => null
-    }, { classes: ['dbua-system-dialog'] });
+    }, { width: 400, classes: ['dbua-system-dialog'] });
   } catch {
     return false;
   }
-  return !!source && chaosRoundKey(combat) === key && rollChaosDie093(actor, combat, source);
+  if (!selection || !available.includes(selection.source) || chaosRoundKey(combat) !== key
+      || (openedInActiveCombat && globalThis.game?.combat?.id !== combat.id)) return false;
+  const face = selection.face === '' ? undefined : Number(selection.face);
+  return rollChaosDie093(actor, combat, selection.source, { face });
 }
 
 export function addChaosDieBonuses093(bonuses, actor, tier, baseTier, combat = globalThis.game?.combat) {
@@ -208,7 +228,9 @@ export async function spendChanneledChaos093(actor, combat = globalThis.game?.co
   return adjustChanneledChaos093(actor, -1, combat);
 }
 
-export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening') {
+export async function rollChaosDie093(actor, combat = globalThis.game?.combat, mode = 'opening', { face } = {}) {
+  const manual = face !== undefined;
+  if (manual && (!Object.hasOwn(extraSources, mode) || !Number.isInteger(face) || face < 1 || face > 6)) return false;
   const key = chaosRoundKey(combat);
   const available = () => {
     const view = chaosDieView093(actor, combat);
@@ -217,15 +239,16 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
   if (!canResolve(actor) || !key || !available() || rolling.has(actor.uuid)) return false;
   rolling.add(actor.uuid);
   try {
-    const roll = await new Roll('1d6').evaluate();
+    const roll = manual ? null : await new Roll('1d6').evaluate();
+    const result = manual ? face : roll.total;
     if (key !== chaosRoundKey(combat) || !available()) return false;
-    const effect = chaosEffect(actor.system, roll.total);
+    const effect = chaosEffect(actor.system, result);
     if (!effect) return false;
     const previous = currentResult(actor, combat)?.die;
     const encounter = encounterState(actor, combat) ?? initialEncounterState;
     const rollNumber = (encounter?.rollNumber || 0) + 1;
-    const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: roll.total, rollNumber };
-    const gainedChaos = roll.total === 6;
+    const state = { ...encounter, openingKey: encounter?.openingKey ?? encounter?.key ?? "", key, combatId: combat.id, die: result, rollNumber };
+    const gainedChaos = result === 6;
     if (gainedChaos) state.channeledChaos = channeledChaosCount(encounter) + 1;
     if (mode === 'opening') state.openingKey = key;
     if (mode === 'reroll') state.rerolled = true;
@@ -233,29 +256,33 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
     if (mode === 'power') state.powerRound = combat.round;
     if (mode === 'ki') state.kiUsed = true;
     await actor.update({ [path]: state }, { dbuRacialPassives: [{
-      id: `chaosDie:${roll.total}`, face: roll.total, previousFace: previous, rollNumber, mode, effect: effect.label
+      id: `chaosDie:${result}`, face: result, previousFace: previous, rollNumber, mode, effect: effect.label
     }] });
-    const detail = mode === 'reroll' ? `Internalized Chaos · ${previous} → ${roll.total}` : extraSources[mode];
+    const detail = mode === 'reroll' ? `Internalized Chaos · ${previous} → ${result}` : extraSources[mode];
     const escape = foundry.utils.escapeHTML;
-    await roll.toMessage({
+    const message = {
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<article class="dbu-attack-roll">
         <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-dice-d6" aria-hidden="true"></i> ${escape(actor.name || '')} — Chaos Die</span></h3>
         <div class="dbu-card-body">
-          ${detail ? `<div class="dbu-attack-meta"><span class="dbu-meta-chip">${escape(detail)}</span></div>` : ''}
+          ${detail || manual ? `<div class="dbu-attack-meta">
+            ${detail ? `<span class="dbu-meta-chip">${escape(detail)}</span>` : ''}
+            ${manual ? '<span class="dbu-meta-chip">Resultado manual</span>' : ''}
+          </div>` : ''}
           <div class="dbu-roll-row">
             <span class="dbu-roll-label">D6</span>
             <span class="dbu-roll-main">
-              <code class="dbu-roll-formula">1d6</code>
-              ${rollBreakdownHTML([roll], roll.total)}
+              ${manual ? '' : `<code class="dbu-roll-formula">1d6</code>${rollBreakdownHTML([roll], result)}`}
             </span>
-            <strong class="dbu-roll-total">${roll.total}</strong>
+            <strong class="dbu-roll-total">${result}</strong>
           </div>
           <div class="dbu-attack-buffs"><strong>${escape(effect.label)}</strong> até o fim da rodada</div>
           ${gainedChaos ? `<div class="dbu-attack-buffs"><strong>+1 Channeled Chaos</strong> · Total ${state.channeledChaos}</div>` : ''}
         </div>
       </article>`
-    });
+    };
+    if (manual) await ChatMessage.create(message);
+    else await roll.toMessage(message);
     return true;
   } finally {
     rolling.delete(actor.uuid);

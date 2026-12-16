@@ -1531,3 +1531,55 @@ test('Combat Blueprint grants Pursuit once at round start and Survivor only on a
   actor.system.racialTraits.pop();
   assert.equal(damage('lethal', 'battle:3').category, 'lethal');
 });
+
+test('Chaos Die extras record a manual D6 result and enforce the selected source limit', async () => {
+  const { chaosDieView093, promptChaosDieExtra093 } = await import('../module/rules/chaos-die-v093.mjs');
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'majin', tier: 2,
+    transformations: [{ catalogKey: 'r093_pure_form_pure_form', active: true }]
+  });
+  const owner = { id: 'owner', active: true, isGM: false };
+  actor.isOwner = true;
+  actor.testUserPermission = user => user === owner;
+  const combat = { id: 'chaos-test', round: 1, combatants: [{ actor }] };
+  const old = { user: game.user, users: game.users, combat: game.combat, roll: globalThis.Roll,
+    chat: globalThis.ChatMessage, wait: DialogStub.wait };
+  const messages = [];
+  let source = 'healing';
+  let face = '6';
+  let dice = 0;
+  try {
+    Object.assign(game, { combat, user: owner, users: [owner] });
+    globalThis.ChatMessage = { getSpeaker: () => ({}), create: async data => messages.push(data) };
+    globalThis.Roll = class {
+      async evaluate() { dice++; this.total = 3; return this; }
+      async toMessage(data) { messages.push(data); }
+    };
+    DialogStub.wait = async ({ content, buttons }) => {
+      assert.match(content, /<option value="other">Outro efeito autorizado pela mesa/);
+      assert.match(content, /Registrar 6 manualmente/);
+      return buttons.apply.callback({ find: selector => ({ val: () => selector.endsWith('face') ? face : source }) });
+    };
+    assert.equal(await promptChaosDieExtra093(actor), true);
+    assert.equal(dice, 0);
+    assert.equal(chaosDieView093(actor).result, 6);
+    assert.equal(chaosDieView093(actor).channeledChaos, 1);
+    assert.match(messages[0].content, /Healing Surge/);
+    assert.match(messages[0].content, /Resultado manual/);
+    assert.equal(await promptChaosDieExtra093(actor), false);
+    source = 'other';
+    face = '7';
+    assert.equal(await promptChaosDieExtra093(actor), false);
+    face = '';
+    assert.equal(await promptChaosDieExtra093(actor), true);
+    assert.equal(dice, 1);
+    assert.equal(chaosDieView093(actor).result, 3);
+    assert.equal(chaosDieView093(actor).channeledChaos, 1);
+    assert.doesNotMatch(messages[1].content, /Resultado manual/);
+  } finally {
+    Object.assign(game, { combat: old.combat, user: old.user, users: old.users });
+    globalThis.ChatMessage = old.chat;
+    globalThis.Roll = old.roll;
+    DialogStub.wait = old.wait;
+  }
+});

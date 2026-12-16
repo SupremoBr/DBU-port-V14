@@ -178,8 +178,13 @@
           <span>Sem resultado nesta rodada</span>
           {{/if}}
           {{#if editable}}
+          {{#if chaosDie093.extras.length}}
+          <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-tracker="extra" {{#unless chaosDie093.canControl}}disabled{{/unless}}>
+            <i class="fas fa-plus" aria-hidden="true"></i> Rolagem extra
+          </button>
+          {{/if}}
           {{#if chaosDie093.hasReroll}}
-          <button type="button" class="bb-resource-adjust dbu-chaos-reroll" data-dbu-chaos-tracker="reroll" title="Internalized Chaos · uma vez por encontro, após ver o resultado" {{#unless chaosDie093.canControl}}disabled{{else}}{{#unless chaosDie093.canReroll}}disabled{{/unless}}{{/unless}}>
+          <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-tracker="reroll" title="Internalized Chaos · uma vez por encontro, após ver o resultado" {{#unless chaosDie093.canControl}}disabled{{else}}{{#unless chaosDie093.canReroll}}disabled{{/unless}}{{/unless}}>
             <i class="fas fa-redo-alt" aria-hidden="true"></i> Rerrolar
           </button>
           {{/if}}
