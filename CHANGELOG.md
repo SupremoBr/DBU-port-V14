@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.127] — Genetic Splicing e Bio-Focus Shinjin
+
+- A aba Traits mostra os Saving Throws dos genes e permite escolher as resistências variáveis. Cada resistência recebe o bônus racial e a redução do CT uma vez.
+- Genetic Focus: Shinjin com Shinjin Genes concede cinco ranks temporários gratuitos e permite Combat Recovery a partir de uma ação.
+
 ## [1.0.12-rules093-alpha.126] — Chaos Die na ficha e no HUD
 
 - O botão Rolar Chaos Die fica acima do histórico. O painel rosa mostra os dados e controles por linha e explica quando a rolagem inicial está indisponível.

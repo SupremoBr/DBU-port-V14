@@ -1,3 +1,4 @@
+import { shinjinFocus093 } from "../../rules/bio-android-v093.mjs";
 import { hudRacialResources } from "./hud-racial-resources.js";
 import { adventureActionsForHud } from "../../sheets/character/adventure.mjs";
 import { specialManeuvers093, specialManeuversSource093 } from "../../rules/special-maneuvers-v093.mjs";
@@ -253,6 +254,10 @@ export function hudV2Panel({
   const catalog = reference ? references.filter(entry => entry.group === tab)
     : tab === "favorites" ? favorites.map(key => hudV2Action(key) || references.find(entry => entry.favoriteKey === key) || resolveFavorite(key))
       .filter(entry => entry && (entry.source || available(entry))) : hudV2Actions(tab, favorites).filter(available);
+  if (shinjinFocus093(actor?.system)?.recovery) {
+    const index = catalog.findIndex(entry => entry.id === "recovery");
+    if (index >= 0) catalog[index] = { ...catalog[index], cost: "mínimo 1 Action" };
+  }
   const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const actionType = entry => entry.source ? entry.cost.split(" · ")[0] : (actionTypes[entry.tab] || entry.tab);
   const types = tab === "actions" ? Object.values(actionTypes) : [...new Set(catalog.map(actionType))];

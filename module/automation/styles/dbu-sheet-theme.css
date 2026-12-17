@@ -756,3 +756,20 @@
 @media (max-width: 420px) {
   .dbua-system-dialog .dbua-racial-macro-fields label { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
+
+.dbu-old.sheet .dbu-genetic-saves {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  margin-block: 8px;
+  border-inline-start: 3px solid var(--accent-cyan);
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+.dbu-old.sheet .dbu-genetic-saves label {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: center;
+  gap: 4px;
+}
+.dbu-old.sheet .dbu-genetic-saves select { width: 100%; min-height: 32px; }

@@ -93,6 +93,63 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     return [key, undefined];
   }));
 
+  await t.test('Bio-Android genes grant distinct saves and Shinjin ranks without spending progression', async () => {
+    const { geneticSaves093 } = await import('../module/rules/bio-android-v093.mjs');
+    const { racialSaves093 } = await import('../module/rules/runtime-v093.mjs');
+    const genes = CONFIG.DBU.racialTraitsCatalog.bioAndroid.filter(t => t.id.startsWith('r093_genetic_splicing_'));
+    const saiyan = 'r093_genetic_splicing_saiyan_genes_any_you_decide';
+    const arcosian = 'r093_genetic_splicing_arcosian_genes_any_you_decide';
+    const shinjin = 'r093_genetic_splicing_shinjin_genes_cognitive';
+    const focus = 'r093_bio_focus_genetic_focus_shinjin';
+    const warrior = 'r093_bio_android_artificial_warrior';
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race: 'bioAndroid', rulesVersion: '0.9.3', level: 1,
+      racialTraits: genes.map(t => t.id), racialOptionSelections: {},
+      progressionRows: [{ level: 1, skill0: 'Perception' }]
+    });
+    const rows = geneticSaves093(system);
+    assert.equal(rows.length, 18);
+    assert.deepEqual(rows.filter(row => Object.keys(row.options).length === 4).map(row => row.name),
+      ['Arcosian Genes', 'Glass Genes', 'Heran Genes', 'Namekian Genes', 'Other Genes', 'Saiyan Genes']);
+    assert.deepEqual(Object.keys(rows.find(row => row.name === 'Neko Majin Genes').options), ['cognitive', 'morale']);
+    assert.deepEqual(Object.keys(rows.find(row => row.name === 'Yardrat Genes').options), ['impulsive', 'cognitive']);
+    assert.equal(rows.filter(row => row.fixed && row.selected).length, 10);
+    system.racialTraits = [saiyan, arcosian, shinjin, warrior];
+    system.racialOptionSelections = { [saiyan]: { savingThrow: 'invalid' } };
+    assert.deepEqual(racialSaves093(system), ['corporeal', 'cognitive']);
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), { system, items: [] });
+    const prepare = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+    };
+    prepare();
+    const { bonus, ct } = system.savingThrows.morale;
+    const strike = system.aptitudes.strikeBuffTotal;
+    const wound = system.aptitudes.woundBuffTotal;
+    const progression = structuredClone(system.progressionRows);
+    system.racialOptionSelections = {
+      [saiyan]: { savingThrow: 'morale' }, [arcosian]: { savingThrow: 'morale' },
+      [warrior]: { 4: 'Genetic Aggressor' }
+    };
+    system.racialTraits.push(focus, focus);
+    prepare();
+    prepare();
+    assert.equal(system.savingThrows.morale.bonus, bonus + system.tier);
+    assert.equal(system.savingThrows.morale.ct, ct - 1);
+    assert.equal(system.aptitudes.strikeBuffTotal, strike + system.tier);
+    assert.equal(system.aptitudes.woundBuffTotal, wound + system.tier);
+    for (const key of ['clairvoyance','creature_handling','investigation','use_magic']) assert.equal(system.skills[key].rank, 1);
+    assert.equal(system.skills.perception.rank, 2);
+    assert.deepEqual(system.progressionRows, progression);
+    system.racialOptionSelections[arcosian].savingThrow = 'impulsive';
+    system.racialTraits = [arcosian, shinjin, warrior];
+    prepare();
+    assert.equal(system.savingThrows.morale.proficient, false);
+    assert.equal(system.savingThrows.impulsive.proficient, true);
+    assert.equal(system.skills.perception.rank, 1);
+    assert.equal(system.skills.use_magic, undefined);
+  });
+
   await t.test('Internalized Chaos boosts Tenacity without a Ki Multiplier or ongoing Stress', () => {
     const { id, category, tierRequirement, stressTest, attrBonuses, aspects } =
       CONFIG.DBU.transformationsCatalog.r093_chaotic_majin_internalized_chaos;

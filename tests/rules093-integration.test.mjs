@@ -1468,6 +1468,22 @@ test('Mutation passives adjust skill dice, signature costs and size by their own
   assert.equal(punchingSizeLead093(giant, medium, 'down'), 3);
 });
 
+test('Bio-Focus Shinjin sets the Combat Recovery minimum in the HUD and action registry', async () => {
+  const { resolveManeuverAction } = await import('../module/automation/scripts/standard-actions.js');
+  const { hudV2Panel } = await import('../module/automation/scripts/hud-v2-menu.js');
+  const actor = new ActorStub({
+    rulesVersion: '0.9.3', race: 'bioAndroid', racialTraits: ['r093_bio_focus_genetic_focus_shinjin']
+  });
+  const minimum = () => resolveManeuverAction('combatRecovery', actor).actionCost;
+  assert.equal(minimum(), 2);
+  actor.system.racialTraits.push('r093_genetic_splicing_shinjin_genes_cognitive');
+  assert.equal(minimum(), 1);
+  assert.match(hudV2Panel({ actor, tab: 'actions', selected: 'recovery' }), /mínimo 1 Action/);
+  actor.system.effectTracking = { enabledPassives: { racial_factor_genetic_focus__shinjin_4: false } };
+  assert.equal(minimum(), 2);
+  assert.match(hudV2Panel({ actor, tab: 'actions', selected: 'recovery' }), /mínimo 2 Actions/);
+});
+
 test('Bio-Android adaptation tracks the option, the cap, encounter triggers and spending', async () => {
   const { adaptationView093, adaptationGain093, spendAdaptation093 } = await import('../module/rules/bio-android-v093.mjs');
   const { racialEncounterReset093 } = await import('../module/rules/racial-resources-v093.mjs');

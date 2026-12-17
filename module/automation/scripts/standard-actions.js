@@ -1,4 +1,4 @@
-import { adaptationGain093 } from "../../rules/bio-android-v093.mjs";
+import { adaptationGain093, shinjinFocus093 } from "../../rules/bio-android-v093.mjs";
 import { favoriteIdForManeuver, hudFavorites, toggleHudFavorite } from "./hud-favorites.js";
 import { rollBreakdown, rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { openMovementCalculator } from "./standard-actions/movement.js";
@@ -313,7 +313,8 @@ async function combatRecovery(context = {}) {
   const bt = baseTier(actor);
   const t = tier(actor);
   const modifiers = collectModifiers(actor, "combatRecovery");
-  const minActions = Math.max(2, Math.trunc(num(modifiers.minActions, 2)));
+  const minimum = shinjinFocus093(actor.system)?.recovery ? 1 : 2;
+  const minActions = Math.max(minimum, Math.trunc(num(modifiers.minActions, minimum)));
   const budget = standardActionBudget(actor, { limitBonus: num(modifiers.actionLimitBonus, 0) });
   const configuredMaximum = Number.isFinite(Number(modifiers.maxActions))
     ? Math.max(minActions, Math.trunc(Number(modifiers.maxActions)))
@@ -1546,10 +1547,15 @@ export function getManeuverAction(key) {
   return actionRegistry.get(key);
 }
 export function resolveManeuverAction(keyOrDefinition, actor = null, context = {}) {
-  return actionRegistry.resolve(keyOrDefinition, actor, context);
+  return applyRecoveryMinimum(actionRegistry.resolve(keyOrDefinition, actor, context), actor);
 }
 export function listManeuverActions(type = "standard", actor = null, context = {}) {
-  return actionRegistry.list(type, actor, context);
+  return actionRegistry.list(type, actor, context).map(def => applyRecoveryMinimum(def, actor));
+}
+
+function applyRecoveryMinimum(def, actor) {
+  if (def?.key !== "combatRecovery" || !shinjinFocus093(actor?.system)?.recovery) return def;
+  return { ...def, actionCost: 1, cost: "mín. 1 Action" };
 }
 
 export function getStandardFavorites() {

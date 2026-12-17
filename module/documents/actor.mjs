@@ -15,7 +15,7 @@ import { racialSaves093, racialLife093, applyRacial093, applyCatalogPassives093,
 import { applyRacialResources093, applyResilienceSave093, racialResourceBonuses093 } from "../rules/racial-resources-v093.mjs";
 import { addChaosDieBonuses093 } from "../rules/chaos-die-v093.mjs";
 import { isNullStage093 } from "../rules/majin-transformations-v093.mjs";
-import { adaptationPath093, adaptationView093, larvaModifier093 } from "../rules/bio-android-v093.mjs";
+import { adaptationPath093, adaptationView093, larvaModifier093, shinjinFocus093, shinjinFocusSkills093 } from "../rules/bio-android-v093.mjs";
 import { racialPassiveBonuses093 } from "../rules/racial-passives-v093.mjs";
 import { adversaryBenefits093, isAdversary093 } from "../rules/adversaries-v093.mjs";
 import { talentPassiveBonus093 } from "../rules/talent-passives-v093.mjs";
@@ -303,6 +303,12 @@ export class DBUActor extends Actor {
     for (const [key, count] of Object.entries(skillRanks)) {
       const existing = skillsObj[key]?.rank || 0;
       skillsObj[key] = { rank: Math.max(existing, count) };
+    }
+    // Add temporary ranks after rebuilding earned ranks. Never write them into progression.
+    if (!isRegularFusion && shinjinFocus093(system)?.ranks) {
+      for (const key of shinjinFocusSkills093) {
+        skillsObj[key] = { rank: (skillsObj[key]?.rank || 0) + 1 };
+      }
     }
     system.skills = skillsObj;
     system._battleRegion = uses093(system) ? { ...actorRegionContext(this, system), ...currentRegionEffects(this) } : {};
@@ -1403,12 +1409,13 @@ export class DBUActor extends Actor {
     const valorBonus = (talents.includes("valor_of_the_dragon_team") && isBelowBruised) ? tier : 0;
     const allSavesBuff = this._getBuffTotal(system, "All Saves");
 
+    const proficient = system.fusion?._allProficientSaves
+      ?? (uses093(system) ? racialSaves093(system) : [system.proficientSave]);
     for (const [saveKey, attrKey] of Object.entries(saveMap)) {
       // Rules (attributes.txt:36): Skills and Saving Throws use Attribute Score, not Modifier
       const attrScore = system.attributes[attrKey]?.score ?? 0;
       // Fusion: multiple proficient saves from composite races (don't stack same save)
-      const allProfSaves = system.fusion?._allProficientSaves;
-      const isProficient = allProfSaves ? allProfSaves.includes(saveKey) : uses093(system) ? racialSaves093(system).includes(saveKey) : (saveKey === system.proficientSave);
+      const isProficient = proficient.includes(saveKey);
       const profBonus = isProficient ? tier : 0;
 
       // Custom buff saves — accept singular AND plural ("Impulsive Save" /

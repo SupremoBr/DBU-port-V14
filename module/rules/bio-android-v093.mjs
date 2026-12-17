@@ -14,6 +14,41 @@ const blueprintGainPath = `${adaptationPath093}.blueprintGainRound`;
 const spending = new WeakSet();
 const integer = value => Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : 0;
 
+const savingThrows = {
+  corporeal: 'Corporeal', impulsive: 'Impulsive', cognitive: 'Cognitive', morale: 'Morale'
+};
+
+// Genetic Splicing lists the granted save in brackets, including restricted pairs.
+const genes = CATALOGS_093.racialTraits.bioAndroid
+  .filter(trait => trait.id.startsWith('r093_genetic_splicing_'))
+  .map(({ id, name }) => {
+    const listed = name.match(/\[([^\]]+)\]/)?.[1].toLowerCase() || '';
+    const choices = Object.keys(savingThrows).filter(key => listed.startsWith('any ') || listed.includes(key));
+    return { id, name: name.split(' [')[0], choices };
+  });
+
+export function geneticSaves093(system) {
+  if (!uses093(system) || system.race !== 'bioAndroid') return [];
+  return genes.filter(gene => system.racialTraits?.includes(gene.id)).map(gene => {
+    const saved = system.racialOptionSelections?.[gene.id]?.savingThrow;
+    const fixed = gene.choices.length === 1;
+    const selected = fixed ? gene.choices[0] : gene.choices.find(key => key === saved);
+    const options = Object.fromEntries(gene.choices.map(key => [key, savingThrows[key]]));
+    return { id: gene.id, name: gene.name, fixed, options, selected, label: savingThrows[selected] };
+  });
+}
+
+export const shinjinFocusSkills093 = ['clairvoyance', 'creature_handling', 'investigation', 'perception', 'use_magic'];
+
+export function shinjinFocus093(system) {
+  if (!uses093(system) || system.race !== 'bioAndroid'
+    || !system.racialTraits?.includes('r093_bio_focus_genetic_focus_shinjin')) return null;
+  const missingGene = !system.racialTraits.includes('r093_genetic_splicing_shinjin_genes_cognitive');
+  const enabled = level => !missingGene
+    && system.effectTracking?.enabledPassives?.[`racial_factor_genetic_focus__shinjin_${level}`] !== false;
+  return { missingGene, ranks: enabled(3), recovery: enabled(4) };
+}
+
 export function hasUncannyMonster093(system, level = 3) {
   return uses093(system) && system.race === 'bioAndroid' && system.racialTraits?.includes(uncanny)
     && system.effectTracking?.enabledPassives?.[`racial_primary_uncanny_monster_${level}`] !== false;

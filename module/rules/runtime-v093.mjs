@@ -1,3 +1,4 @@
+import { geneticSaves093 } from './bio-android-v093.mjs';
 import { effectiveRacialTraitIds093 } from "./majin-transformations-v093.mjs";
 import { matchesRacialSubrace093 } from './racial-tracker-v093.mjs';
 import { RACES_093 } from './races-v093.mjs';
@@ -11,6 +12,13 @@ const talentById = new Map(CATALOGS_093.talents.map(t => [t.id, t]));
 
 export function racialSaves093(system) {
   const race = system.fusion?._possessionRace || system.race;
+  if (race === 'bioAndroid' && system.race === race) {
+    const saves = new Set(RACES_093.bioAndroid.saves);
+    for (const gene of geneticSaves093(system)) {
+      if (gene.selected) saves.add(gene.selected);
+    }
+    return [...saves];
+  }
   return race === 'customSpecies' ? [system.customSpeciesSave || 'corporeal'] : (RACES_093[race]?.saves || []);
 }
 export function racialLife093(system, race = system.race) {

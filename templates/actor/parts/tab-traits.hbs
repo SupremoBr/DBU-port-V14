@@ -31,6 +31,32 @@
   <p class="dbu-catalog-description">Adicione o traço da sub-raça com o botão + e marque-o pelo lápis. Racial Factors normalmente trocam um traço secundário, conforme a regra de cada fator.</p>
   {{/if}}
 
+  {{#if geneticSaves093.length}}
+  <div class="dbu-genetic-saves">
+    <strong>Genetic Splicing · Saving Throws</strong>
+    <small>+1(T) e −1 CT por resistência distinta. Corporeal já é proficiente.</small>
+    {{#each geneticSaves093}}
+    <label>
+      <span>{{name}}</span>
+      {{#if fixed}}
+        <b>{{label}}</b>
+      {{else}}
+        <select name="system.racialOptionSelections.{{id}}.savingThrow" aria-label="Saving Throw de {{name}}">
+          <option value="">Escolher resistência</option>
+          {{selectOptions options selected=selected}}
+        </select>
+      {{/if}}
+    </label>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{#if shinjinFocus093.missingGene}}
+  <p class="dbu-catalog-description">Bio-Focus Shinjin exige Shinjin Genes. Adicione o gene em Racial Factors para ativar os bônus.</p>
+  {{/if}}
+  {{#if shinjinFocus093.ranks}}
+  <p class="dbu-catalog-description">Bio-Focus Shinjin · +1 rank gratuito em Clairvoyance, Creature Handling, Investigation, Perception e Use Magic.</p>
+  {{/if}}
+
   {{!-- Traits List --}}
   <div class="traits-list">
     {{#if (gt characterTraits.length 0)}}
