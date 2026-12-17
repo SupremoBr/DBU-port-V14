@@ -973,7 +973,7 @@ export function computeSkillBonus(actor, skillKey) {
     + (attrKey === "in" ? (Number(actor.system.aptitudes?.auraInSkillBonus) || 0) : 0);
   const unique = uniqueSkillPassives093(actor, skillKey);
   return Math.floor(attrScore / 2) + (Number(rank) || 0) * 2 + gs + equip + bestial + cyber + intimidation + buffs + misc + knowledge + auraMod
-    + unique.bonus + unique.check + mutationSkillRollBonus093(actor.system, attrKey);
+    - (actor.system._gravity?.effective || 0) + unique.bonus + unique.check + mutationSkillRollBonus093(actor.system, attrKey);
 }
 
 async function responderRoll(actor, choice) {

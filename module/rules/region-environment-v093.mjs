@@ -57,6 +57,11 @@ export function regionRules(region) {
   return region.getFlag?.(REGION_RULES_SCOPE, 'battleRegion');
 }
 
+export function highRegions(token) {
+  return Array.from(token.parent?.regions || []).filter(region => highRanks[regionRules(region)?.environment]
+    && (token.testInsideRegion?.(region) ?? token.regions?.has(region))).map(region => region.id);
+}
+
 export function regionContext(token, system, items) {
   if (!token) return {};
   // testInsideRegion uses core containment, elevation and Scene Levels in v13/v14.
@@ -68,7 +73,9 @@ export function regionContext(token, system, items) {
     rows.push({ id: region.id, regionName: region.name, ...rules });
   }
   rows.sort((a, b) => (b.changedAt || 0) - (a.changedAt || 0) || String(a.id).localeCompare(b.id));
-  const environmentRow = rows.find(row => Object.hasOwn(environmentNames, row.environment));
+  const grounded = token.getFlag?.(REGION_RULES_SCOPE, 'gravityGround');
+  const environmentRow = rows.find(row => Object.hasOwn(environmentNames, row.environment)
+    && !(highRanks[row.environment] && grounded?.includes(row.id)));
   const environment = environmentRow?.environment;
   const highRank = highRanks[environment] || 0;
   const weatherRow = highRank < 2 ? rows.filter(row =>
@@ -118,7 +125,13 @@ export function applyRegionCombatStats(system, context) {
   const { weather, effectiveTier: wt = 0, environment, highRank } = context;
   const { status, aptitudes } = system;
   const baseTier = system.baseTier || 1;
-  const combatPenalty = (environment === 'bog' ? baseTier : 0)
+  const gravity = system._gravity;
+  if (gravity?.effective) {
+    status.normalSpeed = Math.max(0, status.normalSpeed - gravity.penalty);
+    status.boostedSpeed = Math.max(0, status.boostedSpeed - gravity.penalty);
+    aptitudes.stressBonus = (aptitudes.stressBonus || 0) - gravity.effective;
+  }
+  const combatPenalty = (gravity?.penalty || 0) + (environment === 'bog' ? baseTier : 0)
     + (weather === 'vile' && wt === 3 ? baseTier : 0);
   for (const roll of ['strike', 'dodge', 'wound']) {
     const key = roll + 'BuffTotal';

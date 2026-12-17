@@ -1,5 +1,7 @@
 import { uses093 } from './v093.mjs';
-import { environmentNames, regionContext, regionRules, REGION_RULES_SCOPE as scope, weatherNames, weatherSource } from './region-environment-v093.mjs';
+import { gravityDamage, gravityEffects, gravitySource, sceneGravity } from './gravity-v093.mjs';
+import { registerGravity } from './gravity-foundry.mjs';
+import { highRegions, environmentNames, regionContext, regionRules, REGION_RULES_SCOPE as scope, weatherNames, weatherSource } from './region-environment-v093.mjs';
 
 const environmentSource = 'https://dbu-rpg.com/battle-environments/';
 const busyCombats = new WeakMap();
@@ -76,6 +78,10 @@ export async function applyRegionRound(combat, combatant, round = combat.round) 
   else if (wt === 3 && weather === 'earthquake' && !highRank) {
     setProne(actor, updates);
     report.push('O terremoto deixa o personagem Prone.');
+    if (gravityEffects(actor.system, sceneGravity(token.parent)).damage) {
+      lp = gravityDamage(actor.system);
+      report.push('Gravidade · perda de ¼ dos LP máximos pela queda.');
+    }
   } else if (wt === 3 && weather === 'tornado') {
     report.push('Mova o token 3 quadrados em direção ao epicentro indicado pelo mestre. Resolva possíveis colisões pelo caminho.');
   }
@@ -89,7 +95,7 @@ export async function applyRegionRound(combat, combatant, round = combat.round) 
   }
   if (!report.length) return;
   updates[`flags.${scope}.battleRegionRound`] = { encounter, combatId: combat.id, round, lightning };
-  if (await actor.update(updates)) await announce(actor, token, `${weatherNames[weather]} · Tier ${wt}`, report, weatherSource);
+  if (await actor.update(updates, { dbuGravityResolved: weather === 'earthquake' })) await announce(actor, token, `${weatherNames[weather]} · Tier ${wt}`, report, weatherSource);
 }
 
 export async function applyRegionTurn(combat, combatant, phase, position) {
@@ -100,7 +106,10 @@ export async function applyRegionTurn(combat, combatant, phase, position) {
   const previous = actor.getFlag?.(scope, 'battleRegionTurn');
   const encounter = combatKey(combat);
   const key = `${encounter}:${position.round}:${position.turn}:${phase}`;
-  if (previous?.key === key || (!aflame && !previous?.broken)) return;
+  const gravity = gravityEffects(actor.system, sceneGravity(token.parent));
+  const ground = phase === 'end' && gravity.noSoar && context.highRank > 0;
+  const knockdown = phase === 'end' && gravity.prone;
+  if (previous?.key === key || (!aflame && !previous?.broken && !ground && !knockdown)) return;
 
   let broken = previous?.encounter === encounter ? previous.broken || 0 : 0;
   if (phase === 'start') broken = 0;
@@ -116,8 +125,27 @@ export async function applyRegionTurn(combat, combatant, phase, position) {
       report.push(`+${broken} Broken até o início do próximo turno.`);
     }
   }
+  if (knockdown) {
+    setProne(actor, updates);
+    report.push('GI efetiva ' + gravity.effective + ' · Prone no fim do turno.');
+    if (gravity.damage) {
+      const before = updates['system.lifePoints.value'] ?? actor.system.lifePoints.value;
+      const after = Math.max(0, before - gravityDamage(actor.system));
+      updates['system.lifePoints.value'] = after;
+      report.push('Gravidade · LP ' + before + ' → ' + after + '.');
+    }
+  }
+  if (ground) {
+    // A High Environment can be a flat 2D region. Suppress it until the token leaves.
+    await token.update({ ['flags.' + scope + '.gravityGround']: highRegions(token),
+      ...(token.elevation > 0 ? { elevation: 0 } : {}) });
+    report.push('Retorno ao solo · GI efetiva ' + gravity.effective + '.');
+  }
   updates[`flags.${scope}.battleRegionTurn`] = { key, encounter, combatId: combat.id, broken };
-  if (await actor.update(updates)) await announce(actor, token, environmentNames[context.environment], report, environmentSource);
+  if (await actor.update(updates, { dbuGravityResolved: knockdown })) {
+    await announce(actor, token, ground || knockdown ? 'Gravidade' : environmentNames[context.environment],
+      report, ground || knockdown ? gravitySource : environmentSource);
+  }
 }
 
 function configureRegion(app, html) {
@@ -190,16 +218,18 @@ export function registerBattleRegions() {
     let changed = false;
     for (const actor of actors) {
       const before = actor.system._battleRegion;
+      const beforeGI = actor.system._gravity?.gi;
       actor.reset();
       const after = actor.system._battleRegion;
-      if (!actor.token && (after?.weather || after?.environment)) previousSceneActors.add(actor);
-      if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      if (!actor.token && (after?.weather || after?.environment || actor.system._gravity?.gi)) previousSceneActors.add(actor);
+      if (beforeGI === actor.system._gravity?.gi && JSON.stringify(before) === JSON.stringify(after)) continue;
       if (actor.sheet?.rendered) actor.sheet.render(false);
       changed = true;
     }
     if (changed) Hooks.callAll('dbuBattleRegionChanged');
   }
 
+  registerGravity(scene => refreshScene(scene, scene.tokens, true));
   for (const event of ['createRegion', 'deleteRegion']) {
     Hooks.on(event, region => {
       if (regionRules(region)) refreshScene(region.parent);
@@ -210,17 +240,26 @@ export function registerBattleRegions() {
   });
   for (const event of ['createToken', 'deleteToken']) {
     Hooks.on(event, token => {
-      if (token.parent?.regions?.some?.(regionRules)) refreshScene(token.parent);
+      if (sceneGravity(token.parent)) refreshScene(token.parent, token.parent.tokens, true);
+      else if (token.parent?.regions?.some?.(regionRules)) refreshScene(token.parent);
     });
   }
   Hooks.on('updateToken', (token, changes) => {
+    if ('actorId' in changes || 'actorLink' in changes) refreshScene(token.parent, token.parent.tokens, true);
+    if (changes.flags?.[scope]) refreshScene(token.parent, [token]);
     if (token.parent?.regions?.some?.(regionRules)
       && ['x', 'y', 'elevation', 'width', 'height', 'level', 'levels', 'movement'].some(field => field in changes)) {
+      const grounded = token.getFlag?.(scope, 'gravityGround');
+      if (grounded?.length && game.user.isGM && game.users.activeGM?.id === game.user.id) {
+        const inside = highRegions(token);
+        const remaining = grounded.filter(id => inside.includes(id));
+        if (remaining.length !== grounded.length) void token.setFlag(scope, 'gravityGround', remaining);
+      }
       refreshScene(token.parent, [token]);
     }
   });
   Hooks.on('canvasReady', canvas => {
-    const docs = canvas.scene?.regions?.some?.(regionRules) ? canvas.scene.tokens : [];
+    const docs = sceneGravity(canvas.scene) || canvas.scene?.regions?.some?.(regionRules) ? canvas.scene.tokens : [];
     refreshScene(canvas.scene, docs, true);
   });
   Hooks.on('updateCombat', (combat, changes) => {
@@ -239,7 +278,7 @@ export function applyBattleRegionCombat(combat, changes) {
   const combatant = combat.combatant;
   if (!Array.from(combat.combatants).some(entry => {
     const token = entry.token;
-    return token?.parent?.regions?.some?.(regionRules) || entry.actor?.getFlag?.(scope, 'battleRegionTurn')
+    return sceneGravity(token?.parent) || token?.parent?.regions?.some?.(regionRules) || entry.actor?.getFlag?.(scope, 'battleRegionTurn')
       || entry.actor?.getFlag?.(scope, 'battleRegionRound');
   })) return;
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.129] — Gravidade nas cenas
+
+- O mestre pode vincular uma cena a uma ficha de planeta ou escolher a intensidade de 0 a 6. A gravidade acompanha as alterações do planeta.
+- A aba Main mostra a aclimatação base editável, o total e a intensidade efetiva. A aba Combate detalha as penalidades de velocidade, combate, perícias e Stress.
+- A gravidade efetiva considera formas e aprimoramentos transcendidos. A partir de GI 2, Soar fica oculto e o personagem volta ao solo em ambientes altos no fim do turno. GI 3 provoca Prone e GI 4 causa perda de LP pela queda.
+
 ## [1.0.12-rules093-alpha.128] — Habilidades de Awakening
 
 - Spirit Control permite escolher uma habilidade espiritual por stack nas abas Transformações e Habilidades Únicas. As escolhas concedem a base grátis, com avanços pagos separadamente. O segundo stack aplica a redução de Ki.

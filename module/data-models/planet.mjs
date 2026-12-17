@@ -1,3 +1,5 @@
+import { planetGravity } from "../rules/planet-gravity.mjs";
+
 export const PLANET_ATTRIBUTES = {
   size: "Tamanho",
   flora: "Flora",
@@ -6,12 +8,11 @@ export const PLANET_ATTRIBUTES = {
 };
 
 export function planetStatistics(planet) {
-  const baseGravity = planet.size === 6 ? 2 : Number(planet.size >= 4);
   const effectiveFauna = planet.fauna + (planet.powerfulFauna ? 2 : 0);
   const baseLifeforce = 2 * (planet.size + planet.flora + effectiveFauna);
   const max = (planet.ravaged ? baseLifeforce / 2 : baseLifeforce) + (planet.multipleStars ? 4 : 0);
   return {
-    gravity: baseGravity + planet.abnormalGravity,
+    gravity: planetGravity(planet),
     advancement: planet.fauna === 0 ? 0 : planet.advancement,
     lifeforce: Math.max(0, Math.min(planet.lifeforce ?? max, max)),
     max,

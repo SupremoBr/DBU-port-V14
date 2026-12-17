@@ -80,6 +80,19 @@
       </table>
     </div>
 
+    {{#if system._gravity}}
+    <section class="dbu-gravity dbu-gravity-main" aria-label="Gravidade">
+      <label><i class="fas fa-globe"></i> Aclimatação
+        <input type="number" name="system.gravityAcclimatization" aria-label="Aclimatação à gravidade base" title="Aclimatação base de 0 a 6" min="0" max="6" step="1" value="{{system.gravityAcclimatization}}" {{#unless editable}}disabled{{/unless}}>
+      </label>
+      {{#with system._gravity}}
+      <span title="Aclimatação total">GA <b>{{ga}}</b>{{#if bonus}} (+{{bonus}}){{/if}}</span>
+      <span title="Gravidade da cena">Cena <b>{{gi}}</b></span>
+      <a href="https://dbu-rpg.com/gravity/" title="Gravidade efetiva após aclimatação" target="_blank" rel="noopener">{{#if immune}}Imune{{else}}GI efetiva {{effective}}{{/if}}</a>
+      {{/with}}
+    </section>
+    {{/if}}
+
     {{!-- ATTRIBUTES --}}
     <div class="section attributes-section">
       <div class="section-header">Attributes</div>

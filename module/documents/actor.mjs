@@ -4,6 +4,7 @@ import { actorRegionContext, applyRegionCombatStats } from "../rules/region-envi
 import { currentRegionEffects } from "../rules/region-environment-foundry.mjs";
 import { ignoresBulky093, transformationAspects, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../rules/transformation-aspects-v093.mjs";
 import { applyHunger093 } from "../rules/adventure-v093.mjs";
+import { actorGravity, onProne } from "../rules/gravity-v093.mjs";
 import { uniqueCombatPassives093 } from "../rules/unique-abilities-v093.mjs";
 import { stateLevel } from "../rules/states-v093.mjs";
 import { healthThresholdChanges093, pendingSteadfast093 } from "../rules/health-thresholds-v093.mjs";
@@ -65,6 +66,7 @@ export class DBUActor extends Actor {
   async _preUpdate(changes, options, user) {
     const allowed = await super._preUpdate(changes, options, user);
     if (allowed === false || this.type !== "character" || !uses093(this.system)) return allowed;
+    onProne(this, changes, options);
     const resolution = options.dbuSteadfast;
     if (resolution) {
       const threshold = this.system.thresholds[resolution.key];
@@ -311,6 +313,7 @@ export class DBUActor extends Actor {
       }
     }
     system.skills = skillsObj;
+    system._gravity = uses093(system) ? actorGravity(this, system) : null;
     system._battleRegion = uses093(system) ? { ...actorRegionContext(this, system), ...currentRegionEffects(this) } : {};
 
     // Rebuild the demon's Steadfast total before racial and transformation effects.

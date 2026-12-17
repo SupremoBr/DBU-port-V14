@@ -303,13 +303,15 @@ export const progressionSkillsMethods = {
     // +1/rank on Insight-attribute skills (both computed in actor.mjs).
     const auraMod = -(Number(system.aptitudes?.auraSkillPenalty) || 0)
       + (attrKey === "in" ? (Number(system.aptitudes?.auraInSkillBonus) || 0) : 0);
-    let total = attr + ranks + gs + equip + traits + buffs + misc + knowledge + auraMod + unique.bonus;
+    const gravity = -(system._gravity?.effective || 0);
+    let total = gravity + attr + ranks + gs + equip + traits + buffs + misc + knowledge + auraMod + unique.bonus;
     const parts = [
       { label: "Attribute", value: attr },
       { label: "Ranks", value: ranks },
       { label: "Gifted Student", value: gs },
       { label: "Knowledge", value: knowledge },
       { label: "Aura", value: auraMod },
+      { label: "Gravidade", value: gravity },
       { label: "Equipment", value: equip },
       { label: "Unique Abilities", value: unique.bonus },
       { label: "Traits", value: traits },
@@ -383,7 +385,7 @@ export const progressionSkillsMethods = {
         const sAttrScore = sAttrData?.score ?? 0;
         // Suppressed actor's own equipment skill bonuses (Absorption pulls best total)
         const sEquipBonus = equipmentSkillBonus(suppActor.system, skillKey, attrKey);
-        const sBonus = Math.floor(sAttrScore / 2) + (Number(sRank) || 0) * 2 + sEquipBonus + unique.bonus;
+        const sBonus = Math.floor(sAttrScore / 2) + (Number(sRank) || 0) * 2 + sEquipBonus + unique.bonus - (this.actor.system._gravity?.effective || 0);
         if (sBonus > bonus) {
           bonus = sBonus;
           viaName = suppActor.name;

@@ -795,3 +795,25 @@
   align-items: center;
   padding-block: 4px;
 }
+
+.dbu-old.sheet .dbu-gravity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: var(--bg-card);
+  border-left: 3px solid var(--accent-cyan);
+}
+.dbu-old.sheet .dbu-gravity label { display: flex; align-items: center; gap: 8px; }
+.dbu-old.sheet .dbu-gravity input { width: 60px; min-height: 30px; text-align: center; }
+.dbu-old.sheet .dbu-gravity b { color: var(--accent-cyan-light); }
+.dbu-old.sheet .dbu-gravity small { flex-basis: 100%; line-height: 1.6; color: #ffce86; }
+.dbu-old.sheet .dbu-gravity-main {
+  justify-content: space-between;
+  padding: 4px 8px;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.dbu-old.sheet .dbu-gravity-main input { width: 48px; min-height: 26px; }

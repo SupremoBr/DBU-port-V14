@@ -1,4 +1,18 @@
 <div class="combat-container">
+  {{#if system._gravity.effective}}
+  <section class="dbu-gravity">
+    {{#with system._gravity}}
+    <span>Cena <b>GI {{gi}}</b></span>
+    <span>Aclimatação <b>{{ga}}</b>{{#if bonus}} (+{{bonus}} de transformação){{/if}}</span>
+    <a href="https://dbu-rpg.com/gravity/" target="_blank" rel="noopener">GI efetiva {{effective}}</a>
+    <small>Velocidade e combate −{{penalty}} · Perícias e Stress −{{effective}}
+      {{#if noSoar}} · Sem Soar · Retorna ao solo no fim do turno{{/if}}
+      {{#if prone}} · Prone no fim do turno{{/if}}
+      {{#if damage}} · Perde ¼ dos LP máximos ao cair{{/if}}
+    </small>
+    {{/with}}
+  </section>
+  {{/if}}
 
   {{!-- ==================== INITIATIVE ADVANTAGE ==================== --}}
   {{#if inCombat}}

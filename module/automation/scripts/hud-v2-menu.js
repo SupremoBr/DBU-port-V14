@@ -250,7 +250,7 @@ export function hudV2Panel({
   const reference = Object.hasOwn(referencePanels, tab) ? referencePanels[tab] : null;
   const references = Object.entries(referencePanels).flatMap(([group, panel]) => {
     if (group === "special" ? !uses093(actor?.system) : !showVillain) return [];
-    return panel.rows.filter(([id]) => group !== "special" || !hiddenSpecial[id])
+    return panel.rows.filter(([id]) => group !== "special" || (!hiddenSpecial[id] && !(id === "soar" && actor.system._gravity?.noSoar)))
       .map(([id, label, cost, detail]) => ({ id, label, cost, detail, icon: panel.icon, group,
         favoriteKey: group + ":" + id, source: panel.source, mode: "consulta" }));
   });
