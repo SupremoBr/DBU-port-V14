@@ -1,3 +1,5 @@
+import { uses093 } from "../../rules/v093.mjs";
+import { validateActionUse } from "./action-economy.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
@@ -244,12 +246,12 @@ function isFeatureDocument(document, context = {}) {
   return document.documentName === "Token" && document.actor?.type === "npc";
 }
 
-async function pickGroundPoint(context = {}) {
+export async function pickGroundPoint(context = {}) {
   if (context.groundPoint && Number.isFinite(Number(context.groundPoint.x)) && Number.isFinite(Number(context.groundPoint.y))) {
     return { x: Number(context.groundPoint.x), y: Number(context.groundPoint.y) };
   }
   if (!canvas?.ready || !canvas?.stage) return null;
-  ui.notifications.info("Terrain Lift: clique no Square de chão que será levantado.");
+  ui.notifications.info(context.prompt || "Terrain Lift: clique no Square de chão que será levantado.");
   return new Promise(resolve => {
     let settled = false;
     const finish = value => {
@@ -406,8 +408,9 @@ async function carryingTerrainDialog(actor, state) {
 }
 
 async function terrainLiftDialog(actor) {
-  const force = getAttributeScore(actor, "fo");
-  const magic = getAttributeScore(actor, "ma");
+  const current = uses093(actor.system);
+  const force = current ? actor.system.attributes.fo.modifier : getAttributeScore(actor, "fo");
+  const magic = current ? actor.system.attributes.ma.modifier : getAttributeScore(actor, "ma");
   const telekinesis = hasTelekinesis(actor);
   const used = terrainUsage(actor);
 
@@ -421,7 +424,7 @@ async function terrainLiftDialog(actor) {
         </div>
         <div class="combat-panel-body">
           <div class="tap-row dbua-system-meta-row">
-            <span class="tap-meta-item"><i class="fas fa-bolt"></i> Instant</span>
+            <span class="tap-meta-item"><i class="fas fa-bolt"></i> ${current ? "Standard · 1 ação" : "Instant"}</span>
             <span class="tap-meta-item">0 KP</span>
             <span class="tap-meta-item"><i class="fas fa-fist-raised"></i> Force ${esc(force)}</span>
             <span class="tap-meta-item"><i class="fas fa-shield-alt"></i> Shield = 5 × Hardness</span>
@@ -448,16 +451,16 @@ async function terrainLiftDialog(actor) {
               </tr>
               <tr>
                 <td class="status-label"><label for="dbu-terrain-attribute">Ability Check</label></td>
-                <td class="status-value"><select id="dbu-terrain-attribute"><option value="force">Force Score (${esc(force)})</option>${telekinesis ? `<option value="magic">Magic Score (${esc(magic)}) — Telekinesis</option>` : ""}</select></td>
+                <td class="status-value"><select id="dbu-terrain-attribute"><option value="force">Force (${esc(force)})</option>${telekinesis ? `<option value="magic">Magic (${esc(magic)}) — Telekinesis</option>` : ""}</select></td>
               </tr>
             </tbody>
           </table>
 
           <div class="dbua-system-rule-box">
-            <div><b>TN por Hardness:</b> H1 6 · H2 10 · H3 14 · H4 18.</div>
+            ${current ? "<div>Modificador de Force maior que 3 × Hardness.</div>" : `<div><b>TN por Hardness:</b> H1 6 · H2 10 · H3 14 · H4 18.</div>
             <div>Feature existente precisa estar no Melee Range${telekinesis ? ", ou não estar em Long Range por Telekinesis" : ""}.</div>
-            <div>Regra base: <b>1d10 + Force Score</b>.${telekinesis ? " Telekinesis permite usar Magic no lugar de Force." : ""}</div>
-            <div>Se o teste passar, você passa a carregar a Feature. Se levantar o chão, ele se torna uma Feature de 1 Square. O uso conta mesmo se o Ability Check falhar.</div>
+            <div>Regra base: <b>1d10 + Force Score</b>.</div>`}<div>${telekinesis ? " Telekinesis permite usar Magic no lugar de Force." : ""}</div>
+            <div>Se o teste passar, você passa a carregar a Feature. Se levantar o chão, ele se torna uma Feature de 1 Square. O uso conta mesmo em caso de falha.</div>
           </div>
         </div>
       </div>
@@ -465,7 +468,7 @@ async function terrainLiftDialog(actor) {
     buttons: {
       lift: {
         icon: '<i class="fas fa-hand-rock"></i>',
-        label: "Fazer Ability Check",
+        label: current ? "Levantar terreno" : "Fazer Ability Check",
         callback: html => ({
           standardEnvironment: !!html.find("#dbu-terrain-standard").prop("checked"),
           label: String(html.find("#dbu-terrain-label").val() || "Terreno").trim() || "Terreno",
@@ -521,6 +524,9 @@ export async function terrainLift(context = {}) {
     targetPoint = await pickGroundPoint(context);
     if (!targetPoint) return ui.notifications.warn("Terrain Lift cancelado: nenhum Square de chão foi selecionado.");
   }
+  if (uses093(actor.system) && selection.sourceType === "ground" && canvas.tokens.placeables.some(t => t.bounds?.contains(targetPoint.x,targetPoint.y))) {
+    return ui.notifications.warn("Escolha uma casa desocupada.");
+  }
   const targetDistance = distanceSquaresBetween(sourceToken, targetPoint);
   const melee = meleeRangeSquares(actor);
   const longRange = Math.max(1, number(actor.system?.status?.longRangeNumeric, 9));
@@ -536,15 +542,22 @@ export async function terrainLift(context = {}) {
   }
   const attributeKey = selection.attribute === "magic" ? "ma" : "fo";
   const attributeLabel = selection.attribute === "magic" ? "Magic" : "Force";
-  const score = getAttributeScore(actor, attributeKey);
-  const targetNumber = terrainTargetNumber(hardness);
-  const roll = new Roll(`1d10 + ${score}`);
-  await roll.evaluate();
+  const current = uses093(actor.system);
+  if (current && !validateActionUse(actor,{label:"Terrain Lift"}).ok) return;
+  if (current && targetDocument) {
+    const grid = targetDocument.documentName === "Token" ? 1 : canvas.grid.size;
+    const area = Math.ceil((targetDocument.width ?? targetDocument.shape?.width) / grid) * Math.ceil((targetDocument.height ?? targetDocument.shape?.height) / grid);
+    const source = sourceToken.document || sourceToken;
+    if (area >= 4 * source.width * source.height) return ui.notifications.warn("Feature grande demais para Terrain Lift.");
+  }
+  const score = current ? actor.system.attributes[attributeKey].modifier : getAttributeScore(actor, attributeKey);
+  const targetNumber = current ? 3 * hardness + 1 : terrainTargetNumber(hardness);
+  const roll = current ? { total:score } : await new Roll(`1d10 + ${score}`).evaluate();
   const total = Math.max(0, number(roll.total, 0));
   const success = total >= targetNumber;
 
   try {
-    if (game.dice3d) await game.dice3d.showForRoll(roll, game.user, true);
+    if (!current && game.dice3d) await game.dice3d.showForRoll(roll, game.user, true);
   } catch {}
 
   const cts = foundry.utils.deepClone(actor.system?.combatTabState || {});
@@ -557,13 +570,13 @@ export async function terrainLift(context = {}) {
 
   if (inCombat) cts.resourceUsage.round[TERRAIN_USAGE_KEY] = used + 1;
   round.actions.push({
-    type: "instant",
+    type: current ? "standard" : "instant", actionCost: current ? 1 : 0, dbuStandardKey:"terrainLift",
     dbuOutsideCombat: !inCombat || undefined,
     source: "",
     kiCost: 0,
     dkpCost: 0,
     kiWager: 0,
-    description: `Terrain Lift: ${selection.label} (Hardness ${hardness}) — ${attributeLabel} Ability Check ${total} vs TN ${targetNumber} — ${success ? "Success" : "Failure"}`,
+    description: current ? `Terrain Lift · ${score} vs ${targetNumber} · ${success ? "Sucesso":"Falha"}` : `Terrain Lift: ${selection.label} (Hardness ${hardness}) — ${attributeLabel} Ability Check ${total} vs TN ${targetNumber} — ${success ? "Success" : "Failure"}`,
     dbuTerrainLift: true,
     dbuTerrainHardness: hardness,
     dbuTerrainTN: targetNumber,
@@ -607,12 +620,12 @@ export async function terrainLift(context = {}) {
     content: `<div class="dbu-attack-roll dbu-terrain-lift-card">
       <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-mountain"></i> ${esc(actor.name)} — Terrain Lift</span></h3>
       <div class="dbu-card-body">
-        <div class="dbu-attack-meta"><span class="dbu-meta-chip">${inCombat ? "1/Round" : "Fora de Encounter · limite/Round livre"}</span><span class="dbu-meta-chip">Instant</span><span class="dbu-meta-chip">0 KP</span><span class="dbu-meta-chip">Standard Environment</span></div>
-        <div class="dbu-roll-row"><span class="dbu-roll-label">${esc(attributeLabel)} Ability Check</span><span class="dbu-roll-main"><code class="dbu-roll-formula">1d10 + ${esc(score)}</code><span class="dbu-roll-sub">Hardness ${esc(hardness)} · TN ${esc(targetNumber)}</span>${rollBreakdownHTML([roll], total)}</span><span class="dbu-roll-total">${esc(total)}</span></div>
+        <div class="dbu-attack-meta"><span class="dbu-meta-chip">${inCombat ? "1/Round" : "Fora de Encounter · limite/Round livre"}</span><span class="dbu-meta-chip">${current ? "Standard · 1 ação" : "Instant"}</span><span class="dbu-meta-chip">0 KP</span><span class="dbu-meta-chip">Standard Environment</span></div>
+        ${current ? `<div>${attributeLabel} ${score} · mínimo ${targetNumber}</div>` : `<div class="dbu-roll-row"><span class="dbu-roll-label">${esc(attributeLabel)} Ability Check</span><span class="dbu-roll-main"><code class="dbu-roll-formula">1d10 + ${esc(score)}</code><span class="dbu-roll-sub">Hardness ${esc(hardness)} · TN ${esc(targetNumber)}</span>${rollBreakdownHTML([roll], total)}</span><span class="dbu-roll-total">${esc(total)}</span></div>`}
         <div class="dbu-attack-buffs">${
           success
             ? `<strong>SUCESSO.</strong> ${esc(selection.label)} levantado${selection.sourceType === "ground" ? " · 1 Square" : ""}. Shield automático inicial: <strong>${esc(5 * hardness)}</strong>.`
-            : `<strong>FALHA.</strong> O Ability Check não alcançou TN ${esc(targetNumber)}; nenhuma Feature foi levantada.`
+            : `<strong>FALHA.</strong> Não alcançou o mínimo de ${esc(targetNumber)}; nenhuma Feature foi levantada.`
         }</div>
       </div>
     </div>`
@@ -624,5 +637,9 @@ export async function terrainLift(context = {}) {
     ui.notifications.warn(`${actor.name}: Terrain Lift falhou (${total} vs TN ${targetNumber}).`);
   }
 
+  if (current && inCombat) {
+    const { terrainExploit } = await import('./standard-actions.js');
+    await terrainExploit(actor, sourceToken);
+  }
   return { success, state, total, targetNumber, hardness, attribute: selection.attribute };
 }

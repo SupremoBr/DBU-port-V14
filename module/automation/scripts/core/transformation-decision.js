@@ -9,7 +9,7 @@ let runtime = null;
 const escapeHtml = value => String(value ?? "").replace(/&/g, "&amp;")
   .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function ownerFor(actor) {
+export function ownerFor(actor) {
   const users = game.users?.contents || Array.from(game.users || []);
   const owners = users.filter(user => user.active && !user.isGM &&
     (user.character?.id === actor.id || actor.testUserPermission?.(user, "OWNER")));

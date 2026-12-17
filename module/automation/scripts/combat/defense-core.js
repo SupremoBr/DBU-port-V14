@@ -1,3 +1,6 @@
+import { roundUses } from "../standard-actions/context.js";
+import { standardActionBudget } from "../action-economy.js";
+import { undoRecovery093 } from "../../../rules/priority-maneuvers-v093.mjs";
 import { adaptationDamage093, adaptationGain093, adaptationView093, blueprintUsePath093, combatBlueprint093, spendAdaptation093 } from "../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../rules/racial-resources-v093.mjs";
 import { prepareAttackFollowUp, recordAttackFollowUp } from "./attack-follow-up.js";
@@ -552,10 +555,16 @@ async function dbuApplyDamage(
   // Exploit, perde os LP que recuperou com Combat Recovery neste Round.
   if (
     String(attack.attackMode || "") === "exploit"
+    && inflicted > 0 && /Combat Recovery/i.test(attack.exploitSource || "")
     && String(attack.exploitRecoveryActorId || "") === String(defender.id)
   ) {
     const standardState = readAutomationFlag(defender, "standardManeuverState") || {};
     const recovery = standardState?.combatRecovery || null;
+    if (recovery?.active && recovery.conditionRecovery && recovery.removed?.length && !recovery.exploitLpLost) {
+      await defender.update({ ...undoRecovery093(defender.system, recovery.removed),
+        [`flags.${MODULE_ID}.standardManeuverState.combatRecovery.exploitLpLost`]: true });
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({actor:defender}), content:"Exploit · Steadfast falhou. Condições restauradas." });
+    }
     const recoveredLp = Math.max(0, Number(recovery?.recoveredLp || 0));
     if (recovery?.active && recoveredLp > 0 && !recovery?.exploitLpLost) {
       const beforeLoss = Math.max(0, Number(defender.system.lifePoints?.value || 0));
@@ -710,6 +719,11 @@ async function rollDefense(
   defenseType,
   context = {}
 ) {
+  if (uses093(defender.system) && defender.getFlag?.("world","dbuEnergyChargeState")?.active
+      && !roundUses(defender, "energyCancel") && standardActionBudget(defender).counter?.remaining > 0) {
+    const { energyCharge } = await import("../energy-charge.js");
+    await energyCharge({ actor:defender, token:defender.getActiveTokens?.()[0], energyCancel:true, attackTarget:true });
+  }
   const deferReveal = !!context?.deferReveal;
 
   const strike = Number(
@@ -778,7 +792,7 @@ async function rollDefense(
 
   // DODGE
   if (defenseType === "dodge") {
-    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense, ignoreDiminishing: blueprintAgility });
+    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility });
     const success = roll.total >= strike;
 
     if (!deferReveal) {

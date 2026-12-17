@@ -57,7 +57,7 @@ export const HUD_V2_ACTIONS=[
   {id:"power",tab:"standard",label:"Power Up",icon:"fas fa-fire",cost:"1 Action",mode:"automática",maneuver:"powerUp",detail:"Usa o registro Standard Maneuvers e seus limites de Power Stacks."},
   {id:"energy",tab:"standard",label:"Energy Charge",icon:"fas fa-bolt",cost:"1 Action · 2(bT) Ki",mode:"automática",maneuver:"energyCharge",detail:"Automação existente de Energy Charge com tipos permitidos."},
   {id:"grapple",tab:"standard",label:"Grapple",icon:"fas fa-hand-rock",cost:"1 Action",mode:"automática",maneuver:"grapple",detail:"Grapple e Clash pelo fluxo integrado."},
-  {id:"movement",tab:"standard",label:"Movement",icon:"fas fa-running",cost:"1 Action",mode:"assistida",maneuver:"movement",detail:"Calcula a distância e o custo de Ki antes de registrar a manobra."},
+  {id:"movement",tab:"standard",label:"Movement",icon:"fas fa-running",cost:"1 Action",mode:"assistida",maneuver:"movement",detail:"Até 2 usos por rodada. Debita Ki e Capacity. Mova o token após possíveis reações."},
   {id:"recovery",tab:"standard",label:"Combat Recovery",icon:"fas fa-heart",cost:"mínimo 2 Actions",mode:"automática",maneuver:"combatRecovery",detail:"Recuperação de combate existente, com as condições e limites do sistema."},
   {id:"standard-all",tab:"standard",label:"Outras manobras",icon:"fas fa-th-large",cost:"Catálogo completo",mode:"integrada",method:"standard",detail:"Abre o menu completo, incluindo as manobras assistidas."},
   {id:"defend",tab:"counter",label:"Defend / Dodge / Guard",icon:"fas fa-shield-alt",cost:"Counter · contextual",mode:"contextual",method:"panel",detail:"Mostra defesas pendentes e permite selecionar as opções válidas."},
@@ -66,7 +66,13 @@ export const HUD_V2_ACTIONS=[
   {id:"transform",tab:"standard",label:"Transformação",icon:"fas fa-dragon",cost:"1 Action · regra DBU 0.9.2",mode:"integrada",method:"transform",detail:"Transformation Maneuver é Standard. A manutenção e a saída da forma usam o fluxo de transformações já implementado."},
   {id:"aura",tab:"instant",label:"Signature Aura",icon:"fas fa-sun",cost:"Ki conforme Aura",mode:"integrada",method:"aura",detail:"Ativação e desativação pela automação existente."},
   {id:"surge",tab:"instant",label:"Surge",icon:"fas fa-meteor",cost:"Instant · limitado",mode:"integrada",method:"surge",detail:"Executa a função Surge existente."},
-  {id:"terrain",tab:"instant",label:"Terrain Lift",icon:"fas fa-mountain",cost:"Instant · contextual",mode:"integrada",method:"terrainLift",detail:"Abre o Terrain Lift já implementado."},
+  {id:"disarm",tab:"standard",label:"Disarm",icon:"fas fa-hand",cost:"1 ação · 1/rodada",mode:"automática",maneuver:"disarm",detail:"Marque quem empunha uma arma em alcance corpo a corpo. Strike contra Strike ou Dodge."},
+  {id:"maneuver:command",tab:"instant",label:"Command",icon:"fas fa-chess-king",cost:"1 ação cedida por Minion",mode:"automática",maneuver:"command",detail:"Selecione seus Minions em combate para liberar Act Phase e conceder 1 Counter."},
+  {id:"energyCancel",tab:"counter",label:"Energy Cancel",icon:"fas fa-ban",cost:"1 Counter · 1/rodada",mode:"contextual",maneuver:"energyCancel",detail:"No início do turno ou ao responder a um ataque, descarte suas cargas."},
+  {id:"blockade",tab:"counter",label:"Blockade",icon:"fas fa-road-barrier",cost:"1 Counter · 2(T) Ki",mode:"contextual",maneuver:"blockade",detail:"Marque quem acaba de declarar Movement antes do deslocamento. Dispute Impulsive."},
+  {id:"suddenStop",tab:"counter",label:"Sudden Stop",icon:"fas fa-hand",cost:"1 Counter",mode:"contextual",maneuver:"suddenStop",detail:"Reduza um deslocamento forçado e o dano de colisão."},
+  {id:"powerDrain",tab:"standard",label:"Power Drain",icon:"fas fa-droplet",cost:"1–3 ações · 1/rodada",mode:"contextual",maneuver:"powerDrain",detail:"Manobra especial para personagens com acesso. Exige ser o agarrador."},
+  {id:"terrain",tab:"standard",label:"Terrain Lift",icon:"fas fa-mountain",cost:"1 ação · 1/rodada",mode:"integrada",method:"terrainLift",detail:"Abre o Terrain Lift já implementado."},
   {id:"instant-all",tab:"instant",label:"Outras Instant",icon:"fas fa-th-large",cost:"Catálogo completo",mode:"integrada",method:"instant-preview",detail:"Mostra opções disponíveis e suas instruções assistidas."}
 ];
 const byId=new Map(HUD_V2_ACTIONS.map(x=>[x.id,x]));
@@ -302,7 +308,7 @@ export function hudV2Panel({
           <p${active.source ? " data-dbu-share-text" : ""}>${esc(active.detail)}</p>
         </div>
         <div class="dbua-v2-detail-footer">${active.source
-          ? `${ruleShareButton(active.label).replace('</button>', ' Enviar ao chat</button>')}
+          ? `${active.id==="power-drain" ? '<button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="powerDrain">Usar no Grapple</button>' : ''}${ruleShareButton(active.label).replace('</button>', ' Enviar ao chat</button>')}
              <a data-dbu-share-source href="${esc(active.source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>`
           : `${issue ? `<div id="dbua-hud-action-issue" class="dbua-action-issue"><i class="fas fa-lock" aria-hidden="true"></i> ${esc(issue)}</div>` : ""}
              <button type="button" class="dbua-v2-execute" data-dbu-hud-action="hud-run" data-hud-id="${esc(active.id)}"

@@ -1,3 +1,4 @@
+import { rapidMovement093, supportBonus093 } from "../rules/priority-maneuvers-v093.mjs";
 import { prepareCharacterCreation093 } from "../rules/migration-v093.mjs";
 import { effectiveCondition } from "../rules/attack-conditions-v093.mjs";
 import { actorRegionContext, applyRegionCombatStats } from "../rules/region-environment-v093.mjs";
@@ -2052,8 +2053,10 @@ export class DBUActor extends Actor {
     // "Combat Rolls" buff applies to all three (Strike, Dodge, Wound).
     // "Strike (All)" / "Wound (All)" are the catalog dropdown's names for the
     // plain Strike/Wound buffs — accept both (the (All) forms did nothing).
-    const combatRollsBuff = this._getBuffTotal(system, "Combat Rolls");
-    system.aptitudes.strikeBuffTotal = this._getBuffTotal(system, "Strike") + combatRollsBuff - fissionCRPenalty - thresholdCRPenalty + (racialBonuses.strike || 0);
+    const combatRollsBuff = this._getBuffTotal(system, "Combat Rolls") + supportBonus093(this);
+    if (rapidMovement093(system)) system.aptitudes.rapidMovementBonus = tier;
+    else system.aptitudes.rapidMovementBonus = 0;
+    system.aptitudes.strikeBuffTotal = this._getBuffTotal(system, "Strike") + system.aptitudes.rapidMovementBonus + combatRollsBuff - fissionCRPenalty - thresholdCRPenalty + (racialBonuses.strike || 0);
     system.aptitudes.dodgeBuffTotal = this._getBuffTotal(system, "Dodge") + combatRollsBuff - fissionCRPenalty - thresholdCRPenalty + (racialBonuses.dodge || 0);
     system.aptitudes.woundBuffTotal = this._getBuffTotal(system, "Wound") + combatRollsBuff - fissionCRPenalty - thresholdCRPenalty
       + (system.fusion?._fissionWoundBonus || 0) + (racialBonuses.wound || 0);

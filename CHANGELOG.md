@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.130] — Manobras de combate
+
+- Terrain Lift e Revert usam uma ação Standard e respeitam o limite por rodada. Terrain Lift compara o modificador com a dureza. Command é Instant e cede uma ação por Minion selecionado, liberando a fase de ação e um Counter.
+- Movement desconta Ki e Capacity, limita usos e permite selecionar destino pelo card após as reações. Blockade contesta o movimento com Impulsive e restitui os custos em caso de vitória. Sudden Stop calcula a redução do deslocamento e o dano de colisão informado.
+- Energy Cancel usa um Counter no início do turno ou ao responder a um ataque. Combat Recovery oferece Steadfast para recuperar condições e a opção Spectate para gastar as ações restantes e apoiar um aliado.
+- Disarm usa Strike contra Strike ou Dodge e desequipa a arma escolhida. Power Drain exige Grapple e aplica a drenagem nas duas fichas. Confirme na mesa a concessão da manobra especial.
+- Para ações entre jogadores, mantenha um mestre conectado na cena. A colocação de arma no chão, a posição final de Blockade e o deslocamento forçado de Sudden Stop ficam a cargo da mesa.
+
 ## [1.0.12-rules093-alpha.129] — Gravidade nas cenas
 
 - O mestre pode vincular uma cena a uma ficha de planeta ou escolher a intensidade de 0 a 6. A gravidade acompanha as alterações do planeta.

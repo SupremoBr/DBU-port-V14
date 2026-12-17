@@ -20,7 +20,7 @@ export function calculateMovement(system, { squares, rapid = false, discount = 0
   return { normal, boosted, distance, valid, boostedMovement, rapidCost, cost };
 }
 
-export function openMovementCalculator(actor, title, grappleWarning = "") {
+export function openMovementCalculator(actor, title, grappleWarning = "", outOfSequence = false) {
   const { normal, boosted } = calculateMovement(actor.system);
   const read = html => calculateMovement(actor.system, {
     squares: html.find("#dbua-move-squares").val(),
@@ -44,7 +44,7 @@ export function openMovementCalculator(actor, title, grappleWarning = "") {
       </div>
       <p id="dbua-move-cost" role="status"></p>
       ${grappleWarning ? `<p class="notes">${grappleWarning}</p>` : ""}
-      <p class="notes">Movimento do token e pagamento de Ki manuais.</p>
+      <p class="notes">${uses093(actor.system) ? "Ki debitado ao confirmar. Aguarde Blockade antes de mover o token." : "Movimento do token e pagamento de Ki manuais."}</p>
     </div>`,
     buttons: {
       record: { label: "Registrar movimento", callback: read },
@@ -56,7 +56,7 @@ export function openMovementCalculator(actor, title, grappleWarning = "") {
       const refresh = () => {
         const result = read(html);
         html.find("#dbua-move-cost").text(result.valid
-          ? `${result.boostedMovement ? "Boosted Speed" : "Normal Speed"} · ${result.cost} Ki · 1 ação`
+          ? `${result.boostedMovement ? "Boosted Speed" : "Normal Speed"} · ${result.cost} Ki · ${outOfSequence ? "fora de sequência" : "1 ação"}`
           : result.boosted ? `Informe de 1 a ${result.boosted} quadrados.` : "O personagem está sem deslocamento.");
         html.find('button[data-button="record"]').prop("disabled", !result.valid);
       };
@@ -64,4 +64,30 @@ export function openMovementCalculator(actor, title, grappleWarning = "") {
       refresh();
     }
   }, { width: 430 });
+}
+
+// Resolve only a live declaration owned by the mover. Blockade removes the row.
+export async function finishMovement(token, id, turn, pick, onLeave) {
+  const actor = token?.actor;
+  if (!actor?.isOwner) return;
+  const row = () => actor.system.combatTabState?.rounds?.at(-1)?.actions?.findLast(a=>a.dbuStandardKey==='movement');
+  const valid = () => row()?.moveId === id && !row().finished && row().moveTurn === turn()
+    && row().tokenUuid === token.document.uuid && row().originX === token.document.x && row().originY === token.document.y;
+  if (!valid()) return ui.notifications.warn('Movimento encerrado, bloqueado ou token já deslocado.');
+  const point = await pick({prompt:'Clique na casa de destino do Movement.'});
+  if (!point || !valid()) return;
+  const grid = canvas.grid.size;
+  const x = Math.round((point.x - token.w/2)/grid)*grid;
+  const y = Math.round((point.y - token.h/2)/grid)*grid;
+  const center = {x:x+token.w/2,y:y+token.h/2};
+  const distance = Math.max(Math.abs(x-token.document.x),Math.abs(y-token.document.y))/grid;
+  if (!distance || distance > row().distance || !canvas.dimensions.rect.contains(center.x,center.y)
+      || token.checkCollision(center,{type:'move',mode:'any'})) return ui.notifications.warn('Destino bloqueado ou fora do deslocamento declarado. Escolha outra casa.');
+  const rounds = foundry.utils.deepClone(actor.system.combatTabState.rounds);
+  const action = rounds.at(-1).actions.find(a=>a.moveId===id);
+  action.finished = true;
+  const origin = {x:token.center.x,y:token.center.y};
+  if (!await token.document.update({x,y})) return;
+  await actor.update({'system.combatTabState.rounds':rounds});
+  await onLeave(token,origin,center,action);
 }

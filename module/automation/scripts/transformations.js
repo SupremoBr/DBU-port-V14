@@ -1,3 +1,5 @@
+import { roundUses } from "./standard-actions/context.js";
+import { recordStandardAction } from "./action-economy.js";
 import { preludeTrait093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
 import { bioAndroidFormIssue093 } from "../../rules/bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "../../rules/majin-transformations-v093.mjs";
@@ -1544,15 +1546,18 @@ export async function transformation(context = {}) {
       effectiveType: context?.effectiveType || "standard"
     });
   }
-  if (result.action === "revert") {
-    const selected = actor.system.transformations?.[result.index];
-    if (!selected?.active) {
-      ui.notifications.warn("Selecione uma Transformation ativa para reverter.");
-      return false;
+  if (["revert","revertAll"].includes(result.action)) {
+    const rows = activeOwnTransformations(actor).filter(row => result.action === "revertAll" || row.transIndex === result.index);
+    if (!rows.length) return ui.notifications.warn("Selecione uma forma ou aprimoramento ativo.");
+    const current = uses093(actor.system);
+    if (current && roundUses(actor, "revert")) return ui.notifications.warn("Revert já usado nesta rodada.");
+    if (current && !validateActionUse(actor, { label: "Revert" }).ok) return false;
+    const ok = result.action === "revertAll" ? await revertAll(actor) : await nativeDeactivate(actor, result.index);
+    if (current && rows.some(r => !actor.system.transformations[r.transIndex]?.active)) {
+      await recordStandardAction(actor, { type:"standard", dbuStandardKey:"revert", description:"Revert", actionCost:1, kiCost:0 });
     }
-    return nativeDeactivate(actor, result.index);
+    return ok;
   }
-  if (result.action === "revertAll") return revertAll(actor);
   return null;
 }
 

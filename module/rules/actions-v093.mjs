@@ -10,6 +10,7 @@ export function rowActionType093(row) {
 }
 export function rowCost093(row) {
   if (!row || row.dbuOutsideCombat || row.dbuExtraPowerStack || ['use','dodge'].includes(row.type)) return 0;
+  if (row.dbuStandardKey === 'command' && row.commandLoss) return num(row.commandLoss);
   if (['instant','out-of-sequence'].includes(rowActionType093(row))) return 0;
   return row.actionCost == null ? 1 : num(row.actionCost);
 }
@@ -32,8 +33,9 @@ export function roundPools093(actor, { excludeIndex = -1, standardBonus = 0, cou
   counterSpent = Math.max(counterSpent, num(actor.system?.combatTabState?.roundCounterCount));
   const army = adversaryRound093(actor);
   const grant = army?.actions || 0;
-  const pools = actionPools({ standardSpent, counterSpent, converted: state.converted, counterBase: grant ? 0 : 1,
-    standardBonus: standardBonus + num(state.standardBonus), counterBonus: counterBonus + num(state.counterBonus),
+  const follower = !!actor.system.minion?.enabled && !grant;
+  const pools = actionPools({ standardSpent, counterSpent, converted: state.converted, counterBase: grant || follower ? 0 : 1,
+    standardBonus: standardBonus + num(state.standardBonus) - Number(follower && !pinned), counterBonus: counterBonus + num(state.counterBonus),
     bonusMomentum: state.bonusMomentum, reducedMomentum: state.reducedMomentum, slowed: slowed?.active ? slowed.stacks || 1 : 0, pinned });
   if (grant) {
     const instantSpent = actor.system.rules093State?.adversaryInstant?.key === army.key

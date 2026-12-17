@@ -1,3 +1,4 @@
+import { minionAct093 } from "../../rules/priority-maneuvers-v093.mjs";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { roundPools093, isOwnTurn093 } from "../../rules/actions-v093.mjs";
@@ -122,7 +123,10 @@ export function validateActionUse(actor, {
   const budget = standardActionBudget(actor, { limitBonus });
 
   let message = "";
-  if (budget.pinned && attacking) message = "Pinned impede Attacking Maneuvers.";
+  if (budget.inCombat && attacking && !minionAct093(actor.system)) message = "O Minion precisa receber Command antes de atacar.";
+  else if (actor.system.rules093State?.spectator && actor.system.rules093State.spectator === globalThis.game?.combat?.id &&
+      (attacking || /Power Up|Transform|Energy Charge|Power Drain/i.test(label))) message = "Saia de Spectator para usar esta manobra.";
+  else if (budget.pinned && attacking) message = "Pinned impede Attacking Maneuvers.";
   else if (budget.pinned && movement) message = "Pinned impede Movement.";
   else if (movement && conditionActive(actor, "staggered")) message = "Staggered impede Movement.";
   else if (budget.pinned && !allowPinnedEscape && budget.limit <= 0) message = "Pinned impede esta Maneuver neste Round.";

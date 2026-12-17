@@ -1,3 +1,4 @@
+import { cancelCounter } from "./standard-actions/priority.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower, martialEnergyCharges } from "../../rules/path-to-power-v093.mjs";
 import { mandatoryChargeRanks093 } from "../../rules/techniques-v093.mjs";
@@ -831,8 +832,8 @@ async function dbuRemoveChargeGuardDown(actor, state) {
 // CANCELAR
 // ============================================================
 
-async function dbuCancelCharge(actor, token, state) {
-  const confirmed = await Dialog.confirm({
+async function dbuCancelCharge(actor, token, state, counter = false) {
+  const confirmed = counter || await Dialog.confirm({
     title: "Cancelar Energy Charge?",
     content: `
       <div class="dbua-sheet-content">
@@ -1111,6 +1112,11 @@ if (state?.active) {
 // ============================================================
 // CHARGE JÁ ATIVO
 // ============================================================
+
+if (context.energyCancel) {
+  if (!state?.active) return ui.notifications.warn("Sem Energy Charge ativo.");
+  return cancelCounter(actor, context, () => dbuCancelCharge(actor, token, state, true));
+}
 
 if (state?.active) {
   const prepared = dbuGetSourceFromPrepared(sheet, state.sourceKey);

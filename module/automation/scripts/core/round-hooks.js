@@ -1,3 +1,4 @@
+import { spectatorTurn, registerTurnChoices } from "../standard-actions/spectator.js";
 import { updateAttackConditionTurns } from "../combat/attack-follow-up.js";
 import { applyBattleRegionCombat } from "../../../rules/region-environment-foundry.mjs";
 // DBU Automation — integração de novo Round com o Combat Tracker
@@ -5,6 +6,7 @@ import { actorIdentity } from "./token-identity.js";
 import { initializeTransformationDecision, requestTransformationDecision } from "./transformation-decision.js";
 
 export function initializeRoundHooks({ dbuIsPrimaryGM } = {}) {
+registerTurnChoices();
 async function dbuNewRound(combat) {
   if (!dbuIsPrimaryGM()) return;
 
@@ -159,6 +161,7 @@ const combatHookId = Hooks.on(
     }
     // Also run on a round transition to include the first combatant, even
     // when Foundry leaves changes.turn absent or sets the same turn index.
+    if (await spectatorTurn(combat,combat.combatant?.actor)) return;
     await dbuStartCombatantTurn(combat);
   }
 );

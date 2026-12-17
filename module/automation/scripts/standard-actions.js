@@ -1,7 +1,13 @@
+import { ask, costUpdate, conditionRecovery, suddenStop } from "./standard-actions/priority.js";
+import { executeLinked, commandTargets } from "./standard-actions/linked.js";
+import { movementBlocked093, turnId093 } from "../../rules/priority-maneuvers-v093.mjs";
+import { weaponBroken } from "../../helpers/weapon-state.mjs";
+import { energyCharge } from "./energy-charge.js";
+import { spectatorSupport } from "./standard-actions/spectator.js";
 import { adaptationGain093, shinjinFocus093 } from "../../rules/bio-android-v093.mjs";
 import { favoriteIdForManeuver, hudFavorites, toggleHudFavorite } from "./hud-favorites.js";
 import { rollBreakdown, rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
-import { openMovementCalculator } from "./standard-actions/movement.js";
+import { openMovementCalculator, finishMovement } from "./standard-actions/movement.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { sizeLead } from "../../rules/size-v093.mjs";
@@ -15,7 +21,7 @@ import { readAutomationFlag, onAutomationChatRender } from "../package.mjs";
 // Ações permanecem semanticamente idênticas; atualizações quentes são agrupadas.
 // ============================================================
 
-import { getTerrainLiftState } from "./maneuvers.js";
+import { getTerrainLiftState, pickGroundPoint } from "./maneuvers.js";
 import { renderActionWindow, ACTION_WINDOW_DIALOG_OPTIONS } from "./ui/action-windows.js";
 import { getEnergyChargeAllowedTypes } from "./energy-charge.js";
 import { areAllies as areTeamAllies, areEnemies as areTeamEnemies } from "./combat-teams.js";
@@ -318,7 +324,7 @@ async function combatRecovery(context = {}) {
   const budget = standardActionBudget(actor, { limitBonus: num(modifiers.actionLimitBonus, 0) });
   const configuredMaximum = Number.isFinite(Number(modifiers.maxActions))
     ? Math.max(minActions, Math.trunc(Number(modifiers.maxActions)))
-    : null;
+    : uses093(actor.system) ? 3 : null;
   const actionLimitAttr = configuredMaximum != null ? `max="${configuredMaximum}"` : "";
 
   const windowContent = renderActionWindow({
@@ -345,12 +351,13 @@ async function combatRecovery(context = {}) {
     extra:`<div class="dbua-aw-formrow"><label for="dbua-recovery-actions">Actions gastas</label>
       <input id="dbua-recovery-actions" type="number" min="${minActions}" ${actionLimitAttr} step="1" value="${minActions}"></div>
       <label class="dbua-aw-checkbox"><input id="dbua-recovery-condition" type="checkbox">
-      Condition Recovery (não recuperar LP)</label>`,
+      Condition Recovery (não recuperar LP)</label>
+      ${uses093(actor.system) ? '<label class="dbua-aw-checkbox"><input id="dbua-spectate" type="checkbox"> Spectate · gastar ações restantes após a recuperação</label>' : ''}`,
     notes:[
       "1d10(bT) LP e Ki por Action; a pool aumenta conforme as Actions gastas.",
       "Defense −1(T) por Action até o início do próximo turno.",
       "O uso provoca Exploit para oponentes a até 8 Squares.",
-      "Condition Recovery ainda utiliza fluxo assistido para Steadfast Check e remoção da Condition.",
+      "Condition Recovery · Steadfast 6+ para remover uma condição ou stack por ação.",
       "O módulo registra Actions, mas efeitos especiais podem modificar o custo permitido."
     ],
     help:"O resultado da recuperação depende da rolagem; a prévia mostra os dados, não promete um valor fixo de LP ou Ki."
@@ -374,7 +381,7 @@ async function combatRecovery(context = {}) {
       use: { icon: '<i class="fas fa-heart-pulse"></i>', label: "Recuperar", callback: html => {
         let actions = Math.max(minActions, Math.trunc(num(html.find("#dbua-recovery-actions").val(), minActions)));
         if (configuredMaximum != null) actions = Math.min(actions, configuredMaximum);
-        return { actions, condition: !!html.find("#dbua-recovery-condition").prop("checked") };
+        return { actions, spectate: !!html.find("#dbua-spectate").prop("checked"), condition: !!html.find("#dbua-recovery-condition").prop("checked") };
       } },
       cancel: { label: "Cancelar", callback: () => null }
     },
@@ -383,8 +390,13 @@ async function combatRecovery(context = {}) {
   if (!result) return null;
 
   const actions = result.actions;
+  if (!Number.isInteger(actions) || actions < minActions || (configuredMaximum && actions > configuredMaximum)) return ui.notifications.warn("Número de ações inválido.");
+  const remaining = standardActionBudget(actor).remaining - actions;
+  if (result.spectate && remaining < 1) return ui.notifications.warn("Spectate exige pelo menos uma ação restante.");
+  const recovered = result.condition && uses093(actor.system) ? await conditionRecovery(actor, actions) : null;
   // DBU 0.9.2: 1d10(bT) usa o dado uma vez por Base Tier.
   // Para N Actions, portanto, a pool é N × bT dados d10.
+  if (roundUses(actor,"combatRecovery")) return;
   const recoveryFormula = `${actions * bt}d10`;
   const lpRoll = result.condition ? null : await (new Roll(recoveryFormula)).evaluate();
   const kiRoll = await (new Roll(recoveryFormula)).evaluate();
@@ -440,7 +452,7 @@ async function combatRecovery(context = {}) {
     actions,
     recoveredLp: actualLp,
     recoveredKi: actualKi,
-    conditionRecovery: !!result.condition,
+    conditionRecovery: !!result.condition, removed: recovered?.removed || [],
     exploitPending: true,
     exploitOpponentIds,
     exploitOpponentNames,
@@ -449,7 +461,11 @@ async function combatRecovery(context = {}) {
     createdAt: Date.now()
   };
 
+  if (result.spectate) round.actions.push({type:"standard",dbuStandardKey:"spectate",actionCost:remaining,description:"Spectate",kiCost:0});
+  if (recovered) cts.dotStacks = recovered.dot;
   await actor.update({
+    ...(result.spectate ? {"system.rules093State.spectator":game.combat.id} : {}),
+    ...(recovered?.removed.length ? {"system.conditions":recovered.rows} : {}),
     "system.lifePoints.value": lpAfter,
     "system.kiPool.value": kiAfter,
     "system.customBuffs": buffs,
@@ -474,8 +490,9 @@ async function combatRecovery(context = {}) {
 
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-heart-pulse"></i> ${esc(actor.name)} — Combat Recovery</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">Standard · ${actions} Actions</span><span class="dbu-meta-chip">1/Round</span><span class="dbu-meta-chip">Defense −${actions}(T)</span></div><div class="dbu-defend-guide">${result.condition ? `<b>Condition Recovery declarado.</b> LP não foi recuperado. O Steadfast/remoção ficará como resolução assistida nesta etapa Standard.` : `LP <b>${lpBefore} → ${lpAfter}</b> (+${actualLp})${rollBreakdownHTML([lpRoll], lpRoll.total)}`}<br>Ki <b>${kiBefore} → ${kiAfter}</b> (+${actualKi})${rollBreakdownHTML([kiRoll], kiRoll.total)}<br><b>Exploit:</b> ${exploitOpponentIds.length ? `${exploitOpponentIds.length} oponente(s) em até 8 Squares foram registrados como elegíveis.<br><b>Quem pode usar Exploit:</b> ${exploitOpponentNames.map(name => esc(name)).join(", ")}` : `nenhum oponente elegível foi detectado em até 8 Squares`}. A resposta será automatizada na camada Counter.</div></div></div>`
+    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-heart-pulse"></i> ${esc(actor.name)} — Combat Recovery</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">Standard · ${actions} Actions</span><span class="dbu-meta-chip">1/Round</span><span class="dbu-meta-chip">Defense −${actions}(T)</span></div><div class="dbu-defend-guide">${result.condition ? `<b>Condition Recovery declarado.</b> LP não foi recuperado. ${recovered ? "Steadfast " + recovered.total + (recovered.passed ? " · sucesso · removidos: " + (recovered.removed.map(r=>esc(r.id)).join(", ") || "nenhum") : " · falha") : "Resolva Steadfast."}` : `LP <b>${lpBefore} → ${lpAfter}</b> (+${actualLp})${rollBreakdownHTML([lpRoll], lpRoll.total)}`}<br>Ki <b>${kiBefore} → ${kiAfter}</b> (+${actualKi})${rollBreakdownHTML([kiRoll], kiRoll.total)}<br><b>Exploit:</b> ${exploitOpponentIds.length ? `${exploitOpponentIds.length} oponente(s) em até 8 Squares foram registrados como elegíveis.<br><b>Quem pode usar Exploit:</b> ${exploitOpponentNames.map(name => esc(name)).join(", ")}` : `nenhum oponente elegível foi detectado em até 8 Squares`}. A resposta será automatizada na camada Counter.</div></div></div>`
   });
+  if (result.spectate) await spectatorSupport(actor);
   return flag;
 }
 
@@ -878,7 +895,9 @@ async function completeSyntheticClashAsAuthority(responder, pendingId, choice, r
   pending.choice = choice;
   pending.responseRoll = responseRoll;
   pending.resolvedAt = Date.now();
-  await gmOrOwnerSetFlag(responder, `${STATE_FLAG}.pendingActions`, all, { authorityActor: responder });
+  // A failed clash may have created a new Exploit on this same actor.
+  const latest = readAutomationFlag(responder, `${STATE_FLAG}.pendingActions`) || {};
+  await gmOrOwnerSetFlag(responder, `${STATE_FLAG}.pendingActions`, {...latest,[pendingId]:pending}, { authorityActor: responder });
   return { initiator, responder, initiatorRoll: pending.initiatorRoll, responseRoll };
 }
 
@@ -895,7 +914,7 @@ export async function respondSyntheticGrappleClash(actor, pendingId, choice) {
     prepared = choice === "dodge" ? await preparedDodge(actor) : await preparedStrike(actor);
     choice = choice === "dodge" ? "dodge" : "strike";
   }
-  const responseRoll = await evaluateGrappleCheck(actor, prepared, pending.responderKind === "might" ? null : resolveParticipantActor(pending.initiator));
+  const responseRoll = await evaluateGrappleCheck(actor, prepared, pending.responderKind === "might" || pending.meta?.kind === "disarm" ? null : resolveParticipantActor(pending.initiator));
   if (!game.user.isGM && primaryGM()) {
     const response = await requestGM("dbuaStandardResolveSyntheticClashRequest", {
       responderRef: participantRef(actor),
@@ -1129,7 +1148,7 @@ async function startNativeClash(actor, targetActor, opts, pendingMeta) {
   if (["grapple-init","launch"].includes(pendingMeta.kind) && sizeLead(actor, targetActor) > 0) {
     opts = { ...opts, formula: `(${opts.formula})+${Math.min(3, sizeLead(actor, targetActor)) * tier(actor)}` };
   }
-  if (actor?.isToken || targetActor?.isToken || (sizeLead(targetActor, actor) > 0 && opts.responderKind === "strike-or-dodge")) {
+  if (pendingMeta.kind === "disarm" || actor?.isToken || targetActor?.isToken || (sizeLead(targetActor, actor) > 0 && opts.responderKind === "strike-or-dodge")) {
     const clashId = foundry.utils.randomID(12);
     const initiatorRoll = await evaluateGrappleCheck(actor, { formula: opts.formula, ct: opts.ct });
     const all = foundry.utils.deepClone(readAutomationFlag(targetActor, `${STATE_FLAG}.pendingActions`) || {});
@@ -1473,10 +1492,28 @@ async function throwManeuver(context = {}) {
 async function movement(context = {}) {
   const actor = actorFromContext(context);
   if (!actor) return ui.notifications.warn("DBU Movement: selecione seu personagem.");
+  const current = uses093(actor.system);
+  const blocked = () => movementBlocked093(actor) || roundUses(actor,"movement") >= 2;
+  if (current && blocked()) return ui.notifications.warn("Movement bloqueado neste turno ou já usado duas vezes na rodada.");
+  if (!validateActionUse(actor,{label:"Movement",movement:true,timingOverride:context.suddenStop}).ok) return;
   const grappleGate = validateGrappleMovement({ actor, token: tokenFromContext(context, actor), kind: "movement" });
-  const result = await openMovementCalculator(actor, `${esc(actor.name)} — Movement`, grappleGate.requiresClash ? esc(grappleGate.message) : "");
+  if (!grappleGate.ok && !grappleGate.requiresClash) return ui.notifications.warn(grappleGate.message);
+  const result = await openMovementCalculator(actor, `${esc(actor.name)} — Movement`, grappleGate.requiresClash ? esc(grappleGate.message) : "", context.suddenStop);
   if (!result?.valid) return null;
   const rapid = result.rapidCost > 0;
+  if (current) {
+    if (blocked()) return ui.notifications.warn("Movement indisponível.");
+    const cost = context.suddenStop ? 0 : 1;
+    const label = `Movement · ${result.distance} quadrados · ${result.cost} Ki${rapid ? " · Rapid" : ""}`;
+    const token = tokenFromContext(context,actor);
+    const doc = token?.document || token;
+    const moveId = foundry.utils.randomID();
+    const update = costUpdate(actor,"movement",label,cost,result.cost,cost ? "standard" : "out-of-sequence",
+      {moveId, moveTurn:turnId093(),rapid,distance:result.distance,tokenUuid:doc?.uuid,originX:doc?.x,originY:doc?.y});
+    if (!await actor.update(update)) return;
+    const move = grappleGate.requiresClash ? "<br>Resolva o Might Clash do Grapple antes de mover os tokens manualmente." : doc?.id && turnId093() ? `<button type="button" data-dbu-finish-move="${moveId}" data-token-id="${doc.id}">Escolher destino</button>` : "";
+    return postRuleCard(actor,"Movement",`${label} · ${cost} ação. Aguarde Blockade antes de mover o token. Para interceptar, marque ${esc(actor.name)} e use Blockade.${rapid ? " +1(T) em Strike neste turno e Dodge contra Exploit deste movimento." : ""}${move}`);
+  }
   const description = `Movement · ${result.distance} quadrado(s) · ${result.cost} Ki (pagamento manual)${rapid ? " · Rapid Movement" : ""}`;
   await recordStandardAction(actor, { type: "movement", dbuStandardKey: "movement", actionCost: 1, kiCost: 0, description });
   return postRuleCard(actor, "Movement Maneuver", `1 ação · <b>${result.distance} quadrado(s)</b> · <b>${result.cost} Ki</b>
@@ -1485,7 +1522,60 @@ async function movement(context = {}) {
     ${grappleGate.requiresClash ? `<br>${esc(grappleGate.message)}` : ""}`);
 }
 
+export async function terrainExploit(actor, sourceToken) {
+  for (const token of canvas.tokens.placeables) {
+    if (token.actor && areTeamEnemies(sourceToken,token,game.combat) && gridDistanceSquares(sourceToken,token) <= 1.001)
+      await registerExploitPending(token.actor,{sourceActor:actor,sourceToken,recipientToken:token,reason:"Terrain Lift"});
+  }
+}
+
+async function disarm(context) {
+  const { actor } = context;
+  if (roundUses(actor,"disarm")) return ui.notifications.warn("Disarm já usado nesta rodada.");
+  const target = targetOne(context,"Disarm");
+  if (!target) return;
+  const source = tokenFromContext(context,actor);
+  if (target.actor.uuid === actor.uuid || gridDistanceSquares(source,target) > meleeSquares(actor)) return ui.notifications.warn("Escolha outro personagem em alcance corpo a corpo.");
+  const weapons = Array.from(target.actor.items).filter(i=>i.system.equipmentType === "weapon" && i.system.worn && !weaponBroken(target.actor.system,i.system));
+  if (!weapons.length) return ui.notifications.warn("O alvo não empunha arma utilizável.");
+  const weapon = await ask("Disarm · 1 ação",'<label>Arma<select id="weapon">'+weapons.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")+'</select></label>',h=>h.find("#weapon").val());
+  if (!weapon || roundUses(actor,"disarm")) return;
+  const strike = await preparedStrike(actor);
+  await startNativeClash(actor,target.actor,{label:"Disarm",formula:strike.formula,ct:strike.ct,responderKind:"strike-or-dodge",
+    note:"O alvo responde com Strike ou Dodge. Falha concede Exploit."},
+    {kind:"disarm",weapon,initiator:participantRef(actor,source),target:participantRef(target.actor,target)});
+  await recordStandardAction(actor,{type:"standard",actionCost:1,dbuStandardKey:"disarm",description:"Disarm",kiCost:0});
+}
+
+function applyLinked(data,user) {
+  return executeLinked(data,user,{gridDistanceSquares,registerExploitPending,postRuleCard,userOwnsActor});
+}
+
+async function linked(context,key) {
+  const actor = context.actor;
+  const packet = {key,tokenId:tokenFromContext(context,actor)?.id,scene:canvas.scene.id,turn:turnId093()};
+  if (!packet.tokenId || !actorInActiveCombat(actor)) return ui.notifications.warn("Selecione o token em combate.");
+  if (key === "command") {
+    packet.ids = await commandTargets(actor);
+    if (!packet.ids?.length) return;
+  } else if (key === "powerDrain") {
+    if (roundUses(actor,key)) return ui.notifications.warn("Power Drain já usado nesta rodada.");
+    packet.actions = await ask("Power Drain",`<p>Confirme que possui acesso à manobra. Por ação, drene ${Math.ceil(actor.system.status.might/2)} LP e Ki do alvo agarrado.</p><label>Ações<select id="amount"><option>1</option><option>2</option><option>3</option></select></label>`,h=>Number(h.find("#amount").val()));
+    if (!packet.actions) return;
+  } else {
+    const target = targetOne(context,"Blockade");
+    if (!target) return;
+    packet.targetId = target.id;
+    packet.moveId = target.actor.system.combatTabState?.rounds?.at(-1)?.actions?.findLast(r=>r.dbuStandardKey==="movement")?.moveId;
+    if (!packet.moveId || !await ask("Blockade",`<p>Contestar o movimento de ${esc(target.actor.name)}? 1 Counter e ${2*tier(actor)} Ki.</p>`,()=>true)) return ui.notifications.info("Blockade não iniciado. Marque um alvo que declarou Movement.");
+  }
+  if (game.user.isGM) return applyLinked(packet,game.user);
+  const response = await requestGM("dbuaLinkedRequest",packet);
+  if (!response.ok) ui.notifications.warn(response.error);
+}
+
 async function command(context = {}) {
+  if (uses093(context.actor.system)) return linked(context,"command");
   const actor = actorFromContext(context);
   if (!actor) return ui.notifications.warn("DBU Command: selecione seu personagem.");
   if (roundUses(actor, "command") > 0) return ui.notifications.warn(`${actor.name}: Command já usado neste Round.`);
@@ -1532,8 +1622,13 @@ const BASE_STANDARD_ACTIONS = [
   { key: "escapePin", type: "standard", actionCost: 1, allowPinnedEscape: true, icon: "fas fa-unlock", label: "Escapar do Pin", cost: "1 Action", limit: "enquanto Pinned", mode: "contextual", available: a => currentGrapple(a)?.role === "grappled" && !!currentGrapple(a)?.pinned && conditionActive(a, "pinned"), run: escapePin },
   { key: "throw", type: "standard", actionCost: 1, attacking: true, icon: "fas fa-people-arrows-left-right", label: "Throw", cost: "1 Action", limit: "1/Round", mode: "automated", available: a => !conditionActive(a, "pinned"), detail: a => getTerrainLiftState(a) ? `Terrain Lift: H${getTerrainLiftState(a).hardness}` : "Feature/Item/Weapon", run: throwManeuver },
   { key: "thrust", type: "standard", actionCost: 1, icon: "fas fa-arrows-alt-h", label: "Thrust", cost: "1 Action", limit: "1/Round", mode: "automated", run: thrust },
-  { key: "movement", type: "standard", actionCost: 1, movement: true, icon: "fas fa-running", label: "Movement", cost: "1 Action", limit: "—", mode: "assisted", available: a => !conditionActive(a, "pinned"), run: movement },
-  { key: "command", type: "standard", actionCost: 1, icon: "fas fa-chess-king", label: "Command", cost: "Actions variáveis", limit: "1/Round", mode: "chat", run: command },
+  { key: "movement", type: "standard", actionCost: 1, movement: true, icon: "fas fa-running", label: "Movement", cost: "1 Action", limit: "2/Round", mode: "assisted", available: a => !conditionActive(a, "pinned"), run: movement },
+  { key:"command", type:"instant", actionCost:0, icon:"fas fa-chess-king", label:"Command", cost:"1 ação cedida por Minion", limit:"Minions próprios", mode:"automated", run:command },
+  { key:"disarm", type:"standard", actionCost:1, icon:"fas fa-hand", label:"Disarm", cost:"1 Action", limit:"1/Round", mode:"automated", available:a=>uses093(a.system), run:disarm },
+  { key:"powerDrain", type:"standard", actionCost:1, icon:"fas fa-droplet", label:"Power Drain", cost:"1–3 ações", limit:"1/Round", mode:"contextual", available:a=>uses093(a.system) && currentGrapple(a)?.role==="grappler", run:c=>linked(c,"powerDrain") },
+  { key:"blockade", type:"counter", deferValidation:true, label:"Blockade", available:a=>uses093(a.system), run:c=>linked(c,"blockade") },
+  { key:"suddenStop", type:"counter", deferValidation:true, label:"Sudden Stop", available:a=>uses093(a.system), run:c=>suddenStop(c.actor,movement) },
+  { key:"energyCancel", type:"counter", deferValidation:true, label:"Energy Cancel", available:a=>uses093(a.system) && a.getFlag?.("world","dbuEnergyChargeState")?.active, run:c=>energyCharge({...c,energyCancel:true}) },
   { key: "toss", type: "standard", actionCost: 1, icon: "fas fa-box", label: "Toss", cost: "1 Action", limit: "1/Round", mode: "chat", run: toss }
 ];
 
@@ -1614,7 +1709,9 @@ export async function runManeuverAction(key, context = {}) {
     });
     if (!validation.ok) return null;
   }
-  return def.run({ ...context, actor, __dbuaActionValidated: true, effectiveType: def.effectiveType });
+  if (!canControl(actor)) return;
+  try { return await def.run({ ...context, actor, __dbuaActionValidated: true, effectiveType: def.effectiveType }); }
+  catch (error) { console.error("DBU",error); ui.notifications.warn(error.message); }
 }
 
 function modeLabel(mode) {
@@ -1707,20 +1804,7 @@ export async function openManeuverCategoryPreview(type, context = {}) {
         disabled: !inEncounter,
         badge: "REUSO"
       }),
-      row({
-        icon: "fas fa-mountain",
-        label: "Terrain Lift",
-        detail: "Reutiliza a automação existente de Hardness, Feature carregada e Terrain Shield.",
-        action: "terrainLift",
-        badge: "REUSO"
-      }),
-      row({
-        icon: "fas fa-undo",
-        label: "Revert",
-        detail: "Continua dentro do macro de Transformation; este atalho apenas abre a automação já existente.",
-        action: "transformation",
-        badge: "VIA TRANSFORM"
-      }),
+      row({icon:"fas fa-chess-king",label:"Command",detail:"Ceda ações aos seus Minions.",action:"command"}),
       row({
         icon: "fas fa-hand-rock",
         label: "End Grapple / Pulled In",
@@ -1751,6 +1835,7 @@ export async function openManeuverCategoryPreview(type, context = {}) {
             try {
               const api = globalThis.DBUAutomation;
               if (action === "surge") return resolve(await api?.surge?.({ ...context, actor }));
+              if (action === "command") return resolve(await runManeuverAction("command",{...context,actor}));
               if (action === "terrainLift") return resolve(await api?.terrainLift?.({ ...context, actor }));
               if (action === "transformation") return resolve(await api?.transform?.({ ...context, actor }));
               resolve(null);
@@ -1782,8 +1867,8 @@ export async function openManeuverCategoryPreview(type, context = {}) {
 
     const infoRows = [
       row({ icon: "fas fa-running", label: "Duel Escape", detail: "Permanece no card nativo do Duel e só pode ser selecionado quando alguém tenta iniciar Duel contra você.", badge: "CONTEXTUAL" }),
-      row({ icon: "fas fa-ban", label: "Energy Cancel", detail: "Continua dentro do macro de Energy Charge; não foi duplicado no HUD.", badge: "VIA CHARGE" }),
-      row({ icon: "fas fa-road-barrier", label: "Blockade", detail: "Entrada reservada para etapa futura; sem automação de movimento forçado nesta versão.", badge: "PREPARADO" })
+      row({ icon: "fas fa-ban", label: "Energy Cancel", detail: "Use em Ações no início do turno ou ao responder a um ataque.", badge: "VIA CHARGE" }),
+      row({ icon: "fas fa-road-barrier", label: "Blockade", detail: "Marque quem declarou Movement e use Blockade em Ações.", badge: "COUNTER" })
     ].join("");
 
     const availableHtml = available.length
@@ -1958,6 +2043,17 @@ async function resolvePendingClash(initiator, responder, clashId, initSt, respSt
     pending.resolved = true;
   } else {
     const win = num(initSt.total) > num(respSt.total); // ties defender wins
+    if (pending.kind === "disarm") {
+      const item = responder.items.get(pending.weapon);
+      if (win && item?.system?.equipmentType === "weapon" && item.system.worn) {
+        await item.update({"system.worn":false});
+        await postRuleCard(initiator,"Disarm",`${initSt.total} × ${respSt.total} · ${esc(item.name)} desequipada. Escolha uma casa adjacente ao alvo para a arma cair.`);
+      } else if (!win) {
+        await registerExploitPending(responder,{sourceActor:initiator,reason:"Disarm"});
+        await postRuleCard(initiator,"Disarm",`${initSt.total} × ${respSt.total} · falha. Exploit disponível para ${esc(responder.name)}.`);
+      }
+      return;
+    }
     if (pending.kind === "grapple-init") {
       if (win) await establishGrapple(initiator, responder, pending);
       else await registerExploitPending(responder, {
@@ -2237,6 +2333,10 @@ async function standardSocketHandler(data, sender) {
   try {
     const requester = sender;
     if (!requester?.active) throw new Error("Solicitante inválido ou desconectado.");
+    if (data.type === "dbuaLinkedRequest") {
+      await applyLinked(data,requester);
+      return respond(true);
+    }
     if (data.type === "dbuaStandardResolveSyntheticClashRequest") {
       const responder = resolveParticipantActor(data.responderRef || {});
       if (!responder || !userOwnsActor(requester, responder)) throw new Error("O solicitante não controla o respondente do Grapple Check.");
@@ -2352,6 +2452,20 @@ export function registerStandardActionSettings() {
 export function initializeStandardActionsAutomation() {
   if (state.initialized) return state;
   state.initialized = true;
+  Hooks.on("updateActor",(actor,changes)=>{
+    const changed = changes.system?.rules093State;
+    if (!changed || !("spectator" in changed || "supportTarget" in changed)) return;
+    for (const c of game.combat?.combatants || []) {
+      if (c.actor && c.actor.uuid !== actor.uuid) {
+        c.actor.reset();
+        if (c.actor.sheet?.rendered) c.actor.sheet.render(false);
+      }
+    }
+  });
+  Hooks.on("updateCombat",(combat,changes)=>{
+    if (!("turn" in changes || "round" in changes)) return;
+    for (const {actor} of combat.combatants) if (actor?.system.aptitudes?.rapidMovementBonus) actor.reset();
+  });
   if (state.socketHandler) try { Hooks.off("createChatMessage", state.socketHandler); } catch {}
   state.socketHandler = listenRequests("standard", standardSocketHandler);
   state.hooks.updateActor = Hooks.on("updateActor", (actor, changes) => {
@@ -2387,6 +2501,23 @@ export function initializeStandardActionsAutomation() {
   });
   state.hooks.renderChatMessage = onAutomationChatRender((_message, html) => {
     const root = html instanceof HTMLElement ? html : html?.[0];
+    root?.querySelectorAll?.("[data-dbu-finish-move]").forEach(button => {
+      const token = canvas.tokens?.get(button.dataset.tokenId);
+      if (!token?.actor?.isOwner) { button.remove(); return; }
+      button.addEventListener("click",async () => {
+        button.disabled = true;
+        try {
+          await finishMovement(token,button.dataset.dbuFinishMove,turnId093,pickGroundPoint,async (source,origin,dest,action)=>{
+            for (const other of canvas.tokens.placeables) {
+              if (!other.actor || !areTeamEnemies(source,other,game.combat)) continue;
+              const range = meleeSquares(other.actor);
+              if (gridDistanceSquares({center:origin},other)<=range && gridDistanceSquares({center:dest},other)>range)
+                await registerExploitPending(other.actor,{sourceActor:source.actor,sourceToken:source,recipientToken:other,reason:action.rapid?"Rapid Movement":"Movement"});
+            }
+          });
+        } finally { button.disabled = false; }
+      });
+    });
     root?.querySelectorAll?.("[data-dbua-grapple-escape]").forEach(button => button.addEventListener("click", async event => {
       event.preventDefault();
       const pendingId = button.dataset.dbuaGrappleEscape;
