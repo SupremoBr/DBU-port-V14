@@ -207,6 +207,7 @@ function transformationField() {
     gradeOrStacks: new StringField({ initial: "" }),
     tierRequirement: new StringField({ initial: "" }),
     mastered: new BooleanField({ initial: false }),
+    awakeningAbilities: new ObjectField(),
     grantedMajinTraitId: new StringField({ initial: "", blank: true }),
     pureFormTraitId: new StringField({ initial: "", blank: true }),
     masteryLevel: new NumberField({ initial: null, nullable: true, integer: true, min: 0, max: 4 }),

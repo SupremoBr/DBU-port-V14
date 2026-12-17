@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.128] — Habilidades de Awakening
+
+- Spirit Control permite escolher uma habilidade espiritual por stack nas abas Transformações e Habilidades Únicas. As escolhas concedem a base grátis, com avanços pagos separadamente. O segundo stack aplica a redução de Ki.
+- Instant Transmission libera Teleport e aumenta Impulsive. Forced Spirit Fission concede bônus em Cognitive e Wound. Body Swapper concede Holstein Shock e Barrier Focus concede Barrier Bubble.
+
 ## [1.0.12-rules093-alpha.127] — Genetic Splicing e Bio-Focus Shinjin
 
 - A aba Traits mostra os Saving Throws dos genes e permite escolher as resistências variáveis. Cada resistência recebe o bônus racial e a redução do CT uma vez.

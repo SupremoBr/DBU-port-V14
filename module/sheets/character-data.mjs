@@ -1,3 +1,4 @@
+import { awakeningAbilities093 } from "../rules/awakening-abilities-v093.mjs";
 import { effectiveRacialTraitIds093, grantedMajinTraits093 } from "../rules/majin-transformations-v093.mjs";
 import { hasVersatileDemonChoice093 } from "../rules/racial-tracker-v093.mjs";
 import { getCatalogById, getRacialCatalogIndex } from "../helpers/catalog-index.mjs";
@@ -209,8 +210,9 @@ export function prepareCombatResources(system) {
   }
 
   // 3. Unique abilities (own + gained from suppressed actors in OSF)
-  const uniqueCatalog = catalog.uniqueAbilitiesCatalog || {};
-  const allUAs = [...(system.uniqueAbilities || [])];
+  const awakening = awakeningAbilities093(system);
+  const uniqueCatalog = { ...catalog.uniqueAbilitiesCatalog, ...awakening.catalog };
+  const allUAs = [...awakening.abilities];
   const fusion = system.fusion || {};
   if (fusion.isFusion && (fusion.type === "one-sided-absorption" || fusion.type === "one-sided-possession")) {
     for (const suppId of (fusion.suppressedCharacterIds || [])) {

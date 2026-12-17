@@ -1,0 +1,14 @@
+{{#if spiritChoices093.length}}
+<section class="dbu-spirit-choices">
+  <strong>Spirit Control · Habilidades espirituais</strong>
+  <small>Escolha uma habilidade gratuita por stack. Os avanços são pagos em TP.</small>
+  {{#each spiritChoices093}}
+  <label>Stack {{number}}
+    <select data-awakening-id="{{formId}}" data-spirit-slot="{{index}}" {{#unless @root.editable}}disabled{{/unless}}>
+      <option value="">Escolher habilidade</option>
+      {{selectOptions options selected=selected}}
+    </select>
+  </label>
+  {{/each}}
+</section>
+{{/if}}

@@ -1,3 +1,4 @@
+import { awakeningAbilities093 } from './awakening-abilities-v093.mjs';
 import { uses093 } from './v093.mjs';
 import { UNIQUE_ABILITIES_093, UNIQUE_ABILITIES_SOURCE_093 } from './data/unique-abilities-v093.mjs';
 
@@ -58,7 +59,7 @@ function accessibleUniqueKeys093(actor, system) {
   const add = rows => {
     for (const row of rows || []) keys.add(row.abilityKey);
   };
-  add(system.uniqueAbilities);
+  add(awakeningAbilities093(system).abilities);
   const fusion = system.fusion;
   if (fusion?.isFusion && ["one-sided-absorption", "one-sided-possession"].includes(fusion.type)
       && !actor._blockGainedAbilities?.(system)) {
@@ -72,6 +73,8 @@ function accessibleUniqueKeys093(actor, system) {
 export function uniqueCombatPassives093(actor, system, tier) {
   const keys = accessibleUniqueKeys093(actor, system);
   return {
+    ...(keys.has('instant_transmission') ? { impulsiveSave: tier } : {}),
+    ...(keys.has('forced_spirit_fission') ? { cognitiveSave: system.baseTier || 1, wound: system.baseTier || 1 } : {}),
     boostedSpeed: keys.has("dragon_dash") ? tier : 0,
     initiative: keys.has("precognition") ? tier : 0
   };

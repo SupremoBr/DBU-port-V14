@@ -5,6 +5,7 @@ import { loadSystemTemplates } from "./foundry-compat.mjs";
  */
 export async function preloadHandlebarsTemplates() {
   const templatePaths = [
+    "systems/DBU-MRR-OLD/templates/actor/parts/spirit-control.hbs",
     // Actor sheet and partials
     "systems/DBU-MRR-OLD/templates/actor/character-sheet.hbs",
     "systems/DBU-MRR-OLD/templates/actor/parts/tab-main.hbs",

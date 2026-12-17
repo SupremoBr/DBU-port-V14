@@ -26,6 +26,8 @@
     </div>
   </div>
 
+  {{> "systems/DBU-MRR-OLD/templates/actor/parts/spirit-control.hbs"}}
+
   {{!-- Section Header --}}
   <div class="section-header">
     Unique Abilities
@@ -48,9 +50,11 @@
         {{#if data.legacy}}<span class="unique-type-badge">Legado</span>{{/if}}
         <span class="unique-tp-badge">TP: {{tpCost}}</span>
         {{#unless isGained}}
+        {{#if grantedBy}}<span class="gained-badge">Base gratuita · {{grantedBy}}</span>{{else}}
         <label class="unique-free-label">
           <input type="checkbox" class="unique-free-check" data-unique-index="{{@index}}" {{#if free}}checked{{/if}} /> Free
         </label>
+        {{/if}}
         <button type="button" class="delete-btn" data-action="delete-unique" data-unique-index="{{@index}}">
           <i class="fas fa-trash"></i>
         </button>
@@ -66,7 +70,7 @@
           <div class="unique-field">
             <label>Type</label>
             {{#if chooseType}}
-            <select data-dbu-unique-type="{{uniqueIndex}}" aria-label="Type">
+            <select {{#if isGained}}data-awakening-id="{{awakeningId}}" data-ability-key="{{abilityKey}}"{{else}}data-dbu-unique-type="{{uniqueIndex}}"{{/if}} aria-label="Type">
               <option value="">Selecione</option>
               <option value="Technical" {{#if (eq abilityType "Technical")}}selected{{/if}}>Technical</option>
               <option value="Magical" {{#if (eq abilityType "Magical")}}selected{{/if}}>Magical</option>
@@ -287,6 +291,19 @@
       </div>
 
       {{!-- Advancements --}}
+      {{#if awakeningId}}
+      {{#if awakeningAdvances.length}}
+      <div class="unique-advres-section">
+        <div class="advdis-header">Avanços pagos</div>
+        {{#each awakeningAdvances}}
+        <label class="dbu-spirit-advance">
+          <input type="checkbox" data-awakening-id="{{ability.awakeningId}}" data-ability-key="{{ability.abilityKey}}" data-advancement="{{id}}" {{checked selected}} />
+          {{name}} · {{tpCost}} TP {{#if prerequisites}}({{prerequisites}}){{/if}}
+        </label>
+        {{/each}}
+      </div>
+      {{/if}}
+      {{else}}
       {{#if hasAdvancements}}
       <div class="unique-advres-section">
         <div class="advdis-header">
@@ -323,6 +340,7 @@
       </div>
       {{/if}}
 
+      {{/if}}
       {{!-- Restrictions --}}
       {{#if hasRestrictions}}
       <div class="unique-advres-section">

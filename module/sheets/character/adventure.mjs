@@ -1,3 +1,4 @@
+import { awakeningAbilities093 } from "../../rules/awakening-abilities-v093.mjs";
 import { adventureManeuvers093, adventureRestActions } from "../../rules/adventure-maneuvers-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { inCombat093 } from "../../rules/actions-v093.mjs";
@@ -101,7 +102,7 @@ const gearTypes = { basicItem: "basic", weapon: "weapon", apparel: "apparel" };
 function actorAdventureAbilities(actor, sheet = actor.sheet) {
   const context = {};
   sheet?._prepareUniqueData?.(context, actor.system);
-  return context.characterUniques ?? actor.system.uniqueAbilities ?? [];
+  return context.characterUniques ?? awakeningAbilities093(actor.system).abilities;
 }
 
 function materializationOptions(sheet) {

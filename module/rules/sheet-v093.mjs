@@ -1,3 +1,4 @@
+import { awakeningAbilities093, updateAwakeningAbility093 } from './awakening-abilities-v093.mjs';
 import { addChanneledChaos093, chaosDieView093, promptChaosDieExtra093, rollChaosDie093, useChanneledChaos093 } from "./chaos-die-v093.mjs";
 import { geneticSaves093, shinjinFocus093, bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
@@ -285,11 +286,12 @@ export function installRulesSheet093(Sheet) {
         await promptPressureCheck093(this.actor, button.dataset.rules093Pressure);
       } finally { button.disabled = false; }
     });
+    html.on('change', '[data-awakening-id]', event => updateAwakeningAbility093(this.actor, event.currentTarget));
     html.on('change', '[data-dbu-unique-type]', async event => {
       const { value, dataset } = event.currentTarget;
       const rows = structuredClone(this.actor.system.uniqueAbilities || []);
       const row = rows[Number(dataset.dbuUniqueType)];
-      const data = CONFIG.DBU?.uniqueAbilitiesCatalog?.[row?.abilityKey];
+      const data = awakeningAbilities093(this.actor.system).catalog[row?.abilityKey] ?? CONFIG.DBU?.uniqueAbilitiesCatalog?.[row?.abilityKey];
       if (data?.abilityType !== 'Technical/Magical' || data.legacy) return;
       if (!['', 'Technical', 'Magical'].includes(value)) return;
       row.abilityType = value;
@@ -360,6 +362,7 @@ export function installRulesSheet093(Sheet) {
   wrap('getData', async function(original, ...args) {
     const context = await original(...args);
     context.racialResources093 = racialResourceView093(this.actor);
+    context.spiritChoices093 = awakeningAbilities093(this.actor.system).slots;
     context.geneticSaves093 = geneticSaves093(this.actor.system);
     context.shinjinFocus093 = shinjinFocus093(this.actor.system);
     context.adaptation093 = adaptationView093(this.actor.system);

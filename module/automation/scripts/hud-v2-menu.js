@@ -1,3 +1,4 @@
+import { awakeningAbilities093 } from "../../rules/awakening-abilities-v093.mjs";
 import { shinjinFocus093 } from "../../rules/bio-android-v093.mjs";
 import { hudRacialResources } from "./hud-racial-resources.js";
 import { adventureActionsForHud } from "../../sheets/character/adventure.mjs";
@@ -122,12 +123,14 @@ function uniqueHudEntries(actor) {
   const context = {};
   actor.sheet?._prepareUniqueData?.(context, actor.system);
   const catalog = globalThis.CONFIG?.DBU?.uniqueAbilitiesCatalog || {};
-  const abilities = context.characterUniques ?? (actor.system.uniqueAbilities || []).map(ability =>
-    ({ ...ability, data: catalog[ability.abilityKey] }));
+  const fallback = context.characterUniques ? null : awakeningAbilities093(actor.system);
+  const abilities = context.characterUniques ?? fallback.abilities.map(ability =>
+    ({ ...ability, data: fallback.catalog[ability.abilityKey] ?? catalog[ability.abilityKey] }));
   return abilities.filter(ability => ability.data).map(ability => ({
     id: ability.isGained ? ability.abilityKey : ability.id, name: ability.data.name, source: ability.data.source,
     description: [
       [ability.data.actionCost, ability.kpEffective == null ? ability.data.kpCost : `${ability.kpEffective} KP`].filter(Boolean).join(' · '),
+      ability.grantedBy || ability.gainedFrom,
       ability.data.effect
     ].filter(Boolean).join(' · '),
     effects: [

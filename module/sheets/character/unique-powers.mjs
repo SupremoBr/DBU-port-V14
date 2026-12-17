@@ -1,3 +1,4 @@
+import { awakeningAbilities093 } from "../../rules/awakening-abilities-v093.mjs";
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { getRacialCatalogIndex } from "../../helpers/catalog-index.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -69,8 +70,9 @@ export const uniquePowersMethods = {
   },
 
   _prepareUniqueData(context, system) {
-    const uniques = system.uniqueAbilities || [];
-    const catalog = CONFIG.DBU?.uniqueAbilitiesCatalog || {};
+    const awakening = awakeningAbilities093(system);
+    const uniques = awakening.abilities;
+    const catalog = { ...CONFIG.DBU?.uniqueAbilitiesCatalog, ...awakening.catalog };
     const uaTier = system.tier || 1;
     const uaBaseTier = system.baseTier || 1;
     const uaTalents = system.talents || [];
@@ -93,6 +95,7 @@ export const uniquePowersMethods = {
         ? Math.max(0, kpResolved - 2 * uaTier) : kpResolved;
       // Tiring aura: +1(T) KP per rank on Unique Abilities while in the aura
       if (kpEffective != null) {
+        if (awakening.stacks >= 2 && data.source === "https://dbu-rpg.com/spirit-control/") kpEffective -= 2 * uaTier;
         const tAura = this.actor._getActiveAura(system);
         for (const dis of (tAura?.disadvantages || [])) {
           if (dis.name === "Tiring") kpEffective += (dis.ranks || 1) * uaTier;
@@ -133,7 +136,10 @@ export const uniquePowersMethods = {
         kpModified: kpEffective !== kpResolved,
         isSustained,
         shapeshift,
-        ...prepareUniqueSelections(this, ua, data)
+        ...prepareUniqueSelections(this, ua, data),
+        awakeningAdvances: ua.isGained ? (data.advancements || []).filter(option => !option.legacy).map(option => ({
+          ...option, selected: ua.advancements.some(row => row.advancementId === option.id)
+        })) : []
       };
     });
 
@@ -395,8 +401,9 @@ export const uniquePowersMethods = {
   },
 
   _calcUniqueTotalTP(system) {
-    const uniques = system.uniqueAbilities || [];
-    const catalog = CONFIG.DBU?.uniqueAbilitiesCatalog || {};
+    const awakening = awakeningAbilities093(system);
+    const uniques = awakening.abilities;
+    const catalog = { ...CONFIG.DBU?.uniqueAbilitiesCatalog, ...awakening.catalog };
     return uniques.reduce((sum, ua) => {
       const data = catalog[ua.abilityKey] || { tpCost: 0, advancements: [], restrictions: [] };
       return sum + this._calcUniqueTPCost(ua, data);
@@ -431,8 +438,10 @@ export const uniquePowersMethods = {
 
   async _onAddUnique(event) {
     event.preventDefault();
-    const catalog = CONFIG.DBU?.uniqueAbilitiesCatalog || {};
-    const existing = this.actor.system.uniqueAbilities || [];
+    const awakening = awakeningAbilities093(this.actor.system);
+    const catalog = { ...CONFIG.DBU?.uniqueAbilitiesCatalog };
+    for (const key of awakening.purchasable) catalog[key] = awakening.catalog[key];
+    const existing = awakening.abilities;
     const existingKeys = existing.map(u => u.abilityKey);
 
     const available = Object.entries(catalog)
@@ -455,7 +464,9 @@ export const uniquePowersMethods = {
     if (!result || !Object.hasOwn(catalog, result) || catalog[result].legacy) return;
 
     const current = this.actor.system.uniqueAbilities || [];
-    if (current.some(row => row.abilityKey === result)) return;
+    const latest = awakeningAbilities093(this.actor.system);
+    if (latest.abilities.some(row => row.abilityKey === result)) return;
+    if (awakening.catalog[result] && !latest.purchasable.includes(result)) return;
     const uniques = foundry.utils.deepClone(current);
     const nextId = uniques.length > 0 ? Math.max(...uniques.map(u => u.id || 0)) + 1 : 1;
     uniques.push({ id: nextId, abilityKey: result, free: false, advancements: [], restrictions: [] });
@@ -488,7 +499,7 @@ export const uniquePowersMethods = {
     const index = Number(event.currentTarget.dataset.uniqueIndex);
     const uniques = foundry.utils.deepClone(this.actor.system.uniqueAbilities || []);
     if (index < 0 || index >= uniques.length) return;
-    const catalog = CONFIG.DBU?.uniqueAbilitiesCatalog || {};
+    const catalog = { ...CONFIG.DBU?.uniqueAbilitiesCatalog, ...awakeningAbilities093(this.actor.system).catalog };
     const data = catalog[uniques[index].abilityKey];
     if (!data) return;
     const available = uniqueAbilityOptions(data, uniques[index].restrictions).advancements;
@@ -517,7 +528,7 @@ export const uniquePowersMethods = {
     const unique = uniques[uIdx];
     const selected = unique?.advancements[aIdx];
     if (!selected) return;
-    const data = CONFIG.DBU?.uniqueAbilitiesCatalog?.[unique.abilityKey];
+    const data = awakeningAbilities093(this.actor.system).catalog[unique.abilityKey] ?? CONFIG.DBU?.uniqueAbilitiesCatalog?.[unique.abilityKey];
     const option = data && uniqueAbilityOptions(data, unique.restrictions).advancements
       .find(row => row.id === event.currentTarget.value);
     if (!option || unique.advancements.some((row, i) => i !== aIdx && row.advancementId === option.id)) {
@@ -547,7 +558,7 @@ export const uniquePowersMethods = {
     const unique = uniques[uIdx];
     const selected = unique?.advancements[aIdx];
     if (!selected) return;
-    const data = CONFIG.DBU?.uniqueAbilitiesCatalog?.[unique.abilityKey];
+    const data = awakeningAbilities093(this.actor.system).catalog[unique.abilityKey] ?? CONFIG.DBU?.uniqueAbilitiesCatalog?.[unique.abilityKey];
     const option = data?.advancements?.find(row => row.id === selected.advancementId);
     if (!option) return;
     const max = data.source && !option.legacy ? option.maxRanks ?? 1 : 5;

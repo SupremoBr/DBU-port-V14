@@ -9,7 +9,7 @@ import { progressionSkillsMethods } from '../module/sheets/character/progression
 
 const catalog = uniqueAbilityCatalog093(UNIQUE_ABILITIES_DATA);
 globalThis.CONFIG = { DBU: { uniqueAbilitiesCatalog: catalog } };
-globalThis.foundry = { utils: { deepClone: structuredClone } };
+globalThis.foundry = { utils: { deepClone: structuredClone, escapeHTML: String } };
 
 test('official Unique Abilities have summaries, costs and links alongside preserved legacy entries', () => {
   const current = Object.values(catalog).filter(row => !row.legacy);
@@ -138,4 +138,79 @@ test('Skill Bonuses and check modifiers apply separately in the sheet and togeth
   await sheet._onRollSkill(event);
   assert.match(content[0], /1d10\+1/);
   assert.match(content[0], /CT 9\+.*CRIT/);
+});
+
+test('Spirit Control choices persist, gate dependent abilities and keep advancement TP separate', async () => {
+  const { awakeningAbilities093, updateAwakeningAbility093 } = await import('../module/rules/awakening-abilities-v093.mjs');
+  const { adventureManeuvers093 } = await import('../module/rules/adventure-maneuvers-v093.mjs');
+  const { hudV2Panel } = await import('../module/automation/scripts/hud-v2-menu.js');
+  const actor = {
+    system: { rulesVersion: '0.9.3', tier: 3, baseTier: 2, uniqueAbilities: [], transformations: [
+      { id: 1, name: 'Spirit Control', catalogKey: 'r093_spirit_control_spirit_control', active: true, gradeOrStacks: '1/3' }
+    ] },
+    async update(changes) { this.system.transformations = JSON.parse(JSON.stringify(changes['system.transformations'])); },
+    _getActiveAura() { return null; }
+  };
+  const sheet = { ...uniquePowersMethods, actor };
+  const view = () => awakeningAbilities093(actor.system);
+  const pick = (index, value) => updateAwakeningAbility093(actor, { dataset: { awakeningId: '1', spiritSlot: String(index) }, value });
+  assert.equal(view().slots.length, 1);
+  await pick(0, 'forced_spirit_fission');
+  assert.equal(view().abilities.length, 0);
+  await pick(0, 'instant_transmission');
+  assert.equal(view().abilities.length, 1);
+  assert.equal(sheet._calcUniqueTotalTP(actor.system), 0);
+  assert.equal(uniqueCombatPassives093(actor, actor.system, 3).impulsiveSave, 3);
+  assert.ok(adventureManeuvers093(actor.system, view().abilities).some(row => row.name === 'Teleport'));
+  assert.match(hudV2Panel({ tab: 'unique', actor }), /Instant Transmission/);
+  const context = {};
+  sheet._prepareUniqueData(context, actor.system);
+  assert.equal(context.characterUniques[0].kpEffective, 12);
+  actor.system.transformations[0].gradeOrStacks = '3/3';
+  await pick(1, 'instant_transmission');
+  assert.equal(view().abilities.length, 1);
+  await pick(1, 'forced_spirit_fission');
+  assert.equal(uniqueCombatPassives093(actor, actor.system, 3).wound, 2);
+  assert.equal(view().slots[2].options.instant_transmission_assault, undefined);
+  await updateAwakeningAbility093(actor, { dataset: { awakeningId: '1', abilityKey: 'instant_transmission', advancement: 'combat_transmitter' }, checked: true });
+  await pick(2, 'instant_transmission_assault');
+  assert.equal(view().abilities.length, 3);
+  assert.equal(sheet._calcUniqueTotalTP(actor.system), 10);
+  sheet._prepareUniqueData(context, actor.system);
+  assert.equal(context.characterUniques[0].kpEffective, 6);
+  actor.system.transformations[0].gradeOrStacks = '1/3';
+  assert.equal(view().abilities.length, 1);
+  await pick(0, 'spiritual_healing');
+  assert.equal(view().abilities[0].abilityKey, 'spiritual_healing');
+  assert.equal(sheet._calcUniqueTotalTP(actor.system), 0);
+  assert.equal(actor.system.uniqueAbilities.length, 0);
+  assert.equal(uniqueCombatPassives093(actor, actor.system, 3).impulsiveSave, undefined);
+});
+
+test('Body Swapper and Barrier Focus grant once and leave purchased abilities intact', async () => {
+  const { awakeningAbilities093 } = await import('../module/rules/awakening-abilities-v093.mjs');
+  const system = { rulesVersion: '0.9.3', uniqueAbilities: [{ id: 7, abilityKey: 'holstein_shock', free: false }],
+    transformations: [
+      { id: 1, name: 'Body Swapper', catalogKey: 'r093_body_swapper_body_swapper', active: true },
+      { id: 2, name: 'Barrier Focus', catalogKey: 'r093_barrier_focus_barrier_focus', active: true }
+    ] };
+  assert.deepEqual(awakeningAbilities093(system).abilities.map(row => row.abilityKey), ['holstein_shock', 'barrier_bubble']);
+  assert.equal(uniquePowersMethods._calcUniqueTotalTP(system), 0);
+  system.transformations = [];
+  assert.equal(uniquePowersMethods._calcUniqueTotalTP(system), 5);
+  assert.equal(system.uniqueAbilities[0].free, false);
+});
+
+test('disabling Spirit Control restores paid costs and reactivation restores the saved choice', async () => {
+  const { awakeningAbilities093 } = await import('../module/rules/awakening-abilities-v093.mjs');
+  const form = { id: 1, active: true, catalogKey: 'r093_spirit_control_spirit_control',
+    awakeningAbilities: { choices: ['spiritual_healing'] } };
+  const system = { rulesVersion: '0.9.3', uniqueAbilities: [{ id: 5, abilityKey: 'spiritual_healing' }], transformations: [form] };
+  assert.equal(uniquePowersMethods._calcUniqueTotalTP(system), 0);
+  form.active = false;
+  assert.equal(uniquePowersMethods._calcUniqueTotalTP(system), 10);
+  assert.equal(awakeningAbilities093(system).catalog.spiritual_healing.name, 'Spiritual Healing');
+  form.active = true;
+  assert.equal(awakeningAbilities093(system).abilities.length, 1);
+  assert.equal(uniquePowersMethods._calcUniqueTotalTP(system), 0);
 });

@@ -773,3 +773,25 @@
   gap: 4px;
 }
 .dbu-old.sheet .dbu-genetic-saves select { width: 100%; min-height: 32px; }
+
+.dbu-old.sheet .dbu-spirit-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 10px;
+  padding: 10px;
+  border-left: 3px solid var(--accent-cyan);
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+.dbu-old.sheet .dbu-spirit-choices strong { color: var(--accent-cyan-light); }
+.dbu-old.sheet .dbu-spirit-choices label { flex: 1 1 210px; min-width: 0; }
+.dbu-old.sheet .dbu-spirit-choices select { width: 100%; min-height: 32px; }
+.dbu-old.sheet .gained-ability [data-awakening-id] { pointer-events: auto; opacity: 1; }
+.dbu-old.sheet .dbu-spirit-advance {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-block: 4px;
+}

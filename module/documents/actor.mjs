@@ -318,6 +318,10 @@ export class DBUActor extends Actor {
 
     // ---- Attribute Modifiers (with transformations, auras, buffs) ----
     const racialBonuses = racialPassiveBonuses093(system, tier, baseTier);
+    const uniqueBonuses = uniqueCombatPassives093(this, system, tier);
+    for (const key of ["impulsiveSave", "cognitiveSave", "wound"]) {
+      if (uniqueBonuses[key]) racialBonuses[key] = (racialBonuses[key] || 0) + uniqueBonuses[key];
+    }
     addChaosDieBonuses093(racialBonuses, this, tier, baseTier);
     this._calculateAttributeModifiers(system, tier);
     applyRacialAttribute093(system, tier, racialBonuses);
