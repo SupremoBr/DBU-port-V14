@@ -1,4 +1,4 @@
-import { addChanneledChaos093, chaosDieView093, promptChaosDieExtra093, useChanneledChaos093 } from "./chaos-die-v093.mjs";
+import { addChanneledChaos093, chaosDieView093, promptChaosDieExtra093, rollChaosDie093, useChanneledChaos093 } from "./chaos-die-v093.mjs";
 import { bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
@@ -246,6 +246,10 @@ export function installRulesSheet093(Sheet) {
       const action = button.dataset.dbuChaosTracker;
       button.disabled = true;
       try {
+        if (action === 'roll') {
+          await rollChaosDie093(this.actor);
+          return;
+        }
         if (action === 'extra') {
           await promptChaosDieExtra093(this.actor);
           return;
@@ -253,7 +257,8 @@ export function installRulesSheet093(Sheet) {
         if (!await addChanneledChaos093(this.actor)) warn('O ganho manual de Channeled Chaos está indisponível.');
       } finally {
         const view = chaosDieView093(this.actor);
-        if (action === 'extra') button.disabled = !(view?.canControl && view.extras.length);
+        if (action === 'roll') button.disabled = !view?.canRollOpening;
+        else if (action === 'extra') button.disabled = !(view?.canControl && view.extras.length);
         else button.disabled = !view?.canAdjustStacks;
       }
     });

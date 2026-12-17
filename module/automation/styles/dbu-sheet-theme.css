@@ -574,34 +574,79 @@
 }
 .dbua-resource-details { padding: 0 9px 8px; }
 .dbua-resource-details p { margin: 2px 0 8px; }
+/* Chaos Die shares the Battle Born layout with a pink accent. */
+.dbu-old.sheet .dbu-chaos-tracker,
+.dbua-racial-tools[data-hud-rule="resource:chaos-die"] {
+  border: 1px solid #f583bc;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #281b33, #171e38);
+}
+.dbu-old.sheet .dbu-chaos-tracker :is(.bb-header, .bb-bonus, summary),
+.dbua-racial-tools[data-hud-rule="resource:chaos-die"] summary :is(strong, i) {
+  color: #ffa2cf;
+}
+.dbu-old.sheet .dbu-chaos-tracker .bb-label { inline-size: auto; }
+.dbu-old.sheet .dbu-chaos-tracker .bb-row > b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #ff91c5;
+  color: #ffe2f1;
+}
+.dbu-old.sheet .dbu-chaos-tracker .bb-resource-adjust {
+  border-color: #926683;
+  background: #38283e;
+  color: #ffdeef;
+}
+.dbu-old.sheet .dbu-chaos-tracker .dbu-chaos-action { min-height: 32px; font-size: 12px; }
+.dbu-old.sheet .dbu-chaos-tracker button:disabled { opacity: .65; }
+.dbu-old.sheet .dbu-chaos-tracker [data-dbu-chaos-tracker="roll"]:enabled,
+.dbu-old.sheet .dbu-chaos-tracker button:enabled:hover,
+.dbua-hud-v2 .dbua-racial-tools button[data-hud-id="chaos"]:enabled {
+  background: #ff9acd;
+  color: #28142a;
+  border-color: #ffbddd;
+  font-weight: 700;
+}
 .dbua-chaos-history {
+  container-type: inline-size;
   margin-block: 8px;
   color: #e2eef6;
   font: 400 12px/1.4 system-ui, sans-serif;
 }
 .dbua-chaos-history ul {
   display: grid;
-  gap: 3px;
-  max-block-size: 12rem;
   margin: 4px 0 0;
   padding: 0;
-  overflow: auto;
   list-style: none;
 }
 .dbua-chaos-history li {
-  padding: 4px 8px;
-  border-inline-start: 2px solid #526377;
-  background: #142434;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding-block: 7px;
+  border-top: 1px solid #ffffff24;
   overflow-wrap: anywhere;
 }
-.dbua-chaos-history li.is-active { border-inline-start-color: #33d4ff; }
+.dbua-chaos-history li > * { grid-column: 1; }
+.dbua-chaos-history li.is-active b { color: #ffacd4; }
+.dbua-chaos-history li > .dbua-resource-controls {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+@container (max-width: 420px) {
+  .dbua-chaos-history li { display: block; }
+}
 .dbua-chaos-history-result { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
 .dbua-chaos-history-result small { color: #adbed0; font-size: 11px; }
-.dbua-chaos-history-result span { margin-inline-start: auto; color: #a4e5f7; font-weight: 600; }
+.dbua-chaos-history-result span { color: #ffacd4; font-weight: 600; }
 .dbua-chaos-history .dbua-resource-controls { margin-top: 4px; }
 .dbua-chaos-hint { display: block; margin-top: 4px; color: #b7c7d7; }
 .dbua-hud-v2 .dbua-chaos-history .dbua-resource-controls button,
-.dbu-old.sheet .dbu-chaos-history button { min-block-size: 32px; min-inline-size: 32px; }
+.dbu-old.sheet .dbua-chaos-history button { min-block-size: 32px; min-inline-size: 32px; }
 @media (pointer: coarse) {
   .dbua-hud-v2 .dbua-chaos-history .dbua-resource-controls button,
   .dbu-old.sheet .dbua-chaos-history button { min-block-size: 44px; min-inline-size: 44px; }
@@ -619,16 +664,14 @@
   list-style: none;
 }
 .dbua-channeled-chaos-uses li {
-  padding: 6px 8px;
-  border: 1px solid #2a465c;
-  border-radius: 4px;
-  background: #142434;
+  padding-block: 6px;
+  border-top: 1px solid #ffffff24;
   overflow-wrap: anywhere;
 }
 .dbua-chaos-cost {
   display: inline-block;
   margin-inline-start: 8px;
-  color: #a4e5f7;
+  color: #ffa2cf;
   font-weight: 600;
 }
 .dbua-channeled-chaos-uses small { display: block; color: #adbed0; font-size: 11px; }

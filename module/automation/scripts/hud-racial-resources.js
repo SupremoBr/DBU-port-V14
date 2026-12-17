@@ -95,12 +95,9 @@ export function hudRacialResources(actor) {
     const source = CATALOGS_093.transformations[internalized ? "r093_chaotic_majin_internalized_chaos" : PURE_FORM_093]?.source;
     const counters = [`Channeled Chaos ${chaos.channeledChaos}`];
     if (chaos.dieActive) counters.unshift(chaos.result ? `D6 · ${chaos.result}` : "Sem resultado");
-    const status = !chaos.participating ? "Disponível durante um combate com este personagem."
-      : !chaos.canControl ? (chaos.controlOwner ? `Controles disponíveis para ${chaos.controlOwner}.` : "Controles disponíveis para o responsável pela rolagem.")
-      : chaos.dieActive && !chaos.canRoll ? "Chaos Die inicial já rolado nesta rodada." : "";
-    const rule = [chaos.effect, status, chaos.dieActive ? "O efeito dura até o fim da rodada." : ""].filter(Boolean).join(" · ");
+    const rule = [chaos.effect, chaos.rollStatus, chaos.dieActive ? "O efeito dura até o fim da rodada." : ""].filter(Boolean).join(" · ");
     const add = group("chaos-die", chaos.dieActive ? "Chaos Die" : "Channeled Chaos", counters, rule, source, chaos.spendUses, chaos.rollHistory, chaos.adjustHint);
-    if (chaos.dieActive) add("chaos", "Rolar", chaos.canControl && chaos.canRoll, () => rollChaosDie093(actor));
+    if (chaos.dieActive) add("chaos", "Rolar Chaos Die", chaos.canRollOpening, () => rollChaosDie093(actor));
     if (chaos.extras.length) add("extra", "Rolagem extra", chaos.canControl, () => promptChaosDieExtra093(actor));
     for (const use of chaos.spendUses) {
       for (const action of use.actions || []) {

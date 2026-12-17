@@ -175,6 +175,7 @@ function hudAdventurePanel(actor) {
 
 function hudResourcesPanel(actor) {
   const resources = hudRacialResources(actor);
+  const isRollButton = row => row.id === "chaos" || row.id === "extra";
   const button = row => `<button type="button" class="dbua-v2-utility" data-dbu-hud-action="racial-use"
     data-hud-id="${esc(row.id)}" ${row.title ? `title="${esc(row.title)}" aria-label="${esc(row.title)}"` : ""}
     ${row.enabled ? "" : "disabled"}>${esc(row.label)}</button>`;
@@ -186,6 +187,7 @@ function hudResourcesPanel(actor) {
         <summary><i class="fas fa-chevron-right" aria-hidden="true"></i><strong>${esc(name)}</strong>
           ${counters.length ? `<span class="dbua-resource-counters">${counters.map(value => `<span>${esc(value)}</span>`).join("")}</span>` : ""}</summary>
         <div class="dbua-resource-details">
+          ${id === "chaos-die" ? `<div class="dbua-resource-controls">${controls.filter(isRollButton).map(button).join("")}</div>` : ""}
           ${rollHistory.length ? `<div class="dbua-chaos-history">
             <strong>Rolagens desta rodada</strong>
             <ul>${[...rollHistory].sort((a, b) => Number(b.active) - Number(a.active)).map(entry => `<li${entry.active ? ' class="is-active"' : ""}>
@@ -201,7 +203,7 @@ function hudResourcesPanel(actor) {
             <small class="dbua-chaos-hint">${esc(adjustHint)}</small>
           </div>` : ""}
           ${rule ? `<p>${esc(rule)}</p>` : ""}
-          <div class="dbua-resource-controls">${controls.filter(row => row.rollId == null).map(button).join("")}
+          <div class="dbua-resource-controls">${controls.filter(row => row.rollId == null && (id !== "chaos-die" || !isRollButton(row))).map(button).join("")}
             ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Regra completa</a>` : ""}</div>
           ${spendUses.length ? `<div class="dbua-channeled-chaos-uses">
             <strong>Usos de Channeled Chaos</strong>

@@ -1703,6 +1703,7 @@ test('Chaos Die controls target a die in the current round from the resource pan
     const [first, second] = chaosDieView093(actor).rollHistory;
     assert.deepEqual([first.effect, second.effect], ['Defense Value e Soak −1', 'Modificadores de Force e Magic +2']);
     const panel = hudV2Panel({ tab: 'resources', actor });
+    assert.ok(panel.indexOf('Rolar Chaos Die') >= 0 && panel.indexOf('Rolar Chaos Die') < panel.indexOf('Dado 1'));
     assert.match(panel, /Dado 1 · D6 1[^]*data-hud-id="chaos-roll-1-adjustUp"/);
     assert.match(panel, /Dado 2 · D6 4[^]*data-hud-id="chaos-roll-2-reroll"/);
     const control = hudRacialResources(actor).flatMap(group => group.controls)
@@ -1710,7 +1711,10 @@ test('Chaos Die controls target a die in the current round from the resource pan
     assert.equal(await control.run(), true);
     assert.equal(await useChanneledChaos093(actor, 'adjustUp', combat, first.id), false);
     assert.equal(chaosDieView093(actor).result, 4);
-    assert.equal(await useChanneledChaos093(actor, 'reroll', combat, first.id), true);
+    const reroll = hudRacialResources(actor).flatMap(group => group.controls)
+      .find(entry => entry.id === 'chaos-roll-1-reroll');
+    assert.equal(reroll.enabled, true);
+    assert.equal(await reroll.run(), true);
     assert.equal(await useChanneledChaos093(actor, 'reroll', combat, second.id), false);
     const view = chaosDieView093(actor);
     assert.deepEqual(view.rollHistory.map(row => [row.faceLabel, row.active]), [

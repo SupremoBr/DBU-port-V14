@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.126] — Chaos Die na ficha e no HUD
+
+- O botão Rolar Chaos Die fica acima do histórico. O painel rosa mostra os dados e controles por linha e explica quando a rolagem inicial está indisponível.
+
 ## [1.0.12-rules093-alpha.125] — Ficha de planeta
 
 - Novo tipo de ator Planeta, com atributos, fatores oficiais, gravidade, atmosfera e Lifeforce com recuperação mensal. Inclui campos para fatores próprios, locais, habitantes e história.

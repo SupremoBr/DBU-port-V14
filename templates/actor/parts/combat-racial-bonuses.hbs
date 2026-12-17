@@ -159,7 +159,7 @@
       {{/if}}
 
       {{#if chaosDie093}}
-      <section class="battle-born-tracker" aria-label="Chaos Die e Channeled Chaos">
+      <section class="battle-born-tracker dbu-chaos-tracker" aria-label="Chaos Die e Channeled Chaos">
         <div class="bb-header">
           <i class="fas fa-dice-d6" aria-hidden="true"></i>
           {{#if chaosDie093.dieActive}}Chaos Die{{else}}Channeled Chaos{{/if}}
@@ -178,6 +178,9 @@
           <span>Sem resultado nesta rodada</span>
           {{/if}}
           {{#if editable}}
+          <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-tracker="roll" {{#unless chaosDie093.canRollOpening}}disabled{{/unless}}>
+            <i class="fas fa-dice-d6" aria-hidden="true"></i> Rolar Chaos Die
+          </button>
           {{#if chaosDie093.extras.length}}
           <button type="button" class="bb-resource-adjust dbu-chaos-action" data-dbu-chaos-tracker="extra" {{#unless chaosDie093.canControl}}disabled{{/unless}}>
             <i class="fas fa-plus" aria-hidden="true"></i> Rolagem extra
@@ -186,6 +189,7 @@
           {{/if}}
         </div>
         {{/if}}
+        {{#if editable}}{{#if chaosDie093.rollStatus}}<small class="dbua-chaos-hint">{{chaosDie093.rollStatus}}</small>{{/if}}{{/if}}
         {{#if chaosDie093.rollHistory.length}}
         <div class="dbua-chaos-history">
           <strong>Rolagens desta rodada</strong>

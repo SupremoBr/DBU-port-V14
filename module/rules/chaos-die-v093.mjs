@@ -177,6 +177,9 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   const effect = dieActive ? chaosEffect(system, state?.die)?.label : undefined;
   const history = participating ? roundRollHistory(system, state) : [];
   const canReroll = participating && !!history.length && hasReroll && !encounter?.rerolled;
+  let rerollHint = 'Internalized Chaos · 1 rerrolagem por encontro.';
+  if (!hasReroll) rerollHint = 'Rerrolar exige Internalized Chaos ativo.';
+  else if (encounter?.rerolled) rerollHint = 'Rerrolagem já usada neste encontro.';
   const canAdjust = canControl && dieActive && points > 0 && spendUses.some(use => use.id === 'adjust');
   const rollHistory = history.map((entry, index) => {
     const active = !!effect && index === history.length - 1;
@@ -189,21 +192,27 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
       actions: [
         { id: 'adjustDown', label: '−1', title: 'Reduzir o D6 em 1 · 1 stack', enabled: canAdjust && !entry.adjusted && entry.result > 1 },
         { id: 'adjustUp', label: '+1', title: 'Aumentar o D6 em 1 · 1 stack', enabled: canAdjust && !entry.adjusted && entry.result < 6 },
-        ...(hasReroll ? [{ id: 'reroll', label: 'Rerrolar', title: 'Internalized Chaos · uma vez por encontro', enabled: canControl && canReroll }] : [])
+        { id: 'reroll', label: 'Rerrolar', title: rerollHint, enabled: canControl && canReroll }
       ]
     };
   });
+  const canRoll = dieActive && participating && !sameRound(encounter?.openingKey ?? encounter?.key, key);
+  const controlOwner = participating ? resolutionOwner(actor)?.name : undefined;
+  let rollStatus = '';
+  if (!participating) rollStatus = 'Disponível durante um combate com este personagem.';
+  else if (!canControl) rollStatus = controlOwner ? `Controles disponíveis para ${controlOwner}.` : 'Controles disponíveis para o responsável pela rolagem.';
+  else if (dieActive && !canRoll) rollStatus = 'Chaos Die inicial já rolado nesta rodada.';
   return {
-    dieActive, spendUses, rollHistory,
-    adjustHint: points ? 'Cada ajuste custa 1 stack.' : 'Sem stacks para ajustar os dados.',
+    dieActive, spendUses, rollHistory, rollStatus,
+    adjustHint: [points ? 'Cada ajuste custa 1 stack.' : 'Sem stacks para ajustar os dados.', rerollHint].join(' '),
     canControl, hasReroll,
     canAdjustStacks: canControl && participating,
-    controlOwner: participating ? resolutionOwner(actor)?.name : undefined,
+    controlOwner,
     participating,
     result: dieActive ? state?.die : undefined,
     effect,
     channeledChaos: points, attackEffects,
-    canRoll: dieActive && participating && !sameRound(encounter?.openingKey ?? encounter?.key, key),
+    canRoll, canRollOpening: canControl && canRoll,
     canReroll,
     extras: dieActive && participating ? Object.keys(extraSources).filter(source =>
       (source === 'healing' && activePureForm(system) && encounter?.healingRound !== combat.round)
