@@ -697,6 +697,7 @@ test('an automated attack publishes one card with the native roll and the defens
     let savedPage;
     let hasArea = false;
     let blueprintAggressor = false;
+    let drainingAttack = false;
     let wager = 0;
     const journal = { id: 'journal', ownership: { gm: 3, default: 0 }, getFlag: () => 'gm',
       async createEmbeddedDocuments(_type, [page]) {
@@ -716,7 +717,7 @@ test('an automated attack publishes one card with the native roll and the defens
       assert.match(data.content, /<details class="dbu-attack-advanced"\s*>/);
       assert.match(data.content, /for="dbu-source"/);
       if (blueprintAggressor) assert.match(data.content, /Combat Blueprint · \+1 Energy Charge/);
-      return { index: 0, wager, strikeBotch: 1, woundBotch: 1, hasArea,
+      return { index: 0, wager, strikeBotch: 1, woundBotch: 1, hasArea, drainingAttack,
         ...(blueprintAggressor ? { blueprintAggressor, adaptStrike: 2 } : {}) };
     } };
     globalThis.ChatMessage = { getSpeaker: () => ({ actor: actor.id }), create: async (data, options) => {
@@ -773,7 +774,19 @@ test('an automated attack publishes one card with the native roll and the defens
     actor.system.racialOptionSelections = { [warrior]: { 4: 'Genetic Aggressor' } };
     actor.system.rules093State = { adaptation: { points: 2 } };
     blueprintAggressor = true;
-    const charged = await attack({ attackerToken, targets: [target], skipAreaTemplate: true, __dbuaActionValidated: true });
+    const attempt = () => attack({ attackerToken, targets: [target], skipAreaTemplate: true, __dbuaActionValidated: true });
+    const nativeRoll = actor.sheet._onRollTrackerAttack;
+    actor.sheet._onRollTrackerAttack = async () => undefined;
+    await attempt();
+    actor.sheet._onRollTrackerAttack = nativeRoll;
+    assert.deepEqual(actor.system.rules093State.adaptation, { points: 2 });
+    const create = ChatMessage.create;
+    ChatMessage.create = async () => undefined;
+    await assert.rejects(attempt, /card de ataque cancelada/);
+    assert.equal(actor.system.rules093State.adaptation.points, 2);
+    assert.ok(!actor.system.rules093State.adaptation.blueprintUseRound);
+    ChatMessage.create = create;
+    const charged = await attempt();
     assert.equal(charged.energyCharges, 2);
     assert.match(charged.woundBaseFormula, /\+2d8\+2d8$/);
     assert.equal(actor.system.rules093State.adaptation.points, 0);
@@ -803,6 +816,19 @@ test('an automated attack publishes one card with the native roll and the defens
     const expired = await attack({ attackerToken, targets: [target], __dbuaActionValidated: true });
     assert.equal(expired.kiCost, 7);
     assert.match(expired.woundBaseFormula, /1d10\+10\+3/);
+
+    game.combat = null;
+    actor.system.race = 'bioAndroid';
+    actor.system.racialTraits = ['r093_bio_android_uncanny_monster'];
+    actor.system.rules093State = {};
+    wager = 0;
+    drainingAttack = true;
+    ChatMessage.create = async () => { throw new Error('chat unavailable'); };
+    await assert.rejects(attempt, /chat unavailable/);
+    assert.ok(!actor.system.rules093State.drainingAttackRound);
+    ChatMessage.create = create;
+    assert.equal((await attempt()).drainingAttack, true);
+    assert.equal(actor.system.rules093State.drainingAttackRound, 'sheet:1');
   } finally {
     const { randomID, ...globals } = saved;
     Object.assign(globalThis, globals);

@@ -7,7 +7,7 @@ import {
   standardActionCostOf,
   economyActionsSpent
 } from "./economy.js";
-import { MODULE_ID, STATE_FLAG } from "./state.js";
+import { STATE_FLAG } from "./state.js";
 import { combatantForIdentity, resolveSceneToken, tokenForActor as findActorToken } from "../core/token-identity.js";
 
 export function esc(value) {
@@ -152,4 +152,38 @@ export function allText(value, out = []) {
     for (const v of Object.values(value)) allText(v, out);
   }
   return out;
+}
+
+export function gridDistanceSquares(a, b) {
+  if (!a || !b) return Infinity;
+  const grid = canvas?.grid?.size || canvas?.dimensions?.size || 100;
+  const ac = a.center || { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+  const bc = b.center || { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  return Math.max(Math.abs(ac.x - bc.x), Math.abs(ac.y - bc.y)) / grid;
+}
+
+export function meleeSquares(actor) {
+  const raw = actor?.system?.status?.meleeReach ?? actor?.system?.status?.meleeRange ?? 1;
+  if (Number.isFinite(Number(raw))) return Math.max(1, Number(raw));
+  const m = String(raw).match(/1\s*\+\s*(\d+)/);
+  if (m) return 1 + Number(m[1]);
+  const first = String(raw).match(/\d+/);
+  return Math.max(1, Number(first?.[0] || 1));
+}
+
+export function targetOne(context, label) {
+  const list = Array.from(game.user?.targets || []).filter(t => t?.actor);
+  if (list.length !== 1) {
+    ui.notifications.warn(`${label}: marque exatamente 1 alvo.`);
+    return null;
+  }
+  return list[0];
+}
+
+export async function postRuleCard(actor, title, html) {
+  if (!actor) return ui.notifications.warn(`DBU ${title}: selecione seu personagem.`);
+  return ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-book-open"></i> ${esc(actor.name)} — ${esc(title)}</span></h3><div class="dbu-card-body"><div class="dbu-defend-guide">${html}</div></div></div>`
+  });
 }

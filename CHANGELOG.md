@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.131] — HUD, manobras e ataques
+
+- Bio-Android com Artificial Warrior agora acompanha e ajusta Adaptation Points no topo da aba de traços. A ficha mostra o limite e a especialização.
+- O ataque aguarda a rolagem e o registro privado antes de descontar Adaptation Points e marcar os usos de Combat Blueprint e Draining Attack. Se o card falhar, o sistema tenta devolver os recursos raciais. Na defesa, Cross Counter oferece os pontos apenas para redução de dano.
+- Corrigidos erros no movimento durante Grapple e no cálculo de Super Stacks de Ascended Super Saiyan em fichas antigas.
+- Os fluxos de ataque, manobras e HUD foram separados em módulos menores. A ficha e as macros continuam usando as mesmas entradas públicas.
+
 ## [1.0.12-rules093-alpha.130] — Manobras de combate
 
 - Terrain Lift e Revert usam uma ação Standard e respeitam o limite por rodada. Terrain Lift compara o modificador com a dureza. Command é Instant e cede uma ação por Minion selecionado, liberando a fase de ação e um Counter.

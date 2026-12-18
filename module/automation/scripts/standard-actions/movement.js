@@ -1,3 +1,8 @@
+import { movementBlocked093, turnId093 } from "../../../rules/priority-maneuvers-v093.mjs";
+import { actorFromContext, esc, postRuleCard, roundUses, tokenFromContext } from "./core.js";
+import { recordStandardAction, validateActionUse } from "./economy.js";
+import { validateGrappleMovement } from "./grapple-state.js";
+import { costUpdate } from "./priority.js";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { uses093 } from "../../../rules/v093.mjs";
 
@@ -90,4 +95,37 @@ export async function finishMovement(token, id, turn, pick, onLeave) {
   if (!await token.document.update({x,y})) return;
   await actor.update({'system.combatTabState.rounds':rounds});
   await onLeave(token,origin,center,action);
+}
+
+export async function movement(context = {}) {
+  const actor = actorFromContext(context);
+  if (!actor) return ui.notifications.warn("DBU Movement: selecione seu personagem.");
+  const current = uses093(actor.system);
+  const blocked = () => movementBlocked093(actor) || roundUses(actor,"movement") >= 2;
+  if (current && blocked()) return ui.notifications.warn("Movement bloqueado neste turno ou já usado duas vezes na rodada.");
+  if (!validateActionUse(actor,{label:"Movement",movement:true,timingOverride:context.suddenStop}).ok) return;
+  const grappleGate = validateGrappleMovement({ actor, token: tokenFromContext(context, actor), kind: "movement" });
+  if (!grappleGate.ok && !grappleGate.requiresClash) return ui.notifications.warn(grappleGate.message);
+  const result = await openMovementCalculator(actor, `${esc(actor.name)} — Movement`, grappleGate.requiresClash ? esc(grappleGate.message) : "", context.suddenStop);
+  if (!result?.valid) return null;
+  const rapid = result.rapidCost > 0;
+  if (current) {
+    if (blocked()) return ui.notifications.warn("Movement indisponível.");
+    const cost = context.suddenStop ? 0 : 1;
+    const label = `Movement · ${result.distance} quadrados · ${result.cost} Ki${rapid ? " · Rapid" : ""}`;
+    const token = tokenFromContext(context,actor);
+    const doc = token?.document || token;
+    const moveId = foundry.utils.randomID();
+    const update = costUpdate(actor,"movement",label,cost,result.cost,cost ? "standard" : "out-of-sequence",
+      {moveId, moveTurn:turnId093(),rapid,distance:result.distance,tokenUuid:doc?.uuid,originX:doc?.x,originY:doc?.y});
+    if (!await actor.update(update)) return;
+    const move = grappleGate.requiresClash ? "<br>Resolva o Might Clash do Grapple antes de mover os tokens manualmente." : doc?.id && turnId093() ? `<button type="button" data-dbu-finish-move="${moveId}" data-token-id="${doc.id}">Escolher destino</button>` : "";
+    return postRuleCard(actor,"Movement",`${label} · ${cost} ação. Aguarde Blockade antes de mover o token. Para interceptar, marque ${esc(actor.name)} e use Blockade.${rapid ? " +1(T) em Strike neste turno e Dodge contra Exploit deste movimento." : ""}${move}`);
+  }
+  const description = `Movement · ${result.distance} quadrado(s) · ${result.cost} Ki (pagamento manual)${rapid ? " · Rapid Movement" : ""}`;
+  await recordStandardAction(actor, { type: "movement", dbuStandardKey: "movement", actionCost: 1, kiCost: 0, description });
+  return postRuleCard(actor, "Movement Maneuver", `1 ação · <b>${result.distance} quadrado(s)</b> · <b>${result.cost} Ki</b>
+    ${rapid ? "<br>Rapid Movement · +1(T) em Strike até o fim do turno e em Dodge contra Exploit provocado por este movimento." : ""}
+    <br>Ao sair do alcance corpo a corpo de um oponente, verifique Exploit.
+    ${grappleGate.requiresClash ? `<br>${esc(grappleGate.message)}` : ""}`);
 }

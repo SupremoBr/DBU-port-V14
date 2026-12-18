@@ -111,10 +111,7 @@ export async function spendAdaptation093(actor, points, updates = {}) {
   if (spending.has(actor) || !Number.isInteger(points) || points < 0) return false;
   const view = adaptationView093(actor.system);
   if (points > (view?.points || 0)) return false;
-  if (!points && !view) {
-    if (Object.keys(updates).length) await actor.update(updates);
-    return true;
-  }
+  if (!points && !Object.keys(updates).length) return true;
   const drainingRound = updates['system.rules093State.drainingAttackRound'];
   if (drainingRound && drainingRound === actor.system.rules093State?.drainingAttackRound) return false;
   if (updates[blueprintUsePath093] && updates[blueprintUsePath093] === view?.state.blueprintUseRound) return false;

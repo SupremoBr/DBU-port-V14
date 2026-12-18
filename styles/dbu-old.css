@@ -10767,6 +10767,20 @@
   box-shadow: 0 0 6px rgba(233, 69, 96, 0.5);
 }
 
+.dbu-old.sheet .dbu-adaptation-tracker :is(.bb-header, .bb-row) {
+  flex-wrap: wrap;
+}
+
+.dbu-old.sheet .dbu-adaptation-tracker .bb-row > :is(button, .bb-pips) {
+  flex: 0 0 auto;
+}
+
+.dbu-old.sheet .dbu-adaptation-option {
+  color: #ccc;
+  font-size: 0.85rem;
+}
+
+
 .bb-bonus {
   font-weight: bold;
   color: #e94560;
@@ -15699,7 +15713,6 @@
 .dbu-old.sheet .dbu-racial-combat :is(.bb-header, .bb-row) { flex-wrap: wrap; }
 .dbu-old.sheet .dbu-racial-combat .bb-label { overflow-wrap: normal; }
 .dbu-old.sheet .dbu-racial-combat .dbu-racial-tracker .bb-header { color: #e94560; }
-.dbu-old.sheet .dbu-racial-combat .dbu-adaptation-row .bb-label,
 .dbu-old.sheet .dbu-racial-combat .dbu-racial-resource-actions .bb-label { inline-size: 10rem; }
 .dbu-old.sheet .dbu-racial-combat .bonus-cards-grid {
   display: grid;

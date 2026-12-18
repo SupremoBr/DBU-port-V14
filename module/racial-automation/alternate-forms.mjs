@@ -191,7 +191,7 @@ export function applyAlternateFormBonuses(system, tier, baseTier) {
     const options = optionSelections[String(i)] || optionSelections[i] || {};
     const entry = { name: trans.name, catalogKey: key, stage: S, grade: G, bonuses: [], conditionals: [], triggered: [], perRound: [] };
 
-    applyBonusesForKey(key, system, tier, baseTier, S, G, options, entry, totals, transformations);
+    applyBonusesForKey(key, system, tier, baseTier, S, G, options, entry, totals, trans);
 
     // Catch-all: pick up any triggered/limited effects from catalog not hardcoded above
     const resolvedEffects = getResolvedTransformationEffects(trans, options);
@@ -232,7 +232,7 @@ export function applyAlternateFormBonuses(system, tier, baseTier) {
 // Per-key bonus application
 // ============================================================
 
-function applyBonusesForKey(key, system, tier, baseTier, S, G, options, entry, totals, transformations) {
+function applyBonusesForKey(key, system, tier, baseTier, S, G, options, entry, totals, trans) {
   switch (key) {
 
     // ========== SUPER SAIYAN LINE ==========
@@ -1454,9 +1454,7 @@ function applyBonusesForKey(key, system, tier, baseTier, S, G, options, entry, t
     // ========== MONSTER FORM ==========
 
     case "monster_form": {
-      // Find the active transformation entry for mastery check
-      const mfTrans = transformations.find(t => t.active && t.catalogKey === "monster_form");
-      const isMastered = mfTrans?.mastered === true;
+      const isMastered = trans.mastered === true;
       // Monstrous Ascension L1 [Permanent]: 2 chosen Attributes (not FO/MA/IN) get AMB +1(T)
       // Player records choice in options.monsterAttrs as array of attribute keys (e.g., ["ag", "pe"]).
       // Valid choices: AG/TE/SC/PE (not FO/MA/IN per catalog).

@@ -31,6 +31,32 @@
   <p class="dbu-catalog-description">Adicione o traço da sub-raça com o botão + e marque-o pelo lápis. Racial Factors normalmente trocam um traço secundário, conforme a regra de cada fator.</p>
   {{/if}}
 
+  {{#if adaptation093}}
+  <section class="battle-born-tracker dbu-adaptation-tracker" aria-label="Adaptation Points">
+    <div class="bb-header">
+      <span><i class="fas fa-dna" aria-hidden="true"></i> Adaptation Points</span>
+      <span class="bb-total">Total: {{adaptation093.points}}/{{adaptation093.max}}</span>
+    </div>
+    <div class="bb-row">
+      <span class="bb-label">Pontos</span>
+      {{#if editable}}
+      <button type="button" class="bb-resource-adjust" data-dbu-adaptation="-1"
+        aria-label="Remover 1 Adaptation Point" title="Registrar gasto de 1 ponto"
+        {{#unless adaptation093.points}}disabled{{/unless}}><i class="fas fa-minus" aria-hidden="true"></i></button>
+      {{/if}}
+      <div class="bb-pips" aria-hidden="true">
+        {{#each adaptationPips093}}<span class="bb-pip {{#if this}}filled{{/if}}"></span>{{/each}}
+      </div>
+      {{#if editable}}
+      <button type="button" class="bb-resource-adjust" data-dbu-adaptation="1"
+        aria-label="Adicionar 1 Adaptation Point" title="Registrar ganho de 1 ponto"
+        {{#if (gte adaptation093.points adaptation093.max)}}disabled{{/if}}><i class="fas fa-plus" aria-hidden="true"></i></button>
+      {{/if}}
+      {{#if adaptation093.option}}<span class="dbu-adaptation-option">{{adaptation093.option}}</span>{{/if}}
+    </div>
+  </section>
+  {{/if}}
+
   {{#if geneticSaves093.length}}
   <div class="dbu-genetic-saves">
     <strong>Genetic Splicing · Saving Throws</strong>

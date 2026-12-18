@@ -104,3 +104,39 @@ test('Limited Line caps only current Line techniques by rank', () => {
   assert.equal(normalizeAreaConfig({ shape: 'circle' }, source, actor).lineLimit, null);
   assert.equal(normalizeAreaConfig({}, source, {}).lineLimit, null);
 });
+
+test('active Grapple checks the token scene and permits movement after the clash', async () => {
+  const { validateGrappleMovement } = await import('../module/automation/scripts/standard-actions.js');
+  const actor = { getFlag: () => ({ grapple: { active: true, role: 'grappler', sceneId: 'here' } }) };
+  const token = { document: { parent: { id: 'here' } } };
+  const savedGame = globalThis.game;
+  try {
+    globalThis.game = { scenes: new Map() };
+    assert.equal(validateGrappleMovement({ actor, token }).requiresClash, true);
+  } finally {
+    globalThis.game = savedGame;
+  }
+  assert.equal(validateGrappleMovement({ actor, token, clashResolved: true }).linkedMovement, true);
+  token.document.parent.id = 'elsewhere';
+  assert.equal(validateGrappleMovement({ actor, token }).ok, false);
+});
+
+test('Ascended Super Saiyan grade 2 exempts one Super Stack only with mastery', async () => {
+  const { applyAlternateFormBonuses } = await import('../module/racial-automation/alternate-forms.mjs');
+  for (const mastered of [false, true]) {
+    const system = {
+      transformations: [{ active: true, catalogKey: 'ascended_super_saiyan', gradeOrStacks: '2', mastered }],
+      status: { superStacks: 2 }, aptitudes: { superStackStrikePenalty: 4, superStackDodgePenalty: 4 }
+    };
+    applyAlternateFormBonuses(system, 2, 1);
+    assert.equal(system.aptitudes.superStackStrikePenalty, mastered ? 2 : 4);
+    assert.equal(system.aptitudes.superStackDodgePenalty, mastered ? 2 : 4);
+  }
+});
+
+test('Draining Attack rechecks its round even without Artificial Warrior', async () => {
+  const { spendAdaptation093 } = await import('../module/rules/bio-android-v093.mjs');
+  const actor = { system: { rulesVersion: '0.9.3', race: 'bioAndroid', racialTraits: ['r093_bio_android_uncanny_monster'],
+    rules093State: { drainingAttackRound: 'combat:1' } } };
+  assert.equal(await spendAdaptation093(actor, 0, { 'system.rules093State.drainingAttackRound': 'combat:1' }), false);
+});

@@ -144,3 +144,41 @@ test('Combat Blueprint Agility removes only Diminishing Defense when spending tw
   assert.equal(state.blueprintUseRound, 'sheet:1');
   assert.match(result.hiddenOutcome.extra, /Diminishing Defense ignorada/);
 });
+
+test('Cross Counter only offers Adaptation for damage reduction', async () => {
+  const { promptDefenseAdjustments } = await import('../module/automation/scripts/combat/defense-adjustments.js');
+  globalThis.Dialog = {
+    wait: async dialog => {
+      assert.doesNotMatch(dialog.content, /id="dbu-defense-adapt-roll"/);
+      assert.match(dialog.content, /id="dbu-defense-adapt-hit"/);
+      return dialog.buttons.apply.callback({ find: () => ({ val: () => '2' }) });
+    }
+  };
+  const result = await promptDefenseAdjustments({ title: 'Cross Counter', type: 'crossCounter', adaptation: 3 });
+  assert.equal(result.adaptRoll, 0);
+  assert.equal(result.adaptHit, 2);
+});
+
+test('Power Flare does not spend Adaptation when cancelled or its Ki payment fails', async () => {
+  const updates = [];
+  const actor = {
+    name: 'Bio-Android',
+    system: {
+      rulesVersion: '0.9.3', race: 'bioAndroid', tier: 2, status: { maxCapacity: 20 },
+      racialTraits: ['r093_bio_android_artificial_warrior'],
+      rules093State: { adaptation: { points: 3 } }
+    },
+    update: async data => updates.push(data)
+  };
+  const { dbuResolveDefense } = createDefenseCore({
+    dbuPrepareSheet: async () => ({}),
+    dbuPayKiAndCapacity: async () => ({ ok: false })
+  });
+  globalThis.Dialog = { wait: async dialog => dialog.buttons.cancel.callback() };
+  assert.deepEqual(await dbuResolveDefense(actor, {}, 'powerFlare'), { cancelled: true });
+  globalThis.Dialog.wait = async dialog => dialog.buttons.apply.callback({
+    find: () => ({ val: () => '1' })
+  });
+  assert.deepEqual(await dbuResolveDefense(actor, {}, 'powerFlare'), { cancelled: true });
+  assert.deepEqual(updates, []);
+});

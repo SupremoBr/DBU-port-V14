@@ -70,7 +70,7 @@ export function hudRacialResources(actor) {
     const add = group("adaptation", "Adaptation Points", [`${adaptation.points}/${adaptation.max}`],
       "Power Up concede 1 ponto. Use os pontos na janela de ataque ou defesa para somar +1(T) por ponto à rolagem ou à redução de dano.",
       "https://dbu-rpg.com/bio-android/");
-    add("adaptation-spend", "Gastar 1", adaptation.points > 0, () => adjustAdaptation093(actor, -1));
+    add("adaptation-spend", "Registrar −1", adaptation.points > 0, () => adjustAdaptation093(actor, -1));
     add("adaptation-add", "Registrar +1", adaptation.points < adaptation.max, () => adjustAdaptation093(actor, 1));
     if (system.racialTraits?.includes("r093_bio_android_combat_blueprint")) {
       const blueprintRule = {

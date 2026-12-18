@@ -422,6 +422,14 @@ async function dbuApplyDamage(
     category = "lethal";
   }
 
+  if (
+    typeof sheet._onApplyDamage !== "function"
+  ) {
+    throw new Error(
+      "_onApplyDamage não encontrada."
+    );
+  }
+
   const adaptation = adaptationDamage093(defender.system, adjustments, category, roundKey(defender, globalThis.game?.combat));
   const reduction = extraReduction + adaptation.reduction;
   category = adaptation.category;
@@ -468,13 +476,6 @@ async function dbuApplyDamage(
 
   if (!spent) throw new Error("Os Adaptation Points do defensor mudaram. Tente aplicar o dano novamente.");
 
-  if (
-    typeof sheet._onApplyDamage !== "function"
-  ) {
-    throw new Error(
-      "_onApplyDamage não encontrada."
-    );
-  }
 
   const attacker = resolveParticipant(attack.attackerRef?.key || attack.attackerId, attack);
   let sizeDamage = 0;
@@ -781,9 +782,9 @@ async function rollDefense(
     ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points no uso escolhido e está limitado a um uso por rodada.");
     return { cancelled: true };
   }
-  if (adaptRoll && !await spendAdaptation093(defender, adaptRoll, blueprintAgility ? {
+  const commitAdaptationRoll = () => !adaptRoll || spendAdaptation093(defender, adaptRoll, blueprintAgility ? {
     [blueprintUsePath093]: blueprintRound
-  } : {})) return { cancelled: true };
+  } : {});
   if (adaptHit) incomingDamage.adaptHit = adaptHit;
   if (blueprintSurvivor) incomingDamage.blueprintSurvivor = true;
   const bonus = extraBonus + adaptRoll * (defender.system.tier || 1);
@@ -793,6 +794,7 @@ async function rollDefense(
   // DODGE
   if (defenseType === "dodge") {
     const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility });
+    if (!await commitAdaptationRoll()) return { cancelled: true };
     const success = roll.total >= strike;
 
     if (!deferReveal) {
@@ -840,6 +842,7 @@ async function rollDefense(
       { silent: deferReveal, bonus }
     );
 
+    if (!await commitAdaptationRoll()) return { cancelled: true };
     const success = roll.total >= strike;
 
     if (!deferReveal) {
@@ -940,6 +943,7 @@ async function rollDefense(
       { silent: deferReveal, bonus }
     );
 
+    if (!await commitAdaptationRoll()) return { cancelled: true };
     const success = uses093(defender.system) ? roll.total > wound : roll.total >= wound;
 
     if (!deferReveal) {

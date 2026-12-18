@@ -339,23 +339,6 @@
           <i class="fas fa-dna"></i> Bio-Android Traits
         </div>
 
-        {{#if adaptation093}}
-        <div class="bb-allocations">
-          <div class="bb-row dbu-adaptation-row">
-            <span class="bb-label">Adaptation Points</span>
-            {{#if editable}}
-            <button type="button" class="bb-resource-adjust" data-dbu-adaptation="-1" aria-label="Registrar gasto de 1 Adaptation Point" title="Registrar gasto de 1 Adaptation Point" {{#unless adaptation093.points}}disabled{{/unless}}><i class="fas fa-minus" aria-hidden="true"></i></button>
-            {{/if}}
-            <div class="bb-pips" aria-hidden="true">
-              {{#each adaptationPips093}}<span class="bb-pip {{#if this}}filled{{/if}}"></span>{{/each}}
-            </div>
-            {{#if editable}}
-            <button type="button" class="bb-resource-adjust" data-dbu-adaptation="1" aria-label="Registrar ganho de 1 Adaptation Point" title="Registrar ganho de 1 Adaptation Point" {{#if (gte adaptation093.points adaptation093.max)}}disabled{{/if}}><i class="fas fa-plus" aria-hidden="true"></i></button>
-            {{/if}}
-            <span class="bb-bonus">{{adaptation093.points}}/{{adaptation093.max}}</span>
-          </div>
-        </div>
-        {{/if}}
         {{#if uncanny093}}
         <div class="bb-row dbu-racial-resource-actions">
           <span class="bb-label">Uncanny Monster</span>

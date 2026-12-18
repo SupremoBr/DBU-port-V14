@@ -3,6 +3,10 @@ import { Dialog } from "../../../helpers/foundry-compat.mjs";
 const categories = ["standard", "direct", "lethal"];
 const rollDefenses = ["dodge", "parry", "powerFlare", "crossCounter"];
 
+function rollsCombatDice(type) {
+  return type === "dodge" || type === "parry" || type === "powerFlare";
+}
+
 function boundedInteger(value, min, max) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.trunc(number))) : 0;
@@ -33,7 +37,7 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
       ${type === "powerFlare" ? numberField("wager", "Ki Wager", 0, maxWager) : ""}
       ${numberField("soak", "Soak extra")}
       ${numberField("reduction", "Redução de dano extra (DR)")}
-      ${adaptation > 0 && rollDefenses.includes(type) ? numberField("adapt-roll", "Adaptation Points na rolagem", 0, adaptation) : ""}
+      ${adaptation > 0 && rollsCombatDice(type) ? numberField("adapt-roll", "Adaptation Points na rolagem", 0, adaptation) : ""}
       ${adaptation > 0 ? numberField("adapt-hit", "Adaptation Points em DR, se atingido", 0, adaptation) : ""}
       ${blueprint === "Genetic Survivor" ? '<label><input id="dbu-defense-blueprint-survivor" type="checkbox"> Combat Blueprint · baixar a categoria do dano ao gastar 2+ em DR</label>' : ""}
       ${blueprint === "Genetic Agility" && type === "dodge" ? '<label><input id="dbu-defense-blueprint-agility" type="checkbox"> Combat Blueprint · ignorar Diminishing Defense ao gastar 2+ em Dodge</label>' : ""}
@@ -53,7 +57,7 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
         return {
           ...defenseAdjustments({ bonus: value("bonus"), soak: value("soak"), reduction: value("reduction"), category: value("category") }),
           ...(adaptation > 0 ? {
-            adaptRoll: boundedInteger(value("adapt-roll"), 0, adaptation),
+            adaptRoll: rollsCombatDice(type) ? boundedInteger(value("adapt-roll"), 0, adaptation) : 0,
             adaptHit: boundedInteger(value("adapt-hit"), 0, adaptation)
           } : {}),
           ...(blueprint === "Genetic Survivor" && html.find("#dbu-defense-blueprint-survivor").prop("checked") ? { blueprintSurvivor: true } : {}),
