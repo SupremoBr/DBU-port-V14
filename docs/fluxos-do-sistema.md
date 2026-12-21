@@ -94,6 +94,9 @@ A ficha e o HUD chamam `attack(context)` em [attack.js](../module/automation/scr
 
 | Sintoma ou etapa | Onde verificar |
 |---|---|
+| Ataque pelo HUD do jogador e confirmação pelo mestre | [gm-request.js](../module/automation/scripts/combat/attack/gm-request.js) confere o remetente, o token e as escolhas. [roll-origin.mjs](../module/helpers/roll-origin.mjs) mantém a confirmação local durante a defesa e a revelação. |
+| Combate entre cenas e defesa pelo mestre | [token-identity.js](../module/automation/scripts/core/token-identity.js) resolve cena, token e combate. [request-context.js](../module/automation/scripts/combat/attack/request-context.js) recompõe Throw e Exploit. [gm-defense.js](../module/automation/scripts/combat/gm-defense.js) envia a escolha do defensor e confere a origem dos dados. |
+| Ataque sem mestre | [combat-coordinator.js](../module/automation/scripts/core/combat-coordinator.js) identifica o autor do card. [player-rolls.js](../module/automation/scripts/core/player-rolls.js) guarda os dados ocultos. [player-damage.js](../module/automation/scripts/combat/player-damage.js) trata dano, Defense Wall e confirmação pelo dono após Intervene. |
 | Ataque ausente ou preso ao Energy Charge | [sources.js](../module/automation/scripts/combat/attack/sources.js) filtra referências e técnicas, inclusive a origem exigida pelo tracker. |
 | Campo, valor inicial ou leitura de uma escolha | [dialog.js](../module/automation/scripts/combat/attack/dialog.js) abre a janela e captura os valores anteriores à rolagem. |
 | Seleção de tokens, cena, Surging ou área | [targets.js](../module/automation/scripts/combat/attack/targets.js) confirma os alvos e chama [area-attack.js](../module/automation/scripts/area-attack.js). |

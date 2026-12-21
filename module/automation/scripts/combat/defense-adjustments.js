@@ -21,6 +21,17 @@ export function defenseAdjustments(value = {}) {
   };
 }
 
+export function submittedDefense(value, type, maxWager) {
+  const clean = defenseAdjustments(value);
+  if (!rollDefenses.includes(type)) clean.bonus = 0;
+  clean.wager = type === "powerFlare" ? boundedInteger(value.wager, 0, maxWager) : 0;
+  clean.adaptRoll = rollsCombatDice(type) ? boundedInteger(value.adaptRoll, 0, 999) : 0;
+  clean.adaptHit = boundedInteger(value.adaptHit, 0, 999);
+  clean.blueprintAgility = value.blueprintAgility === true;
+  clean.blueprintSurvivor = value.blueprintSurvivor === true;
+  return clean;
+}
+
 export async function promptDefenseAdjustments({ title, type, category, maxWager, adaptation = 0, blueprint }) {
   const numberField = (id, label, min = 0, max = 999) => `
     <div class="form-group dbua-dialog-field">

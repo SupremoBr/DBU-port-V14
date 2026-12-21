@@ -1,7 +1,7 @@
 import { getAutomationPackage } from "../package.mjs";
 import { MODULE_ID } from "./core/module-id.js";
 import { initializeDBUAutomation } from "./initializer.js";
-import { attack as rawAttack } from "./attack.js";
+import { attack as rawAttack, registerAttackRequests } from "./attack.js";
 import { energyCharge as rawEnergyCharge } from "./energy-charge.js";
 import { surge as rawSurge, terrainLift as rawTerrainLift, getTerrainLiftState, getSurgeUsage } from "./maneuvers.js";
 import {
@@ -397,6 +397,7 @@ export async function boot() {
     }
 
     await initializeDBUAutomation();
+    registerAttackRequests();
     initializeSignatureAuraAutomation();
     initializeTransformationAutomation();
     initializeCombatPanelAutomation();

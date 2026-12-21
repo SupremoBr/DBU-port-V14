@@ -1,3 +1,5 @@
+import { playerHost } from "../core/combat-coordinator.js";
+import { createLocalRollCard, sendLocalRoll } from "../../../helpers/roll-origin.mjs";
 import { roundUses } from "../standard-actions/context.js";
 import { standardActionBudget } from "../action-economy.js";
 import { undoRecovery093 } from "../../../rules/priority-maneuvers-v093.mjs";
@@ -13,7 +15,9 @@ export async function gainAdaptationOnCombatEvent093(actor, trigger) {
   if (Object.keys(changes).length) await spendAdaptation093(actor, 0, changes);
 }
 import { weatherBotchThreshold } from "../../../rules/region-environment-v093.mjs";
-import { defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
+import { sceneCombat } from "../core/token-identity.js";
+import { rememberDefense, requestDefense } from "./gm-defense.js";
+import { submittedDefense, defenseAdjustments, promptDefenseAdjustments } from "./defense-adjustments.js";
 import { duelistParryBonus093, parryingArmorBonus093 } from "../../../helpers/weapon-state.mjs";
 import { punchingSizeLead093 } from "../../../rules/size-v093.mjs";
 import { resolveParticipant } from "../core/token-identity.js";
@@ -26,6 +30,26 @@ import { SYSTEM_ID as MODULE_ID, readAutomationFlag } from "../../package.mjs";
 import { prepareTerrainShield, resolveTerrainShield } from "../maneuvers.js";
 
 
+
+export async function grantAttackHit(attack, defender, inflicted) {
+  const attacker = resolveParticipant(attack.attackerRef?.key || attack.attackerId, attack);
+  if (inflicted && attacker && (attacker.isOwner || globalThis.game?.user?.isGM)) {
+    if (attacker !== defender) await gainAdaptationOnCombatEvent093(attacker, "damage");
+    if (attack.drainingAttack) {
+      const life = attacker.system.lifePoints;
+      const ki = attacker.system.kiPool;
+      await attacker.update({
+        "system.lifePoints.value": Math.min(life.max, life.value + inflicted),
+        "system.kiPool.value": Math.min(ki.max, ki.value + Math.ceil(inflicted / 2))
+      });
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor: attacker }),
+        content: `<div class="dbu-attack-roll"><div class="dbu-card-body">Draining Attack · Recuperação de até ${inflicted} LP e ${Math.ceil(inflicted / 2)} Ki.</div></div>`
+      });
+    }
+  }
+
+}
 
 export function createDefenseCore(deps = {}) {
   const {
@@ -142,7 +166,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
       dodgeNum - 1
   });
 
-  if (!silent) await roll.toMessage({
+  if (!silent) await sendLocalRoll(roll, {
     speaker: ChatMessage.getSpeaker({
       actor: defender
     }),
@@ -184,6 +208,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
 
   return {
     total,
+    localRoll: roll,
     rollData: [roll, critRoll].filter(Boolean).map(die => die.toJSON()),
     breakdown: defenseRollBreakdown([roll, critRoll].filter(Boolean), total),
     natural,
@@ -337,7 +362,7 @@ async function dbuRollDefend(
     ? "Parry"
     : "Power Flare";
 
-  if (!silent) await roll.toMessage({
+  if (!silent) await sendLocalRoll(roll, {
     speaker: ChatMessage.getSpeaker({
       actor: defender
     }),
@@ -382,6 +407,7 @@ async function dbuRollDefend(
 
   return {
     total,
+    localRoll: roll,
     rollData: [roll, critRoll].filter(Boolean).map(die => die.toJSON()),
     breakdown: defenseRollBreakdown([roll, critRoll].filter(Boolean), total),
     counterNum,
@@ -430,7 +456,7 @@ async function dbuApplyDamage(
     );
   }
 
-  const adaptation = adaptationDamage093(defender.system, adjustments, category, roundKey(defender, globalThis.game?.combat));
+  const adaptation = adaptationDamage093(defender.system, adjustments, category, roundKey(defender, sceneCombat(attack.attackerRef?.sceneId)));
   const reduction = extraReduction + adaptation.reduction;
   category = adaptation.category;
   const followUp = prepareAttackFollowUp(defender, attack);
@@ -482,7 +508,7 @@ async function dbuApplyDamage(
   if (punchingSizeLead093(attacker, defender, "down") >= 2) {
     const roll = await new Roll(`${Math.max(1, Number(attacker.system.tier) || 1)}d6`).evaluate();
     sizeDamage = roll.total;
-    await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: attacker }), flavor: "Punching Down" });
+    await sendLocalRoll(roll, { speaker: ChatMessage.getSpeaker({ actor: attacker }), flavor: "Punching Down" });
   }
   const damage = await sheet._onApplyDamage({
     preventDefault() {},
@@ -524,20 +550,8 @@ async function dbuApplyDamage(
   const crossedThreshold = Object.values(defender.system.thresholds || {}).some(({ value }) =>
     Number(value) > 0 && lifeBefore > Number(value) && lifeAfter <= Number(value));
   if (!crossedThreshold) await gainAdaptationOnCombatEvent093(defender, "survive");
-  if (inflicted && attacker && (attacker.isOwner || globalThis.game?.user?.isGM)) {
-    if (attacker !== defender) await gainAdaptationOnCombatEvent093(attacker, "damage");
-    if (attack.drainingAttack) {
-      const life = attacker.system.lifePoints;
-      const ki = attacker.system.kiPool;
-      await attacker.update({
-        "system.lifePoints.value": Math.min(life.max, life.value + inflicted),
-        "system.kiPool.value": Math.min(ki.max, ki.value + Math.ceil(inflicted / 2))
-      });
-      await ChatMessage.create({
-        speaker: ChatMessage.getSpeaker({ actor: attacker }),
-        content: `<div class="dbu-attack-roll"><div class="dbu-card-body">Draining Attack · Recuperação de até ${inflicted} LP e ${Math.ceil(inflicted / 2)} Ki.</div></div>`
-      });
-    }
+  if (!playerHost(globalThis.game?.messages?.get?.(attack.messageId))) {
+    await grantAttackHit(attack, defender, inflicted);
   }
 
   await recordAttackFollowUp(defender, followUp, (damage || 0) + appliedFlatDamage);
@@ -602,7 +616,9 @@ async function dbuDefenseResult(
   success,
   extra = "",
   rolls = [],
-  breakdown = defenseRollBreakdown(rolls, total)
+  breakdown = defenseRollBreakdown(rolls, total),
+  localRoll = null,
+  deferVisual = false
 ) {
   const defenseGif = dbuGetDefenseGif(
     defender,
@@ -623,11 +639,12 @@ async function dbuDefenseResult(
     }
   );
 
-  await dbuRunDefenseVisual(defender, defenseType, {
+  if (!deferVisual) await dbuRunDefenseVisual(defender, defenseType, {
     name, total, targetLabel, target, success, extra
   });
 
-  await ChatMessage.create({
+  // Revealed defenses may originate on another client. Never use stored rolls as proof.
+  await createLocalRollCard(localRoll, {
     rolls,
     speaker: ChatMessage.getSpeaker({
       actor: defender
@@ -702,8 +719,13 @@ async function dbuDefenseResult(
 // ============================================================
 
 async function dbuResolveDefense(defender, attack, type, context = {}) {
+  if (attack.localAttack) context = { ...context, deferReveal: false };
   const result = await rollDefense(defender, attack, type, context);
   if (!result) return { cancelled: true };
+  if (result?.hiddenOutcome && context.message && context.targetKey && globalThis.game?.user?.isGM) {
+    rememberDefense(context.message, context.targetKey, result.hiddenOutcome, result.localRoll);
+  }
+  if (result.localRoll) delete result.localRoll;
   if (attack.sealedRoll && result?.hiddenOutcome) {
     result.status = "waiting";
     result.text = "Defesa registrada.";
@@ -720,7 +742,7 @@ async function rollDefense(
   defenseType,
   context = {}
 ) {
-  if (uses093(defender.system) && defender.getFlag?.("world","dbuEnergyChargeState")?.active
+  if (!context.submitted && uses093(defender.system) && defender.getFlag?.("world","dbuEnergyChargeState")?.active
       && !roundUses(defender, "energyCancel") && standardActionBudget(defender).counter?.remaining > 0) {
     const { energyCharge } = await import("../energy-charge.js");
     await energyCharge({ actor:defender, token:defender.getActiveTokens?.()[0], energyCancel:true, attackTarget:true });
@@ -764,12 +786,14 @@ async function rollDefense(
   const labels = { dodge: "Dodge", parry: "Parry", powerFlare: "Power Flare",
     crossCounter: "Cross Counter", guard: "Guard", directHit: "Direct Hit" };
   if (!Object.hasOwn(labels, defenseType)) return { cancelled: true };
-  const blueprintRound = roundKey(defender, globalThis.game?.combat);
-  const adjustments = await promptDefenseAdjustments({
-    title: `${defender.name} — ${labels[defenseType]}`, type: defenseType, maxWager,
-    category: attack.damageCategory || attack.damageCat, adaptation: adaptationView093(defender.system)?.points,
-    blueprint: combatBlueprint093(defender.system, blueprintRound)
-  });
+  const blueprintRound = roundKey(defender, sceneCombat(attack.attackerRef?.sceneId));
+  const adjustments = context.submitted && game.user.isGM
+    ? submittedDefense(context.submitted, defenseType, maxWager)
+    : await promptDefenseAdjustments({
+      title: `${defender.name} — ${labels[defenseType]}`, type: defenseType, maxWager,
+      category: attack.damageCategory || attack.damageCat, adaptation: adaptationView093(defender.system)?.points,
+      blueprint: combatBlueprint093(defender.system, blueprintRound)
+    });
   if (!adjustments) return { cancelled: true };
   const { bonus: extraBonus, wager, adaptRoll = 0, adaptHit = 0, blueprintAgility, blueprintSurvivor, ...incomingDamage } = adjustments;
   if (adaptRoll + adaptHit > (adaptationView093(defender.system)?.points || 0)) {
@@ -781,6 +805,9 @@ async function rollDefense(
       || (blueprintSurvivor && (adaptHit < 2 || blueprint !== "Genetic Survivor"))) {
     ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points no uso escolhido e está limitado a um uso por rodada.");
     return { cancelled: true };
+  }
+  if (deferReveal && context.message?.getFlag?.("world", "dbuGMDefense") && !game.user.isGM) {
+    return requestDefense(context.message, context.targetKey, defenseType, adjustments);
   }
   const commitAdaptationRoll = () => !adaptRoll || spendAdaptation093(defender, adaptRoll, blueprintAgility ? {
     [blueprintUsePath093]: blueprintRound
@@ -809,7 +836,8 @@ async function rollDefense(
         success,
         blueprintAgility ? "Combat Blueprint · Diminishing Defense ignorada" : "",
         [],
-        roll.breakdown
+        roll.breakdown,
+        roll.localRoll
       );
 
       if (!success) {
@@ -818,6 +846,7 @@ async function rollDefense(
     }
 
     return {
+      localRoll: deferReveal ? roll.localRoll : null,
       status: success ? "defended" : "hit",
       text: success
         ? `✅ Dodge — ${roll.total} vs ${strike}`
@@ -856,7 +885,8 @@ async function rollDefense(
         success,
         "",
         [],
-        roll.breakdown
+        roll.breakdown,
+        roll.localRoll
       );
 
       if (!success) {
@@ -865,6 +895,7 @@ async function rollDefense(
     }
 
     return {
+      localRoll: deferReveal ? roll.localRoll : null,
       status: success ? "defended" : "hit",
       text: success
         ? `✅ Parry — ${roll.total} vs ${strike}`
@@ -957,7 +988,8 @@ async function rollDefense(
         success,
         `Cost ${cost} KP / Capacity`,
         [],
-        roll.breakdown
+        roll.breakdown,
+        roll.localRoll
       );
 
       if (!success) {
@@ -966,6 +998,7 @@ async function rollDefense(
     }
 
     return {
+      localRoll: deferReveal ? roll.localRoll : null,
       status: success ? "defended" : "hit",
       text: success
         ? `✅ Power Flare — ${roll.total} vs ${wound}`

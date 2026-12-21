@@ -151,3 +151,11 @@ export function participantKeyForAttack(actor, attack, token = null) {
   }
   return keys.includes(actor.id) ? actor.id : null;
 }
+
+// A GM may be viewing a different scene (and therefore a different encounter).
+export function sceneCombat(sceneId) {
+  const current = globalThis.game?.combat;
+  if (!sceneId || current?.scene?.id === sceneId) return current;
+  const active = game.combats?.find?.(combat => combat.active && combat.scene?.id === sceneId);
+  return active ?? (current?.scene?.id ? null : current ?? null);
+}

@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { awakeningAbilities093, updateAwakeningAbility093 } from './awakening-abilities-v093.mjs';
 import { addChanneledChaos093, chaosDieView093, promptChaosDieExtra093, rollChaosDie093, useChanneledChaos093 } from "./chaos-die-v093.mjs";
 import { geneticSaves093, shinjinFocus093, bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
@@ -47,7 +48,7 @@ async function resolveSteadfast(actor, key, pending, choice) {
   }
   const updated = await actor.update(updates, { dbuSteadfast: { key, pending } });
   if (!updated || actor.system.thresholds[key].steadfast === pending) return;
-  if (roll) await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `Steadfast · ${key} · ${passed ? 'Sucesso' : 'Falha'}` });
+  if (roll) await sendLocalRoll(roll, { speaker: ChatMessage.getSpeaker({ actor }), flavor: `Steadfast · ${key} · ${passed ? 'Sucesso' : 'Falha'}` });
   if ((pending.startsWith('massive:') || !passed) && actor.system.transformationRules?.combinedStressTest > 0) {
     ui.notifications.info('Se estiver em Form ou Enhancement, confira o Stress Test na aba Transformations.');
   }

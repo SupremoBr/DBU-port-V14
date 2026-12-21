@@ -129,7 +129,7 @@ function defenseStateFromMessage(message,actor){
   if(!key)return null;
   const states=message.getFlag("world","dbuDefenseStates")||{};
   const state=states[key]||{};
-  if(state.resolved)return null;
+  if(state.resolved || (attack.localAttack && actor.getFlag?.("world", "dbuDefenseStates")?.[message.id]?.resolved))return null;
   return {message,attack,state,key};
 }
 
@@ -146,7 +146,7 @@ function pendingDefenses(actor,messages=recentAttackMessages()){
   const out=[];
   for(const message of messages){
     const row=defenseStateFromMessage(message,actor);if(!row)continue;
-    out.push({type:"defense",message,attack:row.attack,targetId:row.key,state:row.state,duelEligible:canDuelPending(actor,row.attack)});
+    out.push({type:"defense",message,attack:row.attack,targetId:row.key,state:row.state,duelEligible:!row.attack.localAttack && canDuelPending(actor,row.attack)});
     if(out.length>=5)break;
   }
   return out;

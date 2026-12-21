@@ -1,4 +1,8 @@
+import { createLocalRollCard } from "../../../helpers/roll-origin.mjs";
 import { listenRequests, sendRequest } from "./authorized-request.js";
+
+import { localRollStore, playerHost } from "./combat-coordinator.js";
+import { playerRollStore } from "./player-rolls.js";
 
 const scope = "DBU-MRR-OLD";
 const creating = new Map();
@@ -26,12 +30,16 @@ async function ensureJournal(user) {
 }
 
 export function registerPrivateRolls() {
+  Hooks.on("deleteChatMessage", message => {
+    if (playerHost(message) === game.user.id) playerRollStore().pages.get(message.id)?.delete();
+  });
   listenRequests("roll-journal", (_packet, sender) => {
     if (game.user.isGM) return ensureJournal(sender);
   });
 }
 
 export async function privateRollJournal() {
+  if (!game.user.isGM && !Array.from(game.users).some(u => u.active && u.isGM)) return playerRollStore();
   const existing = findJournal(game.user.id);
   if (existing) return existing;
   if (game.user.isGM || globalThis.JournalEntry?.canUserCreate?.(game.user)) return ensureJournal(game.user);
@@ -60,7 +68,7 @@ export async function sealRoll(journal, id, attack, reveal) {
   return publicAttack;
 }
 
-export async function createHiddenTrackerCard(data, journal) {
+export async function createHiddenTrackerCard(data, journal, roll) {
   const reveal = data.flags[scope].attackReveal;
   const id = foundry.utils.randomID();
   await sealRoll(journal, id, { attackName: reveal.attackName || "Defesa" }, reveal);
@@ -69,7 +77,7 @@ export async function createHiddenTrackerCard(data, journal) {
     if (key in reveal) publicReveal[key] = reveal[key];
   }
   try {
-    return await ChatMessage.create({ ...data, _id: id, flags: { [scope]: { attackReveal: publicReveal } } }, { keepId: true });
+    return await createLocalRollCard(roll, { ...data, _id: id, flags: { [scope]: { attackReveal: publicReveal } } }, { keepId: true });
   } catch (error) {
     await journal.pages.get(id)?.delete();
     throw error;
@@ -77,7 +85,7 @@ export async function createHiddenTrackerCard(data, journal) {
 }
 
 export function openRoll(attack, message) {
-  const journal = game.journal.get(attack.rollJournalId);
+  const journal = attack.rollJournalId === localRollStore ? playerRollStore() : game.journal.get(attack.rollJournalId);
   const page = journal?.pages.get(message.id);
   const content = page?.text?.content?.replace(/<[^>]*>/g, "").trim();
   const secret = content && JSON.parse(decodeURIComponent(content));

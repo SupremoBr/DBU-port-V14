@@ -24,7 +24,7 @@ export function attackSourceIssue(actor, context, source) {
       if (!validation.ok) return validation.issues.join("; ");
       const restriction = signatureUseIssue093(actor, technique, { chargeUses: mandatoryChargeReleaseUses093(actor, source.key) });
       if (restriction) return restriction;
-      if (inCombat093(actor)) {
+      if (inCombat093(actor, context.combat)) {
         const tracker = context.trackerAttack;
         const current = actor.system.combatTabState?.rounds?.at(-1);
         const row = current?.actions?.[tracker?.actionIndex];
@@ -51,7 +51,7 @@ export function resolveAttackModifiers(actor, choice, targets) {
   const concentratedCharge = uses093(actor.system)
     ? concentratedStrikeCharge093(actor.system, source, areaEnabled, targetTokens.length, focusCharge) : 0;
   const blueprintCharge = selection.blueprintAggressor ? 1 : 0;
-  if (blueprintCharge && (adaptStrike < 2 || roundKey(actor, game.combat) !== blueprintRound ||
+  if (blueprintCharge && (adaptStrike < 2 || roundKey(actor, choice.combat) !== blueprintRound ||
       combatBlueprint093(actor.system, blueprintRound) !== "Genetic Aggressor")) {
     return ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points em Strike e está limitado a um uso por rodada.");
   }
@@ -69,7 +69,7 @@ export function resolveAttackModifiers(actor, choice, targets) {
     chosenDamageCategory = chosenDamageCategory === "Standard" ? "Direct" : "Lethal";
   }
   const wager = Number(selection.wager || 0);
-  const drainingRound = roundKey(actor, game.combat);
+  const drainingRound = roundKey(actor, choice.combat);
   const draining = !!selection.drainingAttack;
   if (draining) {
     const signature = source.key.startsWith("tech_") && source.advantages?.some(row => row.name === "Drain Life");

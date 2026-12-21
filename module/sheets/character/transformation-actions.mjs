@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
@@ -172,7 +173,7 @@ export const transformationActionsMethods = {
       `${success ? '&#10003; Success!' : '&#10007; Failed — Stress Exhaustion!'}</span>` +
       `</div>`;
 
-    await roll.toMessage({
+    await sendLocalRoll(roll, {
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       flavor
     });
@@ -200,7 +201,7 @@ export const transformationActionsMethods = {
       `${success ? '&#10003; Remain in Transformation!' : '&#10007; Failed — Stress Exhaustion until end of next turn!'}</span>` +
       `</div>`;
 
-    await roll.toMessage({
+    await sendLocalRoll(roll, {
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       flavor
     });
@@ -453,7 +454,7 @@ export const transformationActionsMethods = {
       bonusHtml +
       `</div>`;
 
-    await roll.toMessage({
+    await sendLocalRoll(roll, {
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       flavor
     });

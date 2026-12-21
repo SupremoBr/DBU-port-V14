@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { roundUses } from "./standard-actions/context.js";
 import { recordStandardAction } from "./action-economy.js";
 import { preludeTrait093, transformationEntryAspects, transformationTraitsWithPrelude093 } from "../../rules/transformation-aspects-v093.mjs";
@@ -794,7 +795,7 @@ async function applyLegendRealized(actor, trans) {
 
   const bonusLines = Array.isArray(extra.bonusLines) ? extra.bonusLines : [];
   const bonusHtml = bonusLines.length ? `<br>${bonusLines.join("<br>")}` : "";
-  await roll.toMessage({
+  await sendLocalRoll(roll, {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: `<div class="dbu-auto-roll-flavor"><b><i class="fas fa-star"></i> Legend Realized! (${esc(current.name)})</b><br>Roll: ${2 * tier}d10 + ${pl} PL = <b>${roll.total}</b>${extra.rollBonus ? ` + ${extra.rollBonus} bônus` : ""}<br>Restored <b>${lpRestored}</b> LP and <b>${kpRestored}</b> KP${bonusHtml}</div>`
   });

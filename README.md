@@ -75,3 +75,18 @@ A ficha de personagem está organizada por área em [module/sheets/character/](m
 ## DBU Automation integrada
 
 Inclui DBU Automation DEV 1.9.22, mantendo suporte ao Foundry v13. Para usar a integração, desative o módulo externo DBU Automation/DEV e dbu-auto-start e recarregue o mundo. Consulte [instalação, dados existentes e validação](module/automation/README.md).
+
+### Conferir a origem de uma rolagem
+
+Só o mestre vê o indicador abaixo do cabeçalho do chat. Clique nele para conferir a origem em uma notificação local. Uma imagem ou um texto igual dentro do card pode ser uma cópia.
+
+- **Rolado neste GM** indica que o DBU gerou os dados neste cliente do mestre e o card continua intacto. O selo não verifica os bônus da ficha nem os ajustes manuais.
+- **Sem validação local** inclui testes legítimos dos jogadores, resultados manuais, cards atualizados e mensagens de sessões anteriores. Isso por si só não indica fraude.
+
+Com um mestre conectado, o jogador escolhe a técnica, os ajustes e os alvos no HUD. O mestre pode continuar em outra cena. O sistema usa os tokens da cena do ataque, verifica a permissão sobre a ficha e rola Strike e Wound no cliente do mestre. Isso inclui Throw e Exploit. A macro visual do ataque continua no cliente do jogador.
+
+O defensor escolhe a defesa e os ajustes no card ou no painel. Nos novos ataques autenticados, o mestre processa a escolha e rola os dados de Dodge, Parry ou Power Flare. A revelação preserva a confirmação local. Recarregar o Foundry apaga o registro de origem.
+
+Sem mestre conectado, o autor do ataque coordena o card. Cada jogador rola pela própria ficha, sem autenticação. United Attack fica disponível até a primeira defesa. O sistema revela os dados depois da última escolha, resolve Homing e Combination e aguarda as decisões de Intervene antes do dano. O dano é aplicado automaticamente após as escolhas, mesmo com o chat fechado. Se a resolução for interrompida, o dono da ficha pode usar **Aplicar dano** no card para retomá-la.
+
+O navegador do atacante guarda os resultados pendentes até a revelação. Mantenha esse cliente conectado. Para retomar uma rolagem sem mestre após recarregar, use o mesmo navegador e perfil, com armazenamento local disponível. Se o mestre sair depois de iniciar uma rolagem autenticada, o card aguarda a reconexão dele. Cada ataque conserva seu coordenador e sua origem. O sistema não repete automaticamente um pedido sem resposta.

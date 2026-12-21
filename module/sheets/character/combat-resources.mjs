@@ -1,3 +1,4 @@
+import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
@@ -278,11 +279,11 @@ export const combatResourcesMethods = {
       if (!ok) return;
     }
     const updates = { [`system.combatTabState.resourceUsage.encounter.${usageKey}`]: used + 1 };
-    let card;
+    let card, roll;
 
     if (type === "healing") {
       const formula = system.status.healingSurge || `${2 * (system.tier || 1)}d10`;
-      const roll = new Roll(formula);
+      roll = new Roll(formula);
       await roll.evaluate();
       const lpMax = system.lifePoints.max;
       const lpBefore = system.lifePoints.value ?? lpMax;
@@ -323,7 +324,7 @@ export const combatResourcesMethods = {
     }
 
     await this.actor.update(updates);
-    ChatMessage.create({ content: card, speaker: ChatMessage.getSpeaker({ actor: this.actor }) });
+    await createLocalRollCard(roll, { content: card, speaker: ChatMessage.getSpeaker({ actor: this.actor }) });
   },
 
   // -------------------------------------------------------

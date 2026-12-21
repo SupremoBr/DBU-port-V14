@@ -1,3 +1,4 @@
+import { primary, registerHudAttacks, requestHudAttack } from "./combat/attack/gm-request.js";
 import { applyDimensionBladeWear093 } from "../../helpers/weapon-state.mjs";
 import { validateActionUse } from "./action-economy.js";
 import { dbuRunVisual } from "./combat/attack/visuals.js";
@@ -70,10 +71,23 @@ export async function attack(context = {}) {
   });
   if (!targets?.targetTokens) return targets;
 
+  return executeAttack(actor, attackerToken, sheet, context, choice, targets);
+}
+
+export function registerAttackRequests() {
+  registerHudAttacks(executeAttack);
+}
+
+async function executeAttack(actor, attackerToken, sheet, context, choice, targets, requestId) {
   const modifiers = resolveAttackModifiers(actor, choice, targets);
   if (!modifiers?.chosenDamageCategory) return modifiers;
   const costs = checkAttackCosts(actor, choice, modifiers);
   if (costs?.attackKiCost === undefined) return costs;
+  // Keep validation feedback in the player's dialog. The GM repeats all
+  // checks from the live actor before evaluating any dice or charging uses.
+  if (!game.user.isGM && primary() && !context.trackerAttack) {
+    return requestHudAttack(actor, attackerToken, choice, targets, context);
+  }
   const bonuses = prepareAttackBonuses(choice);
   if (!bonuses?.preparedStrikeBonus) return bonuses;
 
@@ -90,11 +104,16 @@ export async function attack(context = {}) {
   const card = await prepareDefenseCard({
     actor, choice, targets, modifiers, costs, tracker, rolls, attackData, updatedReveal
   });
-  const published = await publishAttack(actor, choice, modifiers, tracker, card);
+  if (game.user.isGM) card.flags.world.dbuGMDefense = true;
+  if (requestId) {
+    card.flags.world.dbuAttackRequestId = requestId;
+    card.speaker = ChatMessage.getSpeaker({ actor, token: attackerToken.document });
+  }
+  const published = await publishAttack(actor, choice, modifiers, tracker, card, rolls.strikeRoll);
   if (published !== true) return published;
 
   await applyDimensionBladeWear093(actor, reveal.weaponId);
-  await dbuRunVisual(actor, attackerToken, targets.targetTokens, choice.source, attackData, choice.selected.visual);
+  if (!requestId) await dbuRunVisual(actor, attackerToken, targets.targetTokens, choice.source, attackData, choice.selected.visual);
   attackData.messageId = messageId;
   logAttack(choice, modifiers, rolls);
   return attackData;

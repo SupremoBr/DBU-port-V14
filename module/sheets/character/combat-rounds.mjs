@@ -1,3 +1,4 @@
+import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -229,7 +230,7 @@ export const combatRoundsMethods = {
       await roll.evaluate();
       const triggered = roll.total <= 5;
       if (triggered) await this._addSelfConditions(["slowed"]);
-      ChatMessage.create({
+      await createLocalRollCard(roll, {
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
         content: `<div class="dbu-attack-roll ${triggered ? "dbu-draining-card" : ""}" data-actor-id="${this.actor.id}">
           <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-exclamation-triangle"></i> Power High LV${aspectEffects.powerHighLevel}</span><span class="dbu-action-count">R${cts.currentRound}</span></h3>
@@ -258,7 +259,7 @@ export const combatRoundsMethods = {
       await roll.evaluate();
       const triggered = roll.total <= 5;
       if (triggered) await this._addSelfConditions(["compelled", "guardDown"]);
-      ChatMessage.create({
+      await createLocalRollCard(roll, {
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
         content: `<div class="dbu-attack-roll ${triggered ? "dbu-duel-card" : ""}" data-actor-id="${this.actor.id}">
           <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-skull-crossbones"></i> Rampaging LV${aspectEffects.rampagingLevel}</span><span class="dbu-action-count">R${cts.currentRound}</span></h3>

@@ -3,6 +3,7 @@ import { crossedHealthThresholds093 } from '../../../rules/health-thresholds-v09
 import { hasImpediment093, superiorDiceAvailable } from '../../../rules/region-environment-v093.mjs';
 import { evalClashRoll } from '../../../helpers/duel.mjs';
 import { SYSTEM_ID, chatRenderHook } from '../../package.mjs';
+import { playerHost } from "../core/combat-coordinator.js";
 import { sendRequest, listenRequests } from '../core/authorized-request.js';
 import { combatantForIdentity, participantKeyForAttack, participantReference, resolveParticipant, resolveSceneToken } from '../core/token-identity.js';
 
@@ -10,7 +11,7 @@ const channel = 'attackFollowUp';
 const busy = new Set();
 let pendingActions = Promise.resolve();
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const author = message => message.author ?? message.user;
+const author = message => message?.author ?? message?.user;
 const permission = (actor, user) => !!actor && (user.isGM || actor.testUserPermission(user, 'OWNER'));
 const primaryGM = () => game.users.filter(user => user.active && user.isGM).sort((a, b) => a.id.localeCompare(b.id))[0];
 
@@ -61,7 +62,8 @@ function effectIsCurrent(effect) {
 }
 
 export async function recordAttackFollowUp(defender, context, damage = 0) {
-  if (!context.before || !game.user.isGM) return;
+  if (!context.before) return;
+  if (!game.user.isGM && (!defender.isOwner || !playerHost(game.messages.get(context.attack.messageId)))) return;
   const { attack, before, alreadyConditioned } = context;
   const nextLP = defender.system.lifePoints.value;
   const crossed = damage > 0 && crossedHealthThresholds093(before, nextLP).length > 0;
@@ -75,7 +77,7 @@ export async function recordAttackFollowUp(defender, context, damage = 0) {
   const combat = attack.combatId && game.combats.get(attack.combatId);
   const key = `${attack.messageId}_${targetRef.key}`;
   const scope = message => message.getFlag(SYSTEM_ID, channel);
-  if (busy.has(key) || game.messages.find(message => author(message)?.isGM && scope(message)?.key === key)) return;
+  if (busy.has(key) || game.messages.find(message => scope(message)?.key === key && attackFollowUpData(message))) return;
   busy.add(key);
   try {
     for (const effect of effects) effect.expiry = plannedExpiry(effect, combat, attacker, defender, attack, targetRef);
@@ -111,7 +113,21 @@ function participants(data) {
 }
 
 export function attackFollowUpData(message) {
-  return message && author(message)?.isGM ? message.getFlag?.(SYSTEM_ID, channel) : null;
+  const data = message?.getFlag?.(SYSTEM_ID, channel);
+  if (!data || author(message)?.isGM) return data ?? null;
+  // A player can publish follow-ups only for their own target in a player-hosted attack.
+  const parent = game.messages?.get?.(data.attackId);
+  if (!playerHost(parent) || !data.targetRef?.key || !data.attackerRef?.key) return null;
+  const attack = parent.getFlag("world", "dbuAttackData");
+  if (attack.attackerRef?.key !== data.attackerRef.key) return null;
+  const key = data.targetRef.key;
+  const targets = attack.targetRefs?.some(ref => ref.key === key);
+  const intervened = Object.values(parent.getFlag("world", "dbuDefenseStates") || {})
+    .some(state => state.intervention?.intervenerId === key);
+  if (!targets && !intervened) return null;
+  const defender = resolveParticipant(key, attack);
+  if (!defender || participants(data).defender?.uuid !== defender.uuid) return null;
+  return author(message) && permission(defender, author(message)) ? data : null;
 }
 
 export function hasPendingAttackFollowUp(message, actor) {
@@ -135,14 +151,16 @@ function resolveAction(packet, requester) {
 }
 
 async function applyAction({ messageId, effectId, role }, requester) {
-  if (game.user.id !== primaryGM()?.id || busy.has(messageId)) return;
+  if (busy.has(messageId)) return;
   if (!['attacker', 'defender', 'apply'].includes(role)) return;
   const message = game.messages.get(messageId);
-  if (!author(message)?.isGM) return;
-  const stored = message.getFlag(SYSTEM_ID, channel);
+  const host = author(message)?.isGM ? primaryGM()?.id : author(message)?.id;
+  if (game.user.id !== host) return;
+  const stored = attackFollowUpData(message);
   if (!stored) return;
   const data = foundry.utils.deepClone(stored);
   const { attacker, defender } = participants(data);
+  if (!game.user.isGM && !defender?.isOwner) return;
   const actor = role === 'attacker' ? attacker : defender;
   const effect = data.effects.find(entry => entry.id === effectId);
   if (!permission(actor, requester) || !attacker || !defender || !effect || effect.result) return;
@@ -185,8 +203,7 @@ async function applyAction({ messageId, effectId, role }, requester) {
 
 function sharedAttackerRoll(attackId, effectId) {
   for (const message of game.messages) {
-    if (!author(message)?.isGM) continue;
-    const state = message.getFlag(SYSTEM_ID, channel);
+    const state = attackFollowUpData(message);
     if (state?.attackId !== attackId) continue;
     const roll = state.effects.find(effect => effect.id === effectId)?.attacker;
     if (roll) return roll;
@@ -195,8 +212,8 @@ function sharedAttackerRoll(attackId, effectId) {
 }
 
 function renderCard(message, html) {
-  const data = message.getFlag(SYSTEM_ID, channel);
-  if (!data || !author(message)?.isGM) return;
+  const data = attackFollowUpData(message);
+  if (!data) return;
   const content = (html instanceof HTMLElement ? html : html?.[0])?.querySelector('.dbu-attack-follow-up');
   if (!content) return;
   const actors = participants(data);
@@ -242,8 +259,9 @@ function renderCard(message, html) {
           button.disabled = true;
           const packet = { messageId: message.id, effectId: effect.id, role };
           try {
-            if (game.user.id === primaryGM()?.id) await resolveAction(packet, game.user);
-            else await sendRequest(channel, packet);
+            const recipient = author(message)?.isGM ? primaryGM()?.id : author(message)?.id;
+            if (game.user.id === recipient) await resolveAction(packet, game.user);
+            else await sendRequest(channel, packet, recipient);
           } catch (error) {
             console.error('DBU | Might Clash do ataque', error);
             ui.notifications.warn(error.message);

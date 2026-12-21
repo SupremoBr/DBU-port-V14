@@ -1,3 +1,4 @@
+import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { validateActionUse } from "./action-economy.js";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
@@ -615,7 +616,7 @@ export async function terrainLift(context = {}) {
     await actor.setFlag(MODULE_ID, TERRAIN_FLAG_KEY, state);
   }
 
-  await ChatMessage.create({
+  await createLocalRollCard(roll, {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="dbu-attack-roll dbu-terrain-lift-card">
       <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-mountain"></i> ${esc(actor.name)} — Terrain Lift</span></h3>

@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { isNullStage093 } from "./majin-transformations-v093.mjs";
 export function legendRealizedKey093(transformation) {
@@ -18,7 +19,7 @@ export async function applyLegendRealized093(actor, trans, { RollClass = globalT
   const names = [...(actor.system.transformationMeta?.legendRealizedUsed || []), trans.name];
   const groups = [...(actor.system.rules093State?.legendRealizedGroups || []), legendRealizedKey093(trans)];
   await actor.update({ 'system.lifePoints.value': Math.min(actor.system.lifePoints.max, actor.system.lifePoints.value + recovery), 'system.kiPool.value': Math.min(actor.system.kiPool.max, actor.system.kiPool.value + recovery), 'system.rules093State.legendRealizedGroups': groups, 'system.transformationMeta.legendRealizedUsed': [...new Set(names)] });
-  await roll.toMessage?.({ speaker: globalThis.ChatMessage?.getSpeaker({ actor }), flavor: 'Legend Realized — DBU 0.9.3' });
+  if (roll.toMessage) await sendLocalRoll(roll, { speaker: globalThis.ChatMessage?.getSpeaker({ actor }), flavor: 'Legend Realized — DBU 0.9.3' });
   return true;
 }
 export async function newLevelOfPower093(actor, trans) {

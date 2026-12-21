@@ -1,3 +1,7 @@
+import { playerHost, hostUnavailable } from "./core/combat-coordinator.js";
+import { authorizeImpact, confirmImpact, renderImpact, resolveAuthorizedImpacts } from "./combat/player-damage.js";
+import { grantAttackHit } from "./combat/defense-core.js";
+import { createLocalRollCard, updateAttackProgress } from "../../helpers/roll-origin.mjs";
 import { adaptationDamage093, spendAdaptation093 } from "../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { prepareAttackFollowUp, recordAttackFollowUp } from "./combat/attack-follow-up.js";
@@ -253,7 +257,7 @@ async function rollMightClash(intervener, attacker, attack) {
 }
 
 async function postInterveneClashCard(intervener, attacker, attack, option, clash) {
-  await ChatMessage.create({
+  await createLocalRollCard(clash.intervener.roll, {
     speaker: ChatMessage.getSpeaker({ actor: intervener }),
     content: `
       <div class="dbu-attack-roll dbu-defend-card dbu-intervene-card">
@@ -303,11 +307,30 @@ function isInterventionChoiceLocked(state) {
   return state?.intervention?.status && state.intervention.status !== "pending";
 }
 
+function coordinatesIntervene(message) {
+  const host = playerHost(message);
+  return host ? host === game.user.id && !game.user.isGM : game.user.isGM && isPrimaryGM();
+}
+
+const interventionQueues = new Map();
+function enqueueDecision(data) {
+  const id = data.messageId;
+  const previous = interventionQueues.get(id) ?? Promise.resolve();
+  const next = previous.catch(console.warn).then(() => handleGMRequest(data));
+  interventionQueues.set(id, next);
+  return next.finally(() => { if (interventionQueues.get(id) === next) interventionQueues.delete(id); });
+}
+
 async function requestGM(payload) {
-  if (game.user.isGM && isPrimaryGM()) {
-    return handleGMRequest({ ...payload, userId: game.user.id });
+  const message = game.messages.get(payload.messageId);
+  if (hostUnavailable(message)) throw new Error("Aguarde o jogador atacante reconectar.");
+  if (payload.type === "dbuInterveneResolveV14") {
+    authorizeImpact(message, payload.targetId, payload.option, payload.intervenerId || payload.targetId);
   }
-  await sendRequest("intervene", payload);
+  if (coordinatesIntervene(message)) {
+    return enqueueDecision({ ...payload, userId: game.user.id });
+  }
+  await sendRequest("intervene", payload, playerHost(message));
   return true;
 }
 
@@ -548,7 +571,7 @@ async function applyDefenseWall(intervener, protectedActor, attack, incomingDama
 }
 
 async function finalizePendingDamageIfReady(message) {
-  if (!game.user.isGM || !isPrimaryGM()) return;
+  if (playerHost(message) || !coordinatesIntervene(message)) return;
 
   const baseAttack = foundry.utils.deepClone(attackData(message) || {});
   const states = defenseStates(message);
@@ -611,10 +634,10 @@ async function finalizePendingDamageIfReady(message) {
       intervention: { ...resolution, finalized: true }
     };
 
-    await message.update({ "flags.world.dbuDefenseStates": states });
+    await updateAttackProgress(message, { "flags.world.dbuDefenseStates": states });
   }
 
-  await message.update({
+  await updateAttackProgress(message, {
     "flags.world.dbuDefenseStates": states,
     "flags.world.dbuIntervenePhaseComplete": true
   });
@@ -623,7 +646,13 @@ async function finalizePendingDamageIfReady(message) {
 }
 
 async function handleGMRequest(data) {
-  if (!game.user.isGM || !isPrimaryGM()) return;
+  const parent = game.messages.get(data.messageId);
+  if (!parent || !coordinatesIntervene(parent)) return;
+  if (data.type === "dbuImpactApplied") {
+    const sender = game.users.get(data.userId);
+    if (sender && playerHost(parent)) await confirmImpact(parent, data, sender, grantAttackHit);
+    return;
+  }
 
   if (data.type === "dbuInterveneResolveV14") {
     const message = game.messages.get(data.messageId);
@@ -650,11 +679,12 @@ async function handleGMRequest(data) {
           decidedAt: Date.now()
         }
       };
-      await message.update({ "flags.world.dbuDefenseStates": states });
+      await updateAttackProgress(message, { "flags.world.dbuDefenseStates": states });
       await finalizePendingDamageIfReady(message);
       return;
     }
 
+    if (!["wall", "deflect", "distant"].includes(data.option)) return;
     const intervener = resolveParticipant(data.intervenerId, attack);
     if (!intervener) return;
     const allowed = requester.isGM || intervener.testUserPermission(requester, "OWNER");
@@ -690,7 +720,7 @@ async function handleGMRequest(data) {
         };
       }
 
-      await message.update({
+      await updateAttackProgress(message, {
         "flags.world.dbuDefenseStates": states,
         "flags.world.dbuAttackDeflected": true,
         "flags.world.dbuAttackDeflectedBy": intervener.id,
@@ -720,7 +750,7 @@ async function handleGMRequest(data) {
       }
     };
 
-    await message.update({ "flags.world.dbuDefenseStates": states });
+    await updateAttackProgress(message, { "flags.world.dbuDefenseStates": states });
     await finalizePendingDamageIfReady(message);
     return;
   }
@@ -739,7 +769,7 @@ async function handleGMRequest(data) {
       usedAt: Date.now(),
       source: data.source || "reflect"
     };
-    await message.update({ "flags.world.dbuReflectUses": uses });
+    await updateAttackProgress(message, { "flags.world.dbuReflectUses": uses });
   }
 }
 
@@ -954,7 +984,7 @@ export async function resolveUrgentWound(attack) {
   const result = await rollWithCrit(source, attack.urgentWoundFormula, {
     ct: attack.woundCT, botchThreshold: attack.woundBotchThreshold, label: "Urgent Wound"
   });
-  await ChatMessage.create({ rolls: [result.roll, result.critRoll].filter(Boolean), speaker: ChatMessage.getSpeaker({ actor: source }), flavor: `Reflect · Urgent Wound · ${result.total}` });
+  await createLocalRollCard(result.roll, { rolls: [result.roll, result.critRoll].filter(Boolean), speaker: ChatMessage.getSpeaker({ actor: source }), flavor: `Reflect · Urgent Wound · ${result.total}` });
   Object.assign(attack, { baseWoundTotal: result.total, woundTotal: result.total, woundNatural: result.natural,
     woundCritical: result.critical, woundBotch: result.botch, urgentPending: false });
 }
@@ -1096,6 +1126,10 @@ async function startReflect(message, reflectorId) {
   ui.notifications.info(`${reflector.name} refletiu ${attack.attackName || "o ataque"} contra ${target.name}.`);
 }
 
+const impactHandlers = {
+  wall: applyDefenseWall, prepared: applyPreparedDamage, upgrade: upgradeDamageCategory, send: requestGM
+};
+
 function renderIntervene(message, html) {
   const attack = attackData(message);
   if (!attack || !message.getFlag("world", "dbuCombatRevealed")) return;
@@ -1142,6 +1176,7 @@ function renderIntervene(message, html) {
         `;
       } else {
         panel.innerHTML = `<div class="dbu-attack-buffs"><strong>⏳ ${esc(interventionStatusText(state))}</strong></div>`;
+        if (playerHost(message)) renderImpact(panel, message, targetId, states, impactHandlers);
       }
     }
 
@@ -1230,15 +1265,19 @@ export function initializeInterveneAutomation() {
     try { Hooks.off("createChatMessage", old.socketHandler); } catch {}
   }
 
+  if (old?.impactHook) Hooks.off("updateChatMessage", old.impactHook);
+  const impactHook = Hooks.on("updateChatMessage", (message, changes, options, senderId) =>
+    resolveAuthorizedImpacts(message, senderId, impactHandlers));
+
   const renderHookId = onAutomationChatRender((message, html) => {
     try { renderIntervene(message, html); }
     catch (error) { console.error("DBU | Intervene render:", error); }
   });
 
   const socketHandler = async data => {
-    if (!data || !["dbuInterveneResolveV14", "dbuReflectUsedV14"].includes(data.type)) return;
-    if (!isPrimaryGM()) return;
-    try { await handleGMRequest(data); }
+    if (!data || !["dbuInterveneResolveV14", "dbuReflectUsedV14", "dbuImpactApplied"].includes(data.type)) return;
+    if (!coordinatesIntervene(game.messages.get(data.messageId))) return;
+    try { await enqueueDecision(data); }
     catch (error) { console.error("DBU | Intervene socket:", error); }
   };
 
@@ -1250,6 +1289,7 @@ export function initializeInterveneAutomation() {
     initialized: true,
     clickHandler,
     renderHookId,
+    impactHook,
     socketHandler: requestHook
   };
 

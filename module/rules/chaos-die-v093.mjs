@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { Dialog } from '../helpers/foundry-compat.mjs';
 import { rollBreakdownHTML } from '../helpers/roll-breakdown.mjs';
 import { hasChaoticMajin093, PURE_FORM_093 } from './majin-transformations-v093.mjs';
@@ -429,7 +430,7 @@ export async function rollChaosDie093(actor, combat = globalThis.game?.combat, m
       </article>`
     };
     if (manual) await ChatMessage.create(message);
-    else await roll.toMessage(message);
+    else await sendLocalRoll(roll, message);
     return true;
   } finally {
     rolling.delete(actor.uuid);

@@ -5,6 +5,7 @@ import { registerRacialRequests, installRulesSheet093 } from "./module/rules/she
 import { installRules093 } from "./module/rules/config-v093.mjs";
 import { migrateWorld093, exportRulesBackup, waitForRules093, SYSTEM_ID, MIGRATION_KEY } from "./module/rules/migration-v093.mjs";
 import { onRenderChatMessage, registerSystemSheets } from "./module/helpers/foundry-compat.mjs";
+import { refreshRollOrigin, renderRollOrigin } from "./module/helpers/roll-origin.mjs";
 import { getCatalogById, getRacialCatalogIndex, invalidateCatalogIndex } from "./module/helpers/catalog-index.mjs";
 /**
  * DBU-OLD — Dragon Ball Universe RPG System for Foundry VTT
@@ -207,6 +208,9 @@ function _dbuQueuePayment(actorId, work) {
   _DBU_PAY_QUEUES.set(actorId, next.catch(() => {}));
   return next;
 }
+
+onRenderChatMessage(renderRollOrigin);
+Hooks.on("updateChatMessage", refreshRollOrigin);
 
 onRenderChatMessage((message, html, data) => {
   const $html = html instanceof HTMLElement ? $(html) : html;

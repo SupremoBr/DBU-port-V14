@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.132] — Rolagens pelo mestre e combate sem mestre
+
+- O mestre recebe os pedidos de ataque e defesa do HUD, inclusive de outra cena. A confirmação da origem aparece apenas para o mestre que rolou os dados.
+- Sem mestre, o atacante coordena a revelação conjunta após a última defesa. Homing, Combination, United Attack e Intervene continuam disponíveis.
+- O dano das decisões confirmadas é processado pelo dono da ficha mesmo com o chat fechado. A opção de aplicar dano continua disponível para recuperar uma resolução interrompida.
+
 ## [1.0.12-rules093-alpha.131] — HUD, manobras e ataques
 
 - Bio-Android com Artificial Warrior agora acompanha e ajusta Adaptation Points no topo da aba de traços. A ficha mostra o limite e a especialização.

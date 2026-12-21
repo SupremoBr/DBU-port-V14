@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { channeledChaosAttackEffects093 } from "../../rules/chaos-die-v093.mjs";
 import { homingRanks093 } from "../../automation/scripts/combat/homing.js";
 import { transformationEntryAspects } from "../../rules/transformation-aspects-v093.mjs";
@@ -289,7 +290,7 @@ export const combatTrackerMethods = {
    * auto-deducts Ki (cost + wager), and whispers the remaining KP to the GM
    * and the actor's owner. Reveal logic lives in dbu-old.mjs (renderChatMessage).
    */
-  async _onRollTrackerAttack(event, { prepareOnly = false, focusCharge = 0, chaosEffects } = {}) {
+  async _onRollTrackerAttack(event, { prepareOnly = false, deferCombination = prepareOnly, focusCharge = 0, chaosEffects } = {}) {
     event.preventDefault();
     const btn = event.currentTarget;
     const roundNum = Number(btn.dataset.round);
@@ -428,7 +429,7 @@ export const combatTrackerMethods = {
     const strikeLinkMode = sd.twinLinked === "strike" ? "high" : sd.deadLinked === "strike" ? "low" : "";
     const woundLinkMode = sd.twinLinked === "wound" ? "high" : sd.deadLinked === "wound" ? "low" : "";
     const strikeLinked = await rollLinked093(strikeFormulaRaw, strikeLinkMode);
-    const combinationPending = prepareOnly && uses093(this.actor.system) && sd.profile === "Combination";
+    const combinationPending = deferCombination && uses093(this.actor.system) && sd.profile === "Combination";
     const woundLinked = combinationPending ? {} : await rollLinked093(woundFormula, woundLinkMode);
     const strikeRoll = strikeLinked.roll;
     const woundRoll = woundLinked.roll;
@@ -610,7 +611,7 @@ export const combatTrackerMethods = {
       }
     };
     if (prepareOnly) return messageData;
-    await createHiddenTrackerCard(messageData, journal);
+    await createHiddenTrackerCard(messageData, journal, strikeRoll);
     await applyDimensionBladeWear093(this.actor, sd.weaponId);
   },
 
@@ -815,7 +816,7 @@ export const combatTrackerMethods = {
     const success = roll.total >= required;
 
     if (success) await this._activateTransformationAtIndex(idx, calc.replacedIndices, calc.aspects);
-    await roll.toMessage({
+    await sendLocalRoll(roll, {
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       flavor: `<div class="dbu-attack-roll ${success ? "dbu-defend-card" : ""}" data-actor-id="${this.actor.id}">
         <h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-bolt"></i> Transformation — ${trans.name}</span></h3>
@@ -1218,7 +1219,7 @@ export const combatTrackerMethods = {
             }
           }
         }
-      }, journal);
+      }, journal, roll);
       return;
     }
 
@@ -1327,7 +1328,7 @@ export const combatTrackerMethods = {
         </div>
       </div>
     </div>`;
-    await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor });
+    await sendLocalRoll(roll, { speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor });
     if (critRoll && game.dice3d) {
       try { game.dice3d.showForRoll(critRoll, game.user, true); } catch (e) { /* best-effort */ }
     }

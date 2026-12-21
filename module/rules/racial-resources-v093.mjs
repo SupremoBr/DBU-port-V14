@@ -1,3 +1,4 @@
+import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { adaptationPath093 } from './bio-android-v093.mjs';
 import { rollBreakdownHTML } from "../helpers/roll-breakdown.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
@@ -243,7 +244,7 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
     const outcome = result.success ? 'Sucesso' : 'Falha';
     const gain = pressure(actor.system) ? (result.success ? ` · +${result.power} Demonic Power` : ` · +${result.fatigue} Demonic Fatigue`) : '';
     const replacement = source === 'steadfast' && result.success ? ' · trate o Steadfast Check como sucesso' : '';
-    await roll.toMessage({
+    await sendLocalRoll(roll, {
       speaker: ChatMessage.getSpeaker({ actor }),
       flavor: `Pressure Check · ${result.score} · ${outcome}${gain}${makyan ? ' · Makyan (−2)' : ''}${replacement}${rollBreakdownHTML([roll], result.score)}`
     });
@@ -260,7 +261,7 @@ export async function rollPhantomSteadfast093(actor) {
   const bonus = (system.aptitudes?.steadfastBonus ?? steadfast)
     + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);
   const roll = await new Roll('1d10 + @bonus', { bonus }).evaluate();
-  return roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }),
+  return sendLocalRoll(roll, { speaker: ChatMessage.getSpeaker({ actor }),
     flavor: `Steadfast · Fallen Idol +${steadfast} · alvo 6+` });
 }
 

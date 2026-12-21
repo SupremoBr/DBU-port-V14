@@ -9,16 +9,9 @@ import { dbuEsc, dbuClampInt, dbuNormalizeDamageCategory } from "./common.js";
 
 export async function promptAttack(actor, context, targetTokens, options) {
   const { chargeState, chargeReleaseActive, sources, initialSourceIndex, selectHTML } = options;
-  const tier = Number(actor.system.tier || 1);
   const baseTier = Number(actor.system.baseTier || 1);
   const expectedAttackNum = Number(actor.system.combatTabState?.roundAttackCount || 0) + 1;
   const expectedDimStacks = Math.max(0, expectedAttackNum - 3);
-
-  // A fórmula preparada pelo DBU também pode carregar o tracking do ataque anterior.
-  // Guardamos esse valor para retirar a penalidade já embutida e substituir pelo
-  // valor escolhido no diálogo, evitando somar Diminishing duas vezes.
-  const preExistingDimStacks = Math.max(0, Number(actor.system.tracking?.diminishingOffense || 0));
-  const preExistingDimPenalty = preExistingDimStacks * baseTier;
 
   // AREA OF EFFECT — DBU 0.9.2 (.ZIM)
   // O detector é apenas um auxílio. O jogador sempre pode marcar/desmarcar e
@@ -400,11 +393,26 @@ export async function promptAttack(actor, context, targetTokens, options) {
   const selected = sources[selection.index];
   if (!selected) return ui.notifications.error("Ataque selecionado não encontrado.");
 
+  return attackChoice(actor, options, selection, selected);
+}
+
+export function attackChoice(actor, { chargeState, chargeReleaseActive }, selection, selected, combat = game.combat) {
+  const blueprintRound = roundKey(actor, combat);
+  const tier = Number(actor.system.tier || 1);
+  const baseTier = Number(actor.system.baseTier || 1);
+  const expectedAttackNum = Number(actor.system.combatTabState?.roundAttackCount || 0) + 1;
+
+  // A fórmula preparada pelo DBU também pode carregar o tracking do ataque anterior.
+  // Guardamos esse valor para retirar a penalidade já embutida e substituir pelo
+  // valor escolhido no diálogo, evitando somar Diminishing duas vezes.
+  const preExistingDimStacks = Math.max(0, Number(actor.system.tracking?.diminishingOffense || 0));
+  const preExistingDimPenalty = preExistingDimStacks * baseTier;
+
   const source = selected.source;
   const adaptStrike = selection.adaptStrike || 0;
   const adaptWound = selection.adaptWound || 0;
   return {
-    selection, selected, source, chargeState, chargeReleaseActive, tier, baseTier,
+    combat, selection, selected, source, chargeState, chargeReleaseActive, tier, baseTier,
     expectedAttackNum, preExistingDimStacks, preExistingDimPenalty, blueprintRound,
     adaptStrike, adaptWound
   };

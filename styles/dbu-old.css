@@ -15825,3 +15825,25 @@
   .dbu-old.sheet [data-dbu-compact-table]:not([data-dbu-compact-expanded]) .dbu-sheet-compact-extra { display: none; }
   .dbu-old.sheet .dbu-sheet-table-scroll :is(.tf-table, .main-progression, .ar-table, .eq-worn-table) { min-width: 33rem; }
 }
+
+/* Inserted next to Foundry's own header, outside user-authored chat content. */
+.chat-message > button.dbu-gm-roll-origin {
+  display: block;
+  flex: none;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  margin: 3px 0 5px;
+  padding: 2px 7px;
+  border: 1px solid #ad8747;
+  border-radius: 5px;
+  background: #322817;
+  color: #ffda93;
+  font: 600 12px/1.35 system-ui, sans-serif;
+  cursor: help;
+}
+.chat-message > button.dbu-gm-roll-origin.is-local {
+  border-color: #37856d;
+  background: #10382f;
+  color: #9df8cd;
+}

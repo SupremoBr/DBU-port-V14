@@ -39,8 +39,8 @@ export function buildAttackData({ actor, attackerToken, context, choice, targets
   return {
     version: DBU_ATTACK_VERSION,
     createdAt: Date.now(),
-    combatId: game.combat?.id || null,
-    combatRound: Number(game.combat?.round || 0),
+    combatId: choice.combat?.id || null,
+    combatRound: Number(choice.combat?.round || 0),
 
     attackerId: actor.id,
     attackerTokenId: attackerToken.id,

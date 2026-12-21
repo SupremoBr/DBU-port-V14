@@ -1,4 +1,5 @@
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
+import { coordinatesCard, playerHost } from "../core/combat-coordinator.js";
 import { sendRequest } from "../core/authorized-request.js";
 // DBU Automation — United Attack / United Duel
 import { resolveParticipant, attackTargetKeys, participantKeyForAttack, combatantForIdentity } from "../core/token-identity.js";
@@ -225,12 +226,12 @@ async function dbuRequestUnitedAttackRefresh(
     userId: game.user.id
   };
 
-  if (game.user.isGM) {
+  if (coordinatesCard(message)) {
     await dbuGMRefreshUnitedAttackCard(payload);
     return;
   }
 
-  await sendRequest("defense", payload);
+  await sendRequest("defense", payload, playerHost(message));
 
   // Espera brevemente o GM atualizar a mensagem para que uma defesa clicada
   // logo em seguida já use o novo Wound.
@@ -544,10 +545,10 @@ async function dbuAnnounceDuelOnAttackCard(
     userId: game.user.id
   };
 
-  if (game.user.isGM) {
+  if (coordinatesCard(message)) {
     await dbuGMSetActiveDuelOnAttack(payload);
   } else {
-    await sendRequest("defense", payload);
+    await sendRequest("defense", payload, playerHost(message));
 
     // Evita corrida entre a atualização "Duel ativo" e a atualização da
     // linha do defensor principal logo depois.

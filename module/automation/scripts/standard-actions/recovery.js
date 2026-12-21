@@ -1,3 +1,4 @@
+import { createLocalRollCard } from "../../../helpers/roll-origin.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { rollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 import { shinjinFocus093 } from "../../../rules/bio-android-v093.mjs";
@@ -198,7 +199,7 @@ export async function combatRecovery(context = {}) {
     if (game.dice3d) await game.dice3d.showForRoll(kiRoll, game.user, true);
   } catch { /* Optional Dice So Nice animation. */ }
 
-  await ChatMessage.create({
+  await createLocalRollCard(kiRoll, {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-heart-pulse"></i> ${esc(actor.name)} — Combat Recovery</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">Standard · ${actions} Actions</span><span class="dbu-meta-chip">1/Round</span><span class="dbu-meta-chip">Defense −${actions}(T)</span></div><div class="dbu-defend-guide">${result.condition ? `<b>Condition Recovery declarado.</b> LP não foi recuperado. ${recovered ? "Steadfast " + recovered.total + (recovered.passed ? " · sucesso · removidos: " + (recovered.removed.map(r=>esc(r.id)).join(", ") || "nenhum") : " · falha") : "Resolva Steadfast."}` : `LP <b>${lpBefore} → ${lpAfter}</b> (+${actualLp})${rollBreakdownHTML([lpRoll], lpRoll.total)}`}<br>Ki <b>${kiBefore} → ${kiAfter}</b> (+${actualKi})${rollBreakdownHTML([kiRoll], kiRoll.total)}<br><b>Exploit:</b> ${exploitOpponentIds.length ? `${exploitOpponentIds.length} oponente(s) em até 8 Squares foram registrados como elegíveis.<br><b>Quem pode usar Exploit:</b> ${exploitOpponentNames.map(name => esc(name)).join(", ")}` : `nenhum oponente elegível foi detectado em até 8 Squares`}. A resposta será automatizada na camada Counter.</div></div></div>`
   });

@@ -1,3 +1,4 @@
+import { defenseNeedsGM } from "../combat/gm-defense.js";
 import { onAutomationChatRender } from "../../package.mjs";
 // DBU Automation — bridge para controles nativos do DBU 0.9.2
 import { resolveParticipant, attackTargetKeys, actorIdentity } from "../core/token-identity.js";
@@ -418,6 +419,10 @@ const dbuDefenseClickHandler = async event => {
     return ui.notifications.warn(`${defender.name} já resolveu esta defesa.`);
   }
 
+  if (defenseNeedsGM(message)) {
+    return ui.notifications.warn("Aguarde a reconexão de quem coordena este ataque para defender.");
+  }
+
   // v6.6 — United Attack só pode entrar antes da primeira defesa começar.
   await dbuRequestUnitedAttackLock(
     message,
@@ -554,9 +559,13 @@ const dbuDefenseClickHandler = async event => {
         defender,
         attack,
         defenseType,
-        { message, deferReveal: true }
+        { message, targetKey: defenderId, deferReveal: true }
       );
 
+    if (result?.delegated) {
+      globalThis.DBU_DEFENSE_LOCKS.delete(lockKey);
+      return;
+    }
     if (result?.cancelled) {
       await dbuClearDefensePending(
         defender,
@@ -596,7 +605,8 @@ const dbuDefenseClickHandler = async event => {
         pending: false
       };
       const localProgress = dbuCombatProgress(attack, localStates);
-      if (row?.isConnected) {
+      if (attack.localAttack && row?.isConnected) row.textContent = result.text;
+      else if (row?.isConnected) {
         row.outerHTML = dbuWaitingTargetHTML(
           defender,
           localProgress,

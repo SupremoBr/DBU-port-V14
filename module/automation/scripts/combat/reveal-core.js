@@ -1,3 +1,7 @@
+import { authorizeImpact } from "./player-damage.js";
+import { playerHost, coordinatesCard } from "../core/combat-coordinator.js";
+import { defenseNeedsGM, resolveDefenseRequest, defenseProof } from "./gm-defense.js";
+import { updateAttackProgress } from "../../../helpers/roll-origin.mjs";
 import { rollHoming } from "./homing.js";
 import { storedRollBreakdownHTML } from "../../../helpers/roll-breakdown.mjs";
 import { defenseRollBreakdown, gainAdaptationOnCombatEvent093 } from "./defense-core.js";
@@ -13,7 +17,7 @@ import { attackTargetKeys, resolveParticipant, participantKeyForAttack } from ".
 export function initializeRevealCore(deps = {}) {
   const {
     DBU_SYSTEM_ID, DBU_SOCKET, DBU_PENDING_TIMEOUT,
-    dbuEsc, dbuSleep, dbuApplyDamage, dbuDefenseResult, dbuResolveDefense,
+    dbuEsc, dbuSleep, dbuApplyDamage, dbuDefenseResult, dbuResolveDefense, dbuRunDefenseVisual,
     dbuGetDefenseStates, dbuGetDefenseState, dbuSetDefenseState, dbuClearDefensePending,
     dbuGetDuelContext, dbuRefundDuelCounter, dbuGetUnitedAttackContributions
   } = deps;
@@ -262,7 +266,7 @@ async function dbuShowAttackDice(reveal) {
   }
 }
 
-async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage = true } = {}) {
+async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage = true, localRoll, peer } = {}) {
   if (!outcome) return { damagePending: false };
 
   const rolls = (outcome.rollData || []).map(data => Roll.fromData(typeof data === "string" ? JSON.parse(data) : data));
@@ -277,10 +281,12 @@ async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage
     !!outcome.success,
     outcome.extra || "",
     rolls,
-    breakdown
+    breakdown,
+    localRoll,
+    peer
   );
 
-  if (outcome.defenseType === "dodge" && outcome.success) await gainAdaptationOnCombatEvent093(defender, "dodge");
+  if (!peer && outcome.defenseType === "dodge" && outcome.success) await gainAdaptationOnCombatEvent093(defender, "dodge");
   const damagePending = !!outcome.damageDefense;
 
   // v6.8 / DBU Automation v1.4:
@@ -295,7 +301,8 @@ async function dbuFinalizeHiddenOutcome(defender, attack, outcome, { deferDamage
 }
 
 async function dbuGMRevealCombatResults(messageId) {
-  if (!game.user.isGM || !dbuIsPrimaryGM()) return;
+  const card = game.messages.get(messageId);
+  if (!coordinatesCard(card) || (!playerHost(card) && !dbuIsPrimaryGM())) return;
 
   globalThis.DBU_COMBAT_REVEAL_LOCKS ||= new Set();
   if (globalThis.DBU_COMBAT_REVEAL_LOCKS.has(messageId)) return;
@@ -313,7 +320,7 @@ async function dbuGMRevealCombatResults(messageId) {
   globalThis.DBU_COMBAT_REVEAL_LOCKS.add(messageId);
 
   try {
-    await message.update({ "flags.world.dbuCombatRevealInProgress": true });
+    await updateAttackProgress(message, { "flags.world.dbuCombatRevealInProgress": true });
 
     const secret = attack.sealedRoll ? openRoll(attack, message) : null;
     const outcomes = secret && (attack.homing || attack.combination) ? progress.ids.flatMap(key => {
@@ -357,7 +364,7 @@ async function dbuGMRevealCombatResults(messageId) {
         const check = finishDefense(attack, state.hiddenOutcome, uses093(defender.system));
         if (check.damageDefense || check.defenseType === "powerFlare") {
           await resolveUrgentWound(attack);
-          await message.update({ "flags.world.dbuAttackData": attack });
+          await updateAttackProgress(message, { "flags.world.dbuAttackData": attack });
         }
       }
       if ((secret || attack.isReflect) && defender && state.hiddenOutcome) {
@@ -382,7 +389,7 @@ async function dbuGMRevealCombatResults(messageId) {
             defender,
             attack,
             state.hiddenOutcome,
-            { deferDamage: true }
+            { deferDamage: true, peer: !!playerHost(message), localRoll: defenseProof(message, actorId, state.hiddenOutcome) }
           );
         } catch (error) {
           console.error(`DBU | Revelação da defesa de ${defender.name}:`, error);
@@ -405,7 +412,7 @@ async function dbuGMRevealCombatResults(messageId) {
       };
 
       // Salva progresso para evitar reaplicar dano se houver erro depois.
-      await message.update({ "flags.world.dbuDefenseStates": states });
+      await updateAttackProgress(message, { "flags.world.dbuDefenseStates": states });
     }
 
     message = game.messages.get(messageId) || message;
@@ -437,7 +444,7 @@ async function dbuGMRevealCombatResults(messageId) {
       if (row) row.outerHTML = dbuResolvedTargetHTML(defender, state.text || "Defesa resolvida", actorId);
     }
 
-    await message.update({
+    await updateAttackProgress(message, {
       ...(secret ? { "flags.world.dbuAttackData": attack, [`flags.${DBU_SYSTEM_ID}.attackReveal`]: { ...reveal, revealed: true, woundTotal: attack.woundTotal } } : {}),
       content: wrapper.innerHTML,
       "flags.world.dbuDefenseStates": states,
@@ -481,9 +488,8 @@ async function dbuGMUpdateDefenseCard({
   hiddenOutcome = null,
   userId = null
 }) {
-  if (!game.user.isGM) return;
-
   const message = game.messages.get(messageId);
+  if (!coordinatesCard(message)) return;
   const defender = resolveParticipant(defenderId, message?.getFlag("world", "dbuAttackData"));
 
   if (!message || !defender) return;
@@ -561,7 +567,7 @@ async function dbuGMUpdateDefenseCard({
     waitStatus.innerHTML = `<span><i class="fas fa-lock"></i> Resultados ocultos</span><strong>${progress.selected}/${progress.total} defesas registradas</strong>`;
   }
 
-  await message.update({
+  await updateAttackProgress(message, {
     content: wrapper.innerHTML,
     "flags.world.dbuDefenseStates": states
   });
@@ -694,9 +700,8 @@ async function dbuGMRefreshUnitedAttackCardNow({
   supporterId = null,
   userId = null
 }) {
-  if (!game.user.isGM) return;
-
   const message = game.messages.get(messageId);
+  if (!coordinatesCard(message)) return;
   if (!message || message.getFlag("world", "dbuCombatRevealed") || message.getFlag("world", "dbuCombatRevealInProgress")) return;
 
   const attack = foundry.utils.deepClone(
@@ -749,7 +754,7 @@ async function dbuGMRefreshUnitedAttackCardNow({
     contributions
   );
 
-  await message.update({
+  await updateAttackProgress(message, {
     content: rendered.content,
     "flags.world.dbuAttackData": attack,
     "flags.world.dbuUnitedAttackContributions": contributions
@@ -771,9 +776,8 @@ async function dbuGMSetUnitedAttackLockNow({
   userId = null,
   safeUnlock = false
 }) {
-  if (!game.user.isGM) return;
-
   const message = game.messages.get(messageId);
+  if (!coordinatesCard(message)) return;
   if (!message || message.getFlag("world", "dbuCombatRevealed") || message.getFlag("world", "dbuCombatRevealInProgress")) return;
 
   if (userId && defenderId) {
@@ -820,7 +824,7 @@ async function dbuGMSetUnitedAttackLockNow({
   attack.unitedAttackBonus = rendered.totalBonus;
   attack.unitedAttackContributions = contributions;
 
-  await message.update({
+  await updateAttackProgress(message, {
     content: rendered.content,
     "flags.world.dbuAttackData": attack,
     "flags.world.dbuUnitedAttackLocked": !!locked,
@@ -834,7 +838,7 @@ async function dbuRequestUnitedAttackLock(
   locked = true,
   { safeUnlock = false } = {}
 ) {
-  if (!message) return;
+  if (!message || message.getFlag("world", "dbuAttackData")?.localAttack) return;
 
   const payload = {
     type: "dbuSetUnitedAttackLock",
@@ -845,12 +849,12 @@ async function dbuRequestUnitedAttackLock(
     userId: game.user.id
   };
 
-  if (game.user.isGM) {
+  if (coordinatesCard(message)) {
     await dbuGMSetUnitedAttackLock(payload);
     return;
   }
 
-  await sendRequest("defense", payload);
+  await sendRequest("defense", payload, playerHost(message));
 
   if (locked) {
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -868,9 +872,8 @@ async function dbuGMSetActiveDuelOnAttack({
   sourceName = "Duel Clash",
   userId = null
 }) {
-  if (!game.user.isGM) return;
-
   const message = game.messages.get(messageId);
+  if (!coordinatesCard(message)) return;
   const primary = resolveParticipant(primaryDefenderId, message?.getFlag("world", "dbuAttackData"));
   if (!message || !primary) return;
 
@@ -943,7 +946,7 @@ async function dbuGMSetActiveDuelOnAttack({
   attack.unitedAttackBonus = rendered.totalBonus;
   attack.unitedAttackContributions = contributions;
 
-  await message.update({
+  await updateAttackProgress(message, {
     content: wrapper.innerHTML,
     "flags.world.dbuAttackData": attack,
     "flags.world.dbuUnitedAttackLocked": true,
@@ -999,7 +1002,8 @@ async function dbuGMRefundDuelCounter({
 
 const dbuSocketHandler = async data => {
   if (!data) return;
-  if (!dbuIsPrimaryGM()) return;
+  const peer = data.messageId && playerHost(game.messages.get(data.messageId));
+  if (peer ? (game.user.isGM || peer !== game.user.id) : !dbuIsPrimaryGM()) return;
 
   try {
     if (data.type === "dbuUpdateDefenseCard") {
@@ -1035,6 +1039,13 @@ const dbuSocketHandler = async data => {
 };
 
 globalThis.DBU_BOOTSTRAP.socketHandler = listenRequests("defense", (packet, sender) => {
+  if (packet.type === "rollDefense") {
+    if (!dbuIsPrimaryGM()) return;
+    return resolveDefenseRequest(packet, sender, {
+      getState: dbuGetDefenseState, resolve: dbuResolveDefense, publish: dbuUpdateTargetStatus
+    });
+  }
+  if (packet.type === "dbuUpdateDefenseCard" && game.messages.get(packet.messageId)?.getFlag("world", "dbuGMDefense")) return;
   if (packet.type === "dbuRefreshUnitedAttack" && !packet.supporterId) return;
   if (["dbuSetUnitedAttackLock", "dbuSetActiveDuel"].includes(packet.type)) {
     const attack = game.messages.get(packet.messageId)?.getFlag("world", "dbuAttackData");
@@ -1115,6 +1126,25 @@ globalThis.DBU_BOOTSTRAP.secretRevealHookId = secretRevealHookId;
 // FINALIZAR DEFESA
 // ============================================================
 
+// A non-GM coordinator cannot modify the defender's sheet or run the
+// defender's macros. Finish only choices made on this client, once revealed.
+const ownChoices = new WeakMap();
+Hooks.on("updateChatMessage", async (message, changes, options, senderId) => {
+  const choices = ownChoices.get(message);
+  if (!choices || playerHost(message) !== senderId || !message.getFlag("world", "dbuCombatRevealed")) return;
+  const states = message.getFlag("world", "dbuDefenseStates");
+  for (const [key, choice] of choices) {
+    const outcome = states?.[key]?.hiddenOutcome;
+    if (!outcome || choice.type !== outcome.defenseType || choice.total !== outcome.total) continue;
+    choices.delete(key);
+    if (!choice.defender.isOwner) continue;
+    if (outcome.defenseType === "dodge" && outcome.success) {
+      await gainAdaptationOnCombatEvent093(choice.defender, "dodge");
+    }
+    await dbuRunDefenseVisual?.(choice.defender, choice.type, outcome);
+  }
+});
+
 async function dbuUpdateTargetStatus(
   message,
   defender,
@@ -1138,6 +1168,12 @@ async function dbuUpdateTargetStatus(
 
   const targetKey = details?.targetKey || participantKeyForAttack(defender, message.getFlag("world", "dbuAttackData"));
   if (!targetKey) throw new Error("DBU: token de defesa não corresponde aos alvos do ataque.");
+  if (playerHost(message) && defender.isOwner && hiddenOutcome) {
+    const choices = ownChoices.get(message) ?? new Map();
+    choices.set(targetKey, { defender, type: defenseType, total: hiddenOutcome.total });
+    ownChoices.set(message, choices);
+    authorizeImpact(message, targetKey, "defense", targetKey);
+  }
   await dbuSetDefenseState(
     defender,
     message.id,
@@ -1154,6 +1190,7 @@ async function dbuUpdateTargetStatus(
     }
   );
 
+  if (message.getFlag("world", "dbuAttackData")?.localAttack) return;
   const payload = {
     type: "dbuUpdateDefenseCard",
     messageId: message.id,
@@ -1166,10 +1203,10 @@ async function dbuUpdateTargetStatus(
     userId: game.user.id
   };
 
-  if (game.user.isGM) {
+  if (coordinatesCard(message)) {
     await dbuQueueDefenseCard(payload);
   } else {
-    await sendRequest("defense", payload);
+    await sendRequest("defense", payload, playerHost(message));
   }
 }
 
@@ -1187,7 +1224,7 @@ async function dbuUpdateTargetStatus(
 const defenseActorSyncHookId = Hooks.on(
   "updateActor",
   async (actor, changes, options, senderId) => {
-    if (!senderId || !dbuIsPrimaryGM()) return;
+    if (!senderId || (game.user.isGM && !dbuIsPrimaryGM())) return;
 
     const touched =
       foundry.utils.hasProperty(changes, "flags.world.dbuDefenseStates")
@@ -1208,6 +1245,7 @@ const defenseActorSyncHookId = Hooks.on(
       const message = game.messages.get(messageId);
       if (!message) continue;
 
+      if (!coordinatesCard(message) || message.getFlag("world", "dbuGMDefense") || message.getFlag("world", "dbuAttackData")?.localAttack) continue;
       const attack = message.getFlag("world", "dbuAttackData");
       const targetKey = attack ? participantKeyForAttack(actor, attack) : null;
       if (!targetKey) continue;
@@ -1264,6 +1302,9 @@ async function dbuDefendFromPanel(messageId, defenderId, defenseType) {
     return ui.notifications.warn(`${defender.name} não é alvo deste ataque.`);
   }
 
+  if (defenseNeedsGM(message)) {
+    return ui.notifications.warn("Aguarde a reconexão de quem coordena este ataque para defender.");
+  }
   await dbuRequestUnitedAttackLock(message, defender, true);
   const lockKey = `${message.id}:${targetKey}`;
   if (globalThis.DBU_DEFENSE_LOCKS.has(lockKey)) {
@@ -1302,7 +1343,11 @@ async function dbuDefendFromPanel(messageId, defenderId, defenseType) {
       return ui.notifications.warn(`${defender.name} já está sendo defendido por outro usuário.`);
     }
 
-    const result = await dbuResolveDefense(defender, attack, type, { message, deferReveal:true });
+    const result = await dbuResolveDefense(defender, attack, type, { message, targetKey, deferReveal:true });
+    if (result?.delegated) {
+      globalThis.DBU_DEFENSE_LOCKS.delete(lockKey);
+      return result;
+    }
     if (result?.cancelled) {
       await dbuClearDefensePending(defender, message.id);
       await dbuRequestUnitedAttackLock(message, defender, false, {safeUnlock:true});

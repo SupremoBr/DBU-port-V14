@@ -1,7 +1,8 @@
+import { createLocalRollCard } from "../../../../helpers/roll-origin.mjs";
 import { adaptationPath093, adaptationView093, blueprintUsePath093, combatBlueprint093, hasUncannyMonster093, spendAdaptation093 } from "../../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../../rules/racial-resources-v093.mjs";
 
-export async function publishAttack(actor, choice, modifiers, tracker, card) {
+export async function publishAttack(actor, choice, modifiers, tracker, card, strikeRoll) {
   const { blueprintRound } = choice;
   const { blueprintCharge, drainingRound, draining } = modifiers;
   const { rollJournal, adaptCost, messageId } = tracker;
@@ -14,7 +15,7 @@ export async function publishAttack(actor, choice, modifiers, tracker, card) {
   let published = false;
   try {
     if (adaptCost || draining) {
-      if (roundKey(actor, game.combat) !== drainingRound ||
+      if (roundKey(actor, choice.combat) !== drainingRound ||
           (blueprintCharge && combatBlueprint093(actor.system, blueprintRound) !== "Genetic Aggressor") ||
           (draining && !hasUncannyMonster093(actor.system))) {
         return ui.notifications.warn("A rodada ou os traços mudaram. Abra o ataque novamente.");
@@ -25,7 +26,7 @@ export async function publishAttack(actor, choice, modifiers, tracker, card) {
       });
       if (!charged) return ui.notifications.warn("Saldo ou uso por rodada indisponível. Abra o ataque novamente.");
     }
-    if (!await ChatMessage.create(card, { keepId: true })) throw new Error("Criação do card de ataque cancelada.");
+    if (!await createLocalRollCard(strikeRoll, card, { keepId: true })) throw new Error("Criação do card de ataque cancelada.");
     published = true;
   } catch (error) {
     if (charged) {
@@ -38,7 +39,7 @@ export async function publishAttack(actor, choice, modifiers, tracker, card) {
     }
     throw error;
   } finally {
-    if (!published) await rollJournal.pages?.get(messageId)?.delete();
+    if (!published) await rollJournal?.pages?.get(messageId)?.delete();
   }
   return true;
 }

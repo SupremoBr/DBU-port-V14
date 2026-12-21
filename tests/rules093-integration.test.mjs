@@ -836,6 +836,142 @@ test('an automated attack publishes one card with the native roll and the defens
   }
 });
 
+for (const remote of [false, true]) test(`HUD sends choices only, GM rolls once, player runs visual (remote scene: ${remote})`, async () => {
+  const { attack, registerAttackRequests } = await import('../module/automation/scripts/attack.js');
+  const saved = { game, ChatMessage: globalThis.ChatMessage, Roll: globalThis.Roll, Dialog, document: globalThis.document,
+    Hooks: globalThis.Hooks, canvas: globalThis.canvas };
+  const randomID = foundry.utils.randomID;
+  const gm = { id: 'gm', isGM: true, active: true, viewedScene: remote ? 'prep' : 'scene' };
+  const player = { id: 'user', isGM: false, active: true, viewedScene: 'scene' };
+  const users = [gm, player];
+  users.get = id => users.find(u => u.id === id);
+  const actor = new ActorStub({ tier: 1, baseTier: 1, rulesVersion: '0.9.3', kiPool: { value: 30 },
+    status: { maxCapacity: 20 }, combatTabState: { rounds: [{ roundNumber: 1, actions: [] }] } });
+  Object.assign(actor, { id: 'hero', name: 'Hero', _getActiveAura: () => null,
+    testUserPermission: (u, level) => u === player && level === 'OWNER',
+    getFlag: (scope, key) => key === 'visualConfig' ? { attacks: { ref_0: { visualMode: 'custom', visualMacro: 'Beam' } } } : null });
+  actor.sheet = new DBUCharacterSheet(actor);
+  actor.sheet.getData = async () => ({});
+  actor.sheet._trackerSourceGroups = [{ label: 'Attack Refs', sources: [{ key: 'ref_0', name: 'Blast',
+    foundation: 'Energy', profile: 'Simple', strikeFormula: '1d10+10', woundFormula: '1d10+10', kiCost: 2 }] }];
+  const scene = { id: 'scene' };
+  const attackerToken = { id: 'hero-token', actor, document: { parent: scene, actorLink: true } };
+  const target = { id: 'target', actor: { id: 'other', name: 'Other', system: {} }, document: { parent: scene, actorLink: true } };
+  const placeables = [attackerToken, target];
+  const hooks = {}, cards = [], rolls = [], visuals = [];
+  const dispatch = async (type, msg, sender) => {
+    for (const fn of hooks[type] || []) await fn(msg, {}, sender.id);
+  };
+  let request, secret;
+  try {
+    globalThis.canvas = { scene, tokens: { placeables, get: id => placeables.find(t => t.id === id) } };
+    const playerCanvas = canvas;
+    const prep = { id: 'prep' };
+    const wrong = { actor: { name: 'Hero' } };
+    const gmCanvas = remote ? { scene: prep, tokens: { get: () => wrong, placeables: [wrong] } } : playerCanvas;
+    scene.tokens = new Map(placeables.map(t => [t.id, { documentName: 'Token', parent: scene, id: t.id, actor: t.actor }]));
+    globalThis.Hooks = { on(name, fn) { (hooks[name] ??= []).push(fn); } };
+    globalThis.game = { user: player, users, scenes: new Map([[scene.id,scene]]), combat: null, actors: new Map(), messages: new Map(),
+      journal: [{ id: 'journal', ownership: { gm: 3, default: 0 }, getFlag: () => 'gm',
+        async createEmbeddedDocuments(type, [page]) {
+          secret = JSON.parse(decodeURIComponent(page.text.content));
+          return [{ id: page._id }];
+        } }],
+      macros: { getName: () => ({ execute: () => visuals.push(game.user.id) }) } };
+    foundry.utils.randomID = () => '1234567890abcdef';
+    globalThis.Dialog = { wait: async () => ({ index: 0, wager: 0, strikeBotch: 1, woundBotch: 1, hasArea: false,
+      areaPosition: 'map', chargingAssault: false, calledShot: false, calledLocation: '', useHoming: false,
+      damageCategory: 'Standard', strikeCTMod: 0, woundCTMod: 0, dimStacks: 0, strikeExtra: '', woundExtra: '',
+      adaptStrike: 0, adaptWound: 0, drainingAttack: false, blueprintAggressor: false }) };
+    globalThis.Roll = class {
+      constructor(formula) { this.formula = formula; this.total = 12; this.dice = [{ results: [{ result: 2 }] }]; }
+      async evaluate() { rolls.push(game.user.id); return this; }
+      toJSON() { return { formula: this.formula }; }
+      static fromData(data) { return new this(data.formula); }
+    };
+    globalThis.document = { createElement: () => ({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] }) };
+    globalThis.ChatMessage = { getSpeaker: ({actor}) => ({ actor: actor.id }), create: async data => {
+      const author = game.user;
+      const msg = { ...data, author, id: data._id || 'request', getFlag: (scope, key) => data.flags[scope]?.[key],
+        delete: async () => dispatch('deleteChatMessage', msg, gm) };
+      if (author === player && gm.active) {
+        request = msg;
+        const packet = msg.flags['DBU-MRR-OLD'].combatRequest.packet;
+        assert.equal(packet.selection.strikeFormula, undefined);
+        Object.assign(packet, { strikeTotal: 999, sourceData: {}, __dbuaActionValidated: true });
+        packet.selection.strikeTotal = 999;
+        game.user = gm;
+        globalThis.canvas = gmCanvas;
+        if (remote) game.combat = { id: "prep-fight", scene: prep };
+      } else {
+        game.messages.set(msg.id, msg);
+        cards.push(msg);
+      }
+      try { await dispatch('createChatMessage', msg, author); } finally {
+        game.user = author;
+        if (author === player) { globalThis.canvas = playerCanvas; game.combat = null; }
+      }
+      return msg;
+    } };
+    registerAttackRequests();
+    const result = await attack({ attackerToken, targets: [target] });
+    assert.deepEqual(rolls, ['gm', 'gm']);
+    assert.deepEqual(visuals, ['user']);
+    assert.equal(cards.length, 1);
+    assert.equal(cards[0].speaker.actor, actor.id);
+    assert.equal(cards[0].author, gm);
+    assert.equal(result.strikeTotal, undefined);
+    assert.equal(secret.results.strikeTotal, 12);
+    assert.equal(result.sourceKey, 'ref_0');
+    assert.equal(result.combatId, null);
+    assert.equal(cards[0].flags.world.dbuGMDefense, true);
+    if (remote) {
+      assert.equal(result.attackerRef.sceneId, scene.id);
+      assert.equal(result.targetRefs[0].key, 'tok_scene_target');
+    }
+    globalThis.canvas = gmCanvas;
+    game.user = gm;
+    await dispatch('createChatMessage', request, player);
+    assert.equal(cards.length, 1);
+    const packet = request.flags['DBU-MRR-OLD'].combatRequest.packet;
+    packet.number++;
+    actor.testUserPermission = () => false;
+    await dispatch('createChatMessage', request, player);
+    assert.equal(cards.length, 1);
+    actor.testUserPermission = () => true;
+    packet.selection.strikeExtra = 'unknownModifier';
+    await dispatch('createChatMessage', request, player);
+    assert.equal(cards.length, 1);
+    assert.equal(actor.system.combatTabState.rounds[0].actions.length, 1);
+    game.user = player;
+    globalThis.canvas = playerCanvas;
+    gm.active = false;
+    game.journal = [];
+    const local = await attack({ attackerToken, targets: [target] });
+    assert.equal(local.strikeTotal, 12);
+    assert.equal(cards.length, 2);
+    assert.equal(cards[1].author, player);
+    const hidden = cards[1].flags.world.dbuAttackData;
+    assert.equal(hidden.sealedRoll, true);
+    assert.equal(hidden.strikeTotal, undefined);
+    assert.equal(hidden.woundTotal, undefined);
+    assert.equal(cards[1].flags.world.dbuGMDefense, undefined);
+    assert.equal(cards[1].flags.world.dbuCombatRevealed, false);
+    assert.match(cards[1].content, /data-dbu-united-attack-v1/);
+    const { openRoll } = await import('../module/automation/scripts/core/private-rolls.js');
+    const restored = structuredClone(hidden);
+    const privateRoll = openRoll(restored, cards[1]);
+    assert.equal(restored.strikeTotal, 12);
+    assert.equal(restored.woundTotal, 12);
+    await privateRoll.page.delete();
+    assert.match(cards[1].content, /data-dbu-defense-v5="dodge"/);
+    assert.deepEqual(rolls, ['gm', 'gm', 'user', 'user']);
+  } finally {
+    Object.assign(globalThis, saved);
+    foundry.utils.randomID = randomID;
+  }
+});
+
 for (const { scenario, targetCount, combinationTargets, baseWound, expected } of [
   { scenario: 'regular', targetCount: 2, baseWound: 12, expected: /data-dbu-wound-total>12/ },
   { scenario: 'single Combination target', targetCount: 1, baseWound: 7,

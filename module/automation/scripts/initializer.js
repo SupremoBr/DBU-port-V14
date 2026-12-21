@@ -623,7 +623,7 @@ services.dbuAnnounceDuelOnAttackCard = dbuAnnounceDuelOnAttackCard;
 
 const Reveal = initializeRevealCore({
   DBU_SYSTEM_ID, DBU_SOCKET, DBU_PENDING_TIMEOUT, dbuEsc, dbuSleep,
-  dbuApplyDamage, dbuDefenseResult, dbuResolveDefense,
+  dbuApplyDamage, dbuDefenseResult, dbuResolveDefense, dbuRunDefenseVisual,
   dbuGetDefenseStates, dbuGetDefenseState, dbuSetDefenseState, dbuClearDefensePending,
   dbuGetDuelContext, dbuRefundDuelCounter, dbuGetUnitedAttackContributions
 });

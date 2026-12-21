@@ -1,3 +1,4 @@
+import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { mutationSkillRollBonus093 } from "../../rules/racial-passives-v093.mjs";
@@ -470,7 +471,7 @@ export const progressionSkillsMethods = {
         </div>` : '<div class="dbu-skill-dcs">Novice 6 · Apprentice 10 · Qualified 14 · Expert 18 · Master 22 · Grandmaster 26</div>'}
       </div>
     </div>`;
-    await ChatMessage.create({
+    await createLocalRollCard(roll, {
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content
     });
