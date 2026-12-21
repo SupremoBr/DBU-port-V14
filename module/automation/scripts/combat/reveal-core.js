@@ -239,7 +239,7 @@ async function dbuRevealNativeAttackMessage(attack) {
     "flags.world.dbuAutomationSecretCombat": false
   };
 
-  await original.update(updates);
+  await updateAttackProgress(original, updates);
   await dbuShowAttackDice(reveal);
 }
 
@@ -471,7 +471,7 @@ async function dbuGMRevealCombatResults(messageId) {
     ui.notifications.error(error.message);
     try {
       const current = game.messages.get(messageId);
-      await current?.update({ "flags.world.dbuCombatRevealInProgress": false });
+      if (current) await updateAttackProgress(current, { "flags.world.dbuCombatRevealInProgress": false });
     } catch {}
   } finally {
     globalThis.DBU_COMBAT_REVEAL_LOCKS.delete(messageId);

@@ -152,3 +152,38 @@ test("automatic defense and reveal keep local proof without certifying copies or
   await updateAttackProgress(doc, { content: "resolved" });
   assert.match(label(doc), /Sem validação/);
 });
+
+test("GM attacking as Azrath keeps proof through Foundry HTML cleanup and damage resolution", async () => {
+  setup();
+  const chat = view();
+  const doc = await createLocalRollCard(roll, {
+    _source: { author: "gm", speaker: { actor: "playerCharacter", alias: "Azrath" }, content: "hidden", flags: {} },
+    async update(changes, options) {
+      if (changes.content) this._source.content = changes.content.trim();
+      Object.assign(this._source.flags, changes.flags);
+      renderRollOrigin(this, chat);
+      refreshRollOrigin(this, changes, options, "gm");
+      return this;
+    }
+  });
+  await updateAttackProgress(doc, { flags: { defending: true } });
+  await updateAttackProgress(doc, { content: "\n  <div>Corte Armado • Strike 9 • Wound 15</div>\n" });
+  await updateAttackProgress(doc, { flags: { damageResolved: true } });
+  assert.match(chat.buttons[0].textContent, /Rolado neste GM/);
+  await doc.update({ content: "Wound 30" });
+  assert.match(chat.buttons[0].textContent, /Sem validação/);
+});
+
+test("intervening edits and changes to the speaker or dice cannot inherit an attack seal", async () => {
+  setup();
+  for (const edit of [{ speaker: { alias: "other" } }, { rolls: [roll] }, { content: "other edit" }]) {
+    const doc = await createLocalRollCard(roll, { content: "hidden", update(changes, options) {
+      Object.assign(this, changes, edit);
+      if (edit.content) refreshRollOrigin(this, edit, {}, "player");
+      refreshRollOrigin(this, changes, options, "gm");
+      return this;
+    } });
+    await updateAttackProgress(doc, { content: "revealed" });
+    assert.match(label(doc), /Sem validação/);
+  }
+});

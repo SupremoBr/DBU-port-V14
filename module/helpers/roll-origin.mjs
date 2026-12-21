@@ -1,6 +1,7 @@
 // Client memory only. A message id, author, HTML, flags or saved Roll can never
 // establish provenance. Only DBU code publishing freshly rolled dice registers it.
 const local = new WeakMap();
+const pending = new WeakMap();
 const views = new WeakMap();
 const selector = ".dbu-gm-roll-origin";
 const rollMarkup = ".dice-roll, .inline-roll, .dbu-roll-row, .dbu-roll-total, .dbu-roll-breakdown, .dbu-attack-unrevealed, [data-dbu-secret-attack-results]";
@@ -19,7 +20,7 @@ function isOwnMessage(message) {
 function paint(button, message) {
   const original = local.get(message);
   const confirmed = original !== undefined && isOwnMessage(message) && original === fingerprint(message);
-  if (original !== undefined && !confirmed) local.delete(message);
+  if (original !== undefined && !confirmed && !pending.has(message)) local.delete(message);
   button.classList.toggle("is-local", confirmed);
   button.textContent = confirmed ? "✓ Rolado neste GM" : "◇ Sem validação local";
   button.title = confirmed
@@ -37,7 +38,17 @@ function recordLocalRoll(message, roll) {
 
 // Foundry can render both chat views before create() resolves. Refresh them
 // together on creation and on updates without retaining detached DOM nodes.
-export function refreshRollOrigin(message) {
+export function refreshRollOrigin(message, changes, options, senderId) {
+  // Foundry can rerender before update() resolves. Bind the persisted HTML to
+  // this specific local operation, never to a flag supplied on the card.
+  const progress = pending.get(message);
+  if (progress && changes) {
+    if (senderId === game.user.id && options?.dbuProgress === progress.id && !progress.saved) {
+      progress.saved = fingerprint(message);
+    } else if (senderId !== game.user.id || options?.dbuProgress != null || progress.saved) {
+      progress.interrupted = true;
+    }
+  }
   const refs = views.get(message);
   if (!refs) return;
   for (const ref of refs) {
@@ -53,13 +64,30 @@ export function refreshRollOrigin(message) {
 export async function updateAttackProgress(message, changes) {
   const original = local.get(message);
   if (!original || !isOwnMessage(message) || original !== fingerprint(message)) return message.update(changes);
-  const expected = changes.content ?? message.content;
-  const updated = await message.update(changes);
-  if (updated && isOwnMessage(message) && message.content === expected) {
-    local.set(message, fingerprint(message));
+  const stableFields = () => {
+    const data = message._source ?? message;
+    return JSON.stringify([data.flavor, data.rolls, data.speaker, data.blind, data.whisper]);
+  };
+  const before = stableFields();
+  const expected = changes.content ?? (message._source ?? message).content;
+  const progress = { id: globalThis.foundry?.utils?.randomID?.() ?? crypto.randomUUID() };
+  pending.set(message, progress);
+  try {
+    const updated = await message.update(changes, { dbuProgress: progress.id });
+    const current = fingerprint(message);
+    const content = (message._source ?? message).content;
+    // Older clients may omit the operation options. Allow only outer whitespace changes then.
+    const matches = progress.saved ? progress.saved === current : content?.trim() === expected?.trim();
+    if (updated && !progress.interrupted && matches && before === stableFields() &&
+        isOwnMessage(message) && local.get(message) === original) {
+      local.set(message, current);
+    }
+    return updated;
+  } finally {
+    pending.delete(message);
+    if (local.get(message) !== fingerprint(message)) local.delete(message);
     refreshRollOrigin(message);
   }
-  return updated;
 }
 
 export async function createLocalRollCard(roll, data, options) {
@@ -90,7 +118,7 @@ export function renderRollOrigin(message, html) {
     ui.notifications.info(button.title);
   });
   header.after(button);
-  if (isOwnMessage(message)) {
+  if ((message.author?.id ?? message._source?.author) === game.user.id) {
     const refs = views.get(message) ?? new Set();
     for (const ref of refs) if (!ref.deref()) refs.delete(ref);
     refs.add(new WeakRef(button));

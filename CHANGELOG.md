@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.133] — Selo do mestre no chat
+
+- A confirmação local acompanha a revelação do ataque e a resolução da defesa, inclusive quando o mestre usa a ficha de um jogador e o Foundry normaliza o HTML do card.
+
 ## [1.0.12-rules093-alpha.132] — Rolagens pelo mestre e combate sem mestre
 
 - O mestre recebe os pedidos de ataque e defesa do HUD, inclusive de outra cena. A confirmação da origem aparece apenas para o mestre que rolou os dados.

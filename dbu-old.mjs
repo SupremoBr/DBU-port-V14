@@ -5,7 +5,7 @@ import { registerRacialRequests, installRulesSheet093 } from "./module/rules/she
 import { installRules093 } from "./module/rules/config-v093.mjs";
 import { migrateWorld093, exportRulesBackup, waitForRules093, SYSTEM_ID, MIGRATION_KEY } from "./module/rules/migration-v093.mjs";
 import { onRenderChatMessage, registerSystemSheets } from "./module/helpers/foundry-compat.mjs";
-import { refreshRollOrigin, renderRollOrigin } from "./module/helpers/roll-origin.mjs";
+import { refreshRollOrigin, renderRollOrigin, updateAttackProgress } from "./module/helpers/roll-origin.mjs";
 import { getCatalogById, getRacialCatalogIndex, invalidateCatalogIndex } from "./module/helpers/catalog-index.mjs";
 /**
  * DBU-OLD — Dragon Ball Universe RPG System for Foundry VTT
@@ -254,7 +254,7 @@ onRenderChatMessage((message, html, data) => {
       try {
         const secret = reveal.rollJournalId ? openRoll(reveal, message) : null;
         reveal = secret?.reveal || reveal;
-        await message.update({
+        await updateAttackProgress(message, {
           content: reveal.revealedHtml,
           "flags.DBU-MRR-OLD.attackReveal": { ...reveal, revealed: true }
         });
