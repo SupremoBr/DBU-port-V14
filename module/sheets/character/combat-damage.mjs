@@ -477,6 +477,7 @@ export const combatDamageMethods = {
       }
     }
 
+    if (event.dbuResistedElement && damage > 0) damage = Math.floor(damage / 2);
     const minionDestroyer = damage > 0 && system.minion?.enabled ? Math.max(0, Number(event.dbuMinionDestroyer) || 0) : 0;
     damage += minionDestroyer;
     const stamina = spendNarrativeStamina093(this.actor, damage, "staminaForDamage");

@@ -398,7 +398,8 @@ export const combatDataMethods = {
     // Signature Techniques
     const stSources = [];
     const prepTechs = context.signatureTechniques || [];
-    for (const tech of prepTechs) {
+    for (const entry of prepTechs) {
+      const tech = entry.combatAdvantages ? { ...entry, advantages: entry.combatAdvantages } : entry;
       if (!tech.name) continue;
       // Twin-Linked / Dead-Link: the chosen roll (Strike/Wound, stored in the
       // advancement's notes) is rolled twice keeping the highest/lowest.

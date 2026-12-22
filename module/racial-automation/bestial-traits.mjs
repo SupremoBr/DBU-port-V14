@@ -86,6 +86,22 @@ export function getActiveBestialTraits(system) {
       && system.effectTracking?.enabledPassives?.racial_factor_custom_monstrosity_3 !== false) {
     addTraits([chosen], "Custom Monstrosity");
   }
+  if (system.rulesVersion === "0.9.3") {
+    const traits = effectiveRacialTraitIds093(system);
+    const selections = system.racialOptionSelections || {};
+    if (traits.includes("r093_beast_man_part_beast")) {
+      const picks = selections.r093_beast_man_part_beast;
+      addTraits([picks?.first ?? mutState.partBeastBestialTraits?.[0], picks?.second ?? mutState.partBeastBestialTraits?.[1]], "Part Beast");
+    }
+    for (const [factor, id, fixed] of [
+      ["troll", "bestial_build", "thick_hide"], ["vampire", "bestial_fangs", "savage"],
+      ["plant_monster", "bestial_arboreal"], ["devil", "bestial_winged_beast"], ["fairy", "bestial_winged_beast"]
+    ]) {
+      if (!traits.includes("r093_monster_" + factor)) continue;
+      addTraits([id], factor);
+      if (fixed) collected.find(t => t.id === id).option = fixed;
+    }
+  }
   const uncanny = uncannyTraitsView093(system);
   if (uncanny && !uncanny.selection.monster) addTraits(uncanny.selection.bestial, "Uncanny Monster");
 

@@ -8,7 +8,7 @@ import { stateLevel } from "../../rules/states-v093.mjs";
 import { attackWeapon093, weaponRollModifiers093, wieldingStrikePenalty093 } from '../../helpers/weapon-state.mjs';
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { energyChargeDie, greaterDiceCategoryBonus, shiftAttackDamageCategory, signatureBuffDice } from "../../helpers/custom-buffs.mjs";
-import { modifierProfileIssue093, techniqueKiCost093, signatureEnergyCharges093, martialTechnique, martialTechniqueTPCap, startingTechniqueAvailable093, startingTechniqueEligible093 } from "../../rules/techniques-v093.mjs";
+import { isFavorite093, withFavorite093, modifierProfileIssue093, techniqueKiCost093, signatureEnergyCharges093, martialTechnique, martialTechniqueTPCap, startingTechniqueAvailable093, startingTechniqueEligible093 } from "../../rules/techniques-v093.mjs";
 import { isLegacyLimitBreakType, uses093, techniqueCapUsage093, techniquePointCost, paidAdvantageTP093, signatureModifierTP093 } from "../../rules/v093.mjs";
 import { progression093 } from "../../rules/progression-v093.mjs";
 
@@ -49,8 +49,9 @@ export const techniquesMethods = {
           !rows.some(other => other !== row && other.name === name))).sort() }));
 
     // Calculate enriched data for each technique
-    const preparedTechniques = techniques.map(t => {
-      const isFreeStarter = t === startingTechnique && startingTechniqueEligible093(t, system);
+    const preparedTechniques = techniques.map(original => {
+      const t = withFavorite093(original, system);
+      const isFreeStarter = original === startingTechnique && startingTechniqueEligible093(t, system);
       const techniqueCap = martialTechniqueTPCap(t, system, tpLimit);
       const tpCost = isFreeStarter ? 0 : this._calcTechTPCost(t);
 
@@ -73,7 +74,7 @@ export const techniquesMethods = {
       // Available profiles for selected foundation
       const availableProfiles = foundations[t.foundation] || Object.keys(profileDataMap);
 
-      const enrichedAdvantages = enrichAdvantages(t);
+      const enrichedAdvantages = enrichAdvantages(original);
       const enrichedDisadvantages = enrichDisadvantages(t.disadvantages);
 
       // Strike formula
@@ -108,6 +109,9 @@ export const techniquesMethods = {
         profileBaseKP,
         profileInfo,
         availableProfiles,
+        favorite093: isFavorite093(system, t),
+        favoriteGrant093: t.advantages?.find(row => row.freeRanks && /favored technique/i.test(row.grantSource || ""))?.name,
+        combatAdvantages: t !== original ? t.advantages : undefined,
         advantages: optionsFor(t, enrichedAdvantages, advData),
         disadvantages: optionsFor(t, enrichedDisadvantages, disadvData),
         strikeFormula: strikeInfo.formula,
@@ -312,7 +316,7 @@ export const techniquesMethods = {
   _calcTechKP(tech) {
     if (uses093(this.actor.system)) {
       const weapon = tech.isWeapon ? attackWeapon093(this.actor, tech).item : null;
-      return techniqueKiCost093(tech, { system: this.actor.system,
+      return techniqueKiCost093(tech, { system: this.actor.system, ignoreDisadvantages: !!tech.ignoreDisadvantages,
         usageDiscount: weapon?.system.weaponCategory === "efficient" ? 2 : 0 });
     }
     const profileKpCosts = CONFIG.DBU?.profileKpCosts || {};
@@ -623,7 +627,10 @@ export const techniquesMethods = {
     const id = Number(event.currentTarget.dataset.techniqueId);
     const matches = entry => entry.id === id;
     const row = this.actor.system.signatureTechniques?.find(matches);
-    if (row) await deleteConfirmedRow(this, "signatureTechniques", matches, "Signature Technique", row.name);
+    if (row) await deleteConfirmedRow(this, "signatureTechniques", matches, "Signature Technique", row.name, {
+      extraUpdates: () => this.actor.system.talentSelections?.favoredTechnique === String(id)
+        ? { "system.talentSelections.favoredTechnique": "", "system.talentSelections.favoredAdvantage": "" } : {}
+    });
   },
 
   async _onTechniqueFieldChange(event) {

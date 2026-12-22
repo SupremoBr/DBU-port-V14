@@ -71,6 +71,16 @@
             </div>
             {{/each}}
           </div>
+          {{#if favorite}}
+          <label>Técnica favorita<select name="system.talentSelections.favoredTechnique">
+            <option value="">Escolher técnica</option>
+            {{#each favorite.techniques}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select></label>
+          <label>Vantagem gratuita · até 10 TP<select name="system.talentSelections.favoredAdvantage">
+            <option value="">Escolher vantagem compatível</option>
+            {{#each favorite.advantages}}<option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select></label>
+          {{/if}}
           {{#if elements}}
           <label>Favored Element<select name="system.talentSelections.elementalist">
             <option value="">Selecione</option>

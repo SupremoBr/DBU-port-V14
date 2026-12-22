@@ -563,6 +563,7 @@ async function finishEncounter(combat, recoveryId = combat.id) {
       "system.combatTabState.rounds": [],
       "system.combatTabState.roundAttackCount": 0,
       "system.combatTabState.roundDodgeCount": 0,
+      "system.combatTabState.slashingDeclarations": [],
       "system.combatTabState.roundCounterCount": 0
     }))));
     const regenerating = participants.filter(actor => uses093(actor.system))

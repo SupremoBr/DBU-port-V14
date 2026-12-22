@@ -48,13 +48,28 @@
     </select></label>
   </section>
   {{/if}}
+  {{#if monster093.fields.length}}
+  <section class="battle-born-tracker dbu-monster-options">
+    <div class="bb-header">Opções dos traços</div>
+    {{#each monster093.fields}}
+    <label>{{label}}<select name="system.{{path}}">
+      <option value="">Selecione</option>
+      {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select></label>
+    {{/each}}
+    <a href="https://dbu-rpg.com/bestial-traits/" target="_blank" rel="noopener">Bestial Traits</a>
+    <a href="https://dbu-rpg.com/monstrous-traits/" target="_blank" rel="noopener">Monstrous Traits</a>
+  </section>
+  {{/if}}
   {{#if monster093.multipleArms}}<p class="dbu-catalog-description"><b>Multiple Arms</b> <button type="button" data-action="arms-attack">Basic Attack · Instant · 2 Counter</button> · Até 4 armas, +1 Counter por rodada e Diminishing Offense a partir do 5º ataque. <a href="https://dbu-rpg.com/special-states/" target="_blank" rel="noopener">Efeitos do estado</a></p>{{/if}}
   {{#if monster093.unrelenting}}<p class="dbu-catalog-description"><b>Unrelenting</b> · Steadfast +1 · Soak e Surgency +1(T) por limiar cruzado.</p>{{/if}}
   {{#if monster093.elemental}}
+  {{#if monster093.plant}}<p>Elemental Assault · Plantlife · Counter Elemental</p>{{else}}
   <label>Elemental Assault · Favored Element<select name="system.talentSelections.elementalAssault">
     <option value="">Selecione</option>
     {{#each monster093.elements}}<option value="{{this}}" {{#if (eq this @root.system.talentSelections.elementalAssault)}}selected{{/if}}>{{this}}</option>{{/each}}
   </select></label>
+  {{/if}}
   {{/if}}
   {{#if rules093}}
   <label class="dbu-favored-force"><input type="checkbox" name="system.talentSelections.favoredForce" {{checked system.talentSelections.favoredForce}}> Usar Force no lugar de Magic nos ataques com Favored Element</label>

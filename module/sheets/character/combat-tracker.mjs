@@ -291,7 +291,7 @@ export const combatTrackerMethods = {
    * auto-deducts Ki (cost + wager), and whispers the remaining KP to the GM
    * and the actor's owner. Reveal logic lives in dbu-old.mjs (renderChatMessage).
    */
-  async _onRollTrackerAttack(event, { prepareOnly = false, deferCombination = prepareOnly, focusCharge = 0, chaosEffects } = {}) {
+  async _onRollTrackerAttack(event, { prepareOnly = false, sourceOverride, deferCombination = prepareOnly, focusCharge = 0, chaosEffects } = {}) {
     event.preventDefault();
     const btn = event.currentTarget;
     const roundNum = Number(btn.dataset.round);
@@ -309,6 +309,7 @@ export const combatTrackerMethods = {
       const s = g.sources.find(x => x.key === action.source);
       if (s) { sd = s; break; }
     }
+    if (prepareOnly && sourceOverride?.key === action.source) sd = sourceOverride;
     if (!sd) {
       ui.notifications.error("Attack source not found.");
       return;
@@ -375,9 +376,9 @@ export const combatTrackerMethods = {
     const homing = uses093(this.actor.system) && homingRanks093(sd);
     const targetModifiers = uses093(this.actor.system) && (
       sd.advantages?.some(row => ["Concentrated Strike", "Minion Destroyer", "Widespread Assault"].includes(row.name)) ||
-      sd.disadvantages?.some(row => row.name === "Lead Up") || sd.profile === "Elemental (Fire)" ||
+      sd.disadvantages?.some(row => row.name === "Lead Up") || ["Elemental (Fire)", "Elemental (Wind)"].includes(sd.profile) || sd.weaponCategory === "slashing" ||
       this.actor.system.talents?.some(id => ["r093_artful_strike", "r093_bruising_wound", "r093_archetype_focus", "r093_enhanced_fist"].includes(id)) ||
-      this.actor.system.racialTraits?.some(id => ["r093_earthlings_last_resort", "r093_earthlings_experienced_fighter"].includes(id)));
+      this.actor.system.racialTraits?.some(id => ["r093_earthlings_last_resort", "r093_earthlings_experienced_fighter", "r093_mutation_technician", "r093_earthlings_quick_to_master"].includes(id)));
     if (!prepareOnly && (homing || targetModifiers || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
       const attackerToken = globalThis.canvas?.ready && tokenForActor(this.actor);
       if (attackerToken) {
@@ -422,7 +423,7 @@ export const combatTrackerMethods = {
     if (focusCharge > 0) {
       const signature = String(action.source).startsWith("tech_");
       const technique = this.actor.system.signatureTechniques?.find(t => "tech_"+t.id === action.source);
-      const die = energyChargeDie(this.actor.system.aptitudes, { signature, maximumCharge: technique?.advantages?.some(a => a.name === "Maximum Charge") });
+      const die = energyChargeDie(this.actor.system.aptitudes, { signature, maximumCharge: (sd.advantages ?? technique?.advantages)?.some(a => a.name === "Maximum Charge") });
       const tier = this.actor.system.tier || 1;
       const chargeFormula = "+" + tier + die + (sd.profile === "Mega Flare" ? "+" + tier : "");
       woundFormula += chargeFormula.repeat(focusCharge);

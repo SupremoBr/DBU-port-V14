@@ -91,6 +91,12 @@ export function regionContext(token, system, items) {
 }
 
 function weatherResistance(items, system, weather) {
+  if (weather && uses093(system)) {
+    const options = system.racialOptionSelections?.monsterConfig;
+    if (system._activeBestialTraits?.some(t => t.id === 'bestial_weather_resilient' && t.option === weather)) return 3;
+    if (options?.environment === 'Battle Weather' && options.weather === weather &&
+      system._weatherEnvironment093) return 3;
+  }
   if (!weather || (system?.skills?.survival?.rank || 0) < 2) return 0;
   const names = { hot: 'hot', thermal: 'hot', cold: 'cold', tornado: 'tornado', storm: 'storm', earthquake: 'earthquake', vile: 'vile', toxic: 'vile' };
   let best = 0;

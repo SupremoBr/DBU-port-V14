@@ -1037,11 +1037,12 @@ test('Back Flip discounts Ki only with Charging Assault, including a grant from 
   const cost = (profile, names) => techniqueKiCost093(technique({
     foundation: 'Physical', profile, advantages: names.map(name => ({ name, ranks: 1 }))
   }), { system });
-  const single = cost('Simple', ['Back Flip']);
+  assert.equal(cost('Simple',['Back Flip']).ok,false);
+  const single = cost('Soaring', ['Back Flip','Hit and Run']);
   assert.equal(single.finalKP, single.kpCost);
-  const both = cost('Simple', ['Back Flip', 'Charging Assault']);
+  const both = cost('Simple', ['Back Flip', 'Hit and Run', 'Charging Assault']);
   assert.equal(both.finalKP, both.kpCost - 1);
-  assert.equal(cost('Blitz', ['Back Flip']).kpReduction, cost('Blitz', []).kpReduction + 1);
+  assert.equal(cost('Blitz', ['Back Flip', 'Hit and Run']).kpReduction, cost('Blitz', []).kpReduction + 1);
 });
 
 test('Concentrated Strike respects the selected area, final target count and charge limits', () => {
@@ -1909,4 +1910,61 @@ test('Chaos Die controls target a die in the current round from the resource pan
     globalThis.ChatMessage = old.chat;
     globalThis.Roll = old.roll;
   }
+});
+
+test('Wind, Favored Element and Slashing use Force once and display the derived defenses', () => {
+  const ref = { foundation:'Magic', profile:'Elemental (Wind)' };
+  const system = { rulesVersion:'0.9.3', tier:1, baseTier:1, attackRefs:[ref],
+    talents:['r093_elementalist'], talentSelections:{ elementalist:ref.profile, favoredForce:true },
+    aptitudes:{haste:5, awareness:3, defenseValue:11}, status:{soak:7}, attributes:{fo:{totalScore:9}, ma:{totalScore:4}} };
+  const sheet = new DBUCharacterSheet(new DBUActor(system));
+  sheet.actor._getSelfBenefitAura = () => null;
+  const data = {};
+  sheet._prepareAttackRefData(data,system);
+  const row=data.attackRefs[0];
+  assert.deepEqual([row.defense,row.soak],[11,7]);
+  for(const formula of [row.strikeFormula,sheet._calcTechStrike(ref,system,1).formula]) assert.match(formula,/\+9$/);
+  for(const formula of [row.woundFormula,sheet._calcTechWound(ref,system,1).formula]) assert.match(formula,/\+13$/);
+});
+
+test('Quick to Master and Technician rebuild a single attack without changing future rolls', async () => {
+  const {attackChoice} = await import('../module/automation/scripts/combat/attack/dialog.js');
+  const tech = {id:1,name:'Test',foundation:'Physical',profile:'Simple',advantages:[],disadvantages:[{name:'Inaccurate',ranks:1}]};
+  const system = {rulesVersion:'0.9.3',tier:1,baseTier:1,aptitudes:{haste:5,awareness:3},signatureTechniques:[tech],
+    racialTraits:['r093_mutation_technician','r093_earthlings_quick_to_master']};
+  const actor = new ActorStub(system);
+  actor._getSelfBenefitAura=()=>null;
+  actor.sheet = new DBUCharacterSheet(actor);
+  const source = {key:'tech_1',...tech};
+  const result = attackChoice(actor,{}, {quickMaster:'Power Shot',technicianIgnore:true}, {source}, null);
+  assert.equal(result.use.charges,1);
+  assert.match(result.source.strikeFormula,/\+8$/);
+  assert.match(result.source.woundFormula,/\+2$/);
+  assert.equal(result.source.disadvantages.length,0);
+  assert.equal(tech.disadvantages.length,1);
+  assert.equal(tech.advantages.length,0);
+  assert.ok(attackChoice(actor,{}, {quickMaster:'Accurate'}, {source},null).source.triggerIssue);
+});
+
+test('Slashing charges at declaration only once, or on Dodge when the attacker cannot update the target', async () => {
+  const {declareSlashing}=await import('../module/automation/scripts/attack.js');
+  const {createDefenseCore}=await import('../module/automation/scripts/combat/defense-core.js');
+  const actor=new ActorStub({rulesVersion:'0.9.3',combatTabState:{roundDodgeCount:0},baseTier:1});
+  const {dbuRollDodge}=createDefenseCore({dbuPrepareSheet:async()=>({})});
+  const previous=globalThis.Roll;
+  globalThis.Roll=class {
+    constructor(formula){this.formula=formula;this.dice=[{results:[{result:5}]}];this.total=4}
+    async evaluate(){return this}
+    toJSON(){return {formula:this.formula,total:this.total}}
+  };
+  try {
+    await declareSlashing(actor,'a');
+    await declareSlashing(actor,'a');
+    assert.equal(actor.system.combatTabState.roundDodgeCount,1);
+    const dodge=id=>dbuRollDodge(actor,{silent:true,slashingId:id});
+    assert.match((await dodge('a')).localRoll.formula,/\(-1\)/);
+    assert.equal(actor.system.combatTabState.roundDodgeCount,1);
+    assert.match((await dodge('b')).localRoll.formula,/\(-2\)/);
+    assert.equal(actor.system.combatTabState.roundDodgeCount,2);
+  } finally {globalThis.Roll=previous}
 });

@@ -28,7 +28,8 @@ function validBonus(value) {
 function attackInputs(input) {
   if (!input || !validBonus(input.strikeExtra) || !validBonus(input.woundExtra)) return null;
   const clean = { strikeExtra: input.strikeExtra, woundExtra: input.woundExtra };
-  for (const key of ["enhanced", "combination", "lastResort"]) clean[key] = input[key] === true;
+  for (const key of ["enhanced", "combination", "lastResort", "technicianIgnore"]) clean[key] = input[key] === true;
+  clean.quickMaster = typeof input.quickMaster === "string" ? input.quickMaster.slice(0, 100) : "";
   for (const key of ["calledShot", "chargingAssault", "drainingAttack", "blueprintAggressor", "useHoming", "hasArea"]) {
     if (typeof input[key] !== "boolean") return null;
     clean[key] = input[key];
@@ -119,9 +120,10 @@ async function resolveHudAttack(packet, sender, execute) {
     context.combat = sceneCombat(packet.scene);
     const options = attackSources(actor, sheet, context);
     const selected = options?.sources?.find(entry => entry.source.key === packet.source);
-    if (!selected || attackSourceIssue(actor, context, selected.source)) return;
+    if (!selected) return;
     options.chargeReleaseActive = !!options.chargeState && packet.release === true;
     const choice = attackChoice(actor, options, selection, selected, context.combat);
+    if (attackSourceIssue(actor, context, choice.source)) return;
     const targets = await resolveAttackTargets({ actor, attackerToken, context, choice, initialTargets, hasExplicitTargets: true });
     if (!targets?.targetTokens || packet.round !== roundKey(actor, context.combat) ||
         packet.number !== Number(actor.system.combatTabState?.roundAttackCount || 0) + 1 ||

@@ -33,7 +33,7 @@
       "hash": "17ada8954086af70c1b8a9345e7f44290840c1cbcda347381dee3831835d5b4b",
       "length": 2,
       "async": false,
-      "rules093Hash": "4c71a838f93b301791667ac7ec99e0395db5f3df0d2767368dbe50bcb9e0d0d9"
+      "rules093Hash": "5b4995f465ae8551e3d443f7d97c05c3ce72d3473c3ac4306e448db6a9652175"
     },
     "_techMagicalFlavor": {
       "hash": "72986b04c47c5c6704e65e42dec7e7e9acabf0db1ce20ba3cf2d3bfd43919efc",
@@ -44,7 +44,7 @@
       "hash": "5af3763a522ad282703a3342121cef69c8d427f537049a5dbd8a221e128a8685",
       "length": 1,
       "async": false,
-      "rules093Hash": "edaf8f80559e15f0453518c8036e91e684a6d8124596f9c1c9bbff405ff2e15a"
+      "rules093Hash": "9672ea9298e4d35575a58a54d830d9117bad3cb87445f495fa77dbafb8e949c3"
     },
     "_calcTechTPCost": {
       "hash": "2fd792e0ac1472275e861678f6ec634068c8f9c2cc4a40610f059033c5ee099c",
@@ -272,7 +272,7 @@
       "hash": "89a3fcc378f5d72b1e0236f0297e33d53a27477fa663eafc312b38a9c5849c47",
       "length": 2,
       "async": false,
-      "rules093Hash": "8b31b84d93971f786437a71bbf95dbbdf5c403b7e6d050f5ae72d33559f089e3"
+      "rules093Hash": "f3607ae9bbaf55dfd9def2ff499399fb7029e0c25451651648fd27735fc24ce9"
     },
     "_resolveExtraDice": {
       "hash": "49fedc480071c6fdf0676894e505a0a70a194ba5df7bdcca8f256e2ba01ea58d",
@@ -310,7 +310,7 @@
       "hash": "0d9ef838c77a8a873e804dc48b0865c0129730a5abf3ec4375ca86f32129d3d8",
       "length": 2,
       "async": false,
-      "rules093Hash": "cc703db0c1d310753fa3a286de2cec9bf230b0382e575b09c42ecb24677fce81"
+      "rules093Hash": "2f098f8ee21a7548f9f33f378cc5561f2924147aefd519cef1edef33e41a5385"
     },
     "_prepareFusionData": {
       "hash": "90a362f26626f6c73eca74a9bef323a326206b9c3f3efe2f35b8fdc29e8ef330",
@@ -697,7 +697,7 @@
       "hash": "4fa1a8ebb64581d841482b2ff6c2e660bcd9718875436221d7c711ccabfdbe10",
       "length": 1,
       "async": true,
-      "rules093Hash": "01c9a953c6605fb708b4213088815652ff03d0554cbe78d4afc16e47cc871df9"
+      "rules093Hash": "d3939fd5bb00b0beee5e451b7807463cf7a605abbad608a8e2017bfeabe00096"
     },
     "_onTechniqueFieldChange": {
       "hash": "9994df52ff51dd96eb146d8cda6841a2a17841fa11e6863a2288b7c73eb95a51",
@@ -1196,7 +1196,7 @@
       "hash": "ea0233684cd42f3ba544e88870668b308cc9570b665e27d1e7cc42b2536ab119",
       "length": 1,
       "async": true,
-      "rules093Hash": "c4f0a3a37dab7e20534f2fa28065b0079acc8b16183478768e4b0dfa768f1061"
+      "rules093Hash": "a616711c4681149bf7b830878dbf37f775a072cefa189449a175ff04ce4d895f"
     },
     "_onEvilAuraPointsAdd": {
       "hash": "d1fbe3724ececf809c1b5ebcb4fec08f1ea1d7d572a8abe3adcab60a9a893708",
@@ -1241,7 +1241,8 @@
     "_onCombatNewEncounter": {
       "hash": "263d94753d97506d13722e6d713fa83cbb86e7bc658062cd7d44433b094d3e85",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "568c73a415a86d5e4449d4f104d9447400cf01e6b18eeffd798ffd14cf7884c6"
     },
     "_getStressBonus": {
       "hash": "eddafb6440b5a335399d9e15f1e402a68b02e144885f9d6762d55cbe2c151e3e",
@@ -1538,7 +1539,7 @@
       "hash": "58e37260a6916d639c512572f7c8f2c1d8f9716b9c922427ff45ae8a5acfdb6a",
       "length": 1,
       "async": true,
-      "rules093Hash": "06ce9dbd4862a02e7328267d35e1f2e766eab6eb0d6a4ee1d3cfda46485f4596"
+      "rules093Hash": "467e29ea1537395a03e4a9f689cf9450b0cb62e204c0898ff495653d5066ee7e"
     },
     "_onApplyHeal": {
       "hash": "0767cb4e37ce69b853934cf05b903a62f2af0520038aefb4063254048abb2e47",
@@ -1621,7 +1622,7 @@
       "hash": "107bfc82ff4ad271e3dd06b55204849e90b6474e10fde2b6217d583419758e9b",
       "length": 1,
       "async": true,
-      "rules093Hash": "8d55034fa21e5fcb293d48bf2b4dcdd0f4e94b2bfa370654545bd7c95c18a9a3"
+      "rules093Hash": "12a920526e06f62f1133882456afb433279adb9889e20623be95519ef200d2c1"
     },
     "_onTrackerTransformChange": {
       "hash": "f790ce3e3d5a630c200e16a6eff521671089512055b3a69f6420612d366d2e15",

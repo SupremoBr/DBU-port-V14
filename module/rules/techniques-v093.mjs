@@ -1,3 +1,4 @@
+import { talentActive } from './character-options-v093.mjs';
 import { hasUncannyMonster093 } from './bio-android-v093.mjs';
 import { racialPassiveBonuses093 } from "./racial-passives-v093.mjs";
 import { perfectKiControlTier093 } from "./transformation-aspects-v093.mjs";
@@ -5,12 +6,12 @@ import { adversaryRound093 } from "./adversaries-v093.mjs";
 import { attackWeapon093 } from '../helpers/weapon-state.mjs';
 import { SUPER_PROFILES_093, superProfileKiUnits093 } from "./super-profiles-v093.mjs";
 import { limitedMartialPower, martialEnergyCharges, martialLevel } from './path-to-power-v093.mjs';
-import { isLegacyLimitBreakType, modifierPointCost, techniqueCapUsage093, techniquePointCap, techniquePointCost, techniqueBaseKiUnits } from './v093.mjs';
+import { uses093, isLegacyLimitBreakType, modifierPointCost, techniqueCapUsage093, techniquePointCap, techniquePointCost, techniqueBaseKiUnits } from './v093.mjs';
 import { PROFILES_093, validFoundation, profileAdvantages093 } from './profiles-v093.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { talentPassiveBonus093 } from './talent-passives-v093.mjs';
 import { attackKiWithBuffs } from '../helpers/custom-buffs.mjs';
-import { isNullStage093 } from './majin-transformations-v093.mjs';
+import { effectiveRacialTraitIds093, isNullStage093 } from './majin-transformations-v093.mjs';
 
 export { modifierPointCost };
 
@@ -32,7 +33,7 @@ export function attackReferenceKiCost093(attack, system, aura, weapon) {
   const legacyFist = (system.talents || []).includes('supreme_fist') && attack.foundation === 'Physical' && !weapon;
   const weaponDiscount = weapon?.system.weaponCategory === 'efficient' || (attack.foundation === 'Magic' && system._magicStaff093) ? 2 * tier : 0;
   const base = legacyFist ? Math.max(0, profileCost - 2 * tier) : profileCost;
-  return attackKiWithBuffs(base - weaponDiscount + (tiring - 4 * efficiency) * tier, profileCost / 2, system.aptitudes, perfectKiControlTier093(system));
+  return attackKiWithBuffs(base - weaponDiscount - (talentActive(system, "r093_balanced_warrior", 2) ? tier : 0) + (tiring - 4 * efficiency) * tier, profileCost / 2, system.aptitudes, perfectKiControlTier093(system));
 }
 export function martialTechnique(technique, system) {
   return limitedMartialPower(system) ? { ...technique, type: 'Super Signature' } : technique;
@@ -88,6 +89,44 @@ export function validateTechnique093(technique, system) {
   if (advantages.has('Drain Life') && (technique.foundation !== 'Physical' || (system && !hasUncannyMonster093(system)))) {
     issues.push('Drain Life exige uma técnica Physical e acesso a Draining Attack.');
   }
+  const area = PROFILES_093[technique.profile]?.area;
+  const wide = advantages.get('Widespread Assault');
+  const shape = area?.type || (wide ? String(wide.notes || '').toLowerCase().match(/sphere|line|cone/)?.[0] || 'choose' : '');
+  const has = name => advantages.has(name) || disadvantages.has(name);
+  for (const name of ['Controlled Blast','Intense Blast','Pinpoint Precision','Terrain Destruction',
+    'Encompassing Attack','Concentrated Strike','Personal Bomb','Distant Explosion','Self-Explosion',
+    'Small Scale Blast','Volatile Explosion','Limited Line']) {
+    if (has(name) && !shape) issues.push(name + ' exige AoE.');
+  }
+  for (const name of ['Homing','Exploiting Technique','Consolidated Strike','Skyward Strike','Splitting','Short Range']) {
+    if (has(name) && shape) issues.push(name + ' exige um ataque sem AoE.');
+  }
+  if (shape && shape !== 'choose') {
+    for (const [expected,names] of Object.entries({
+      sphere:['Personal Bomb','Distant Explosion','Self-Explosion','Small Scale Blast','Volatile Explosion'],
+      line:['Limited Line','Back Flip','Penetration'], cone:['Controlled Blast']
+    })) {
+      if (shape !== expected) for (const name of names) if (has(name)) issues.push(name + ' incompatível com AoE ' + shape + '.');
+    }
+  }
+  if (has('Hostile Chase') && !(advantages.get('Homing')?.ranks >= 2)) issues.push('Hostile Chase exige Homing 2+.');
+  if (has('Compressed Element') && !/^Elemental \((Fire|Ice|Lightning|Poison|Water|Dark|Light|Plantlife)\)$/.test(technique.profile)) {
+    issues.push('Compressed Element exige um elemento compatível.');
+  }
+  if (technique.foundation === 'Physical' && !advantages.has('Charging Assault')) {
+    for (const name of ['Skyward Strike','Two-Step Strike','Back Flip','Concentration']) {
+      if (!has(name) || (name !== 'Skyward Strike' && technique.profile === 'Soaring')
+        || (name === 'Concentration' && wide)) continue;
+      issues.push(name + ' exige Charging Assault para este ataque Physical.');
+    }
+  }
+  if (technique.foundation !== 'Physical' && (has('Powerbomb') || has('Deadly Drop'))) issues.push('Powerbomb e Deadly Drop exigem Physical.');
+  if ((has('Fake Out') || has('Ascended Signature')) && /ultimate|dramatic/i.test(technique.type || technique.techType)) issues.push('Fake Out e Ascended Signature exigem Super.');
+  if (system?.skills) {
+    const bluff = system.skills.bluff?.rank || 0;
+    if (has('Fake Out') && bluff < 2) issues.push('Fake Out exige Bluff 2+.');
+    if (has('Trick Attack') && Math.max(bluff, system.skills.acrobatics?.rank || 0) < 2) issues.push('Trick Attack exige Bluff ou Acrobatics 2+.');
+  }
   const conflicts = [
     [advantages, 'Efficiency', disadvantages, 'Inefficiency'],
     [advantages, 'Accurate', disadvantages, 'Inaccurate'],
@@ -106,6 +145,11 @@ export function validateTechnique093(technique, system) {
     if (first.has(a) && second.has(b)) issues.push(`${a} é incompatível com ${b}.`);
   }
   const dependencies = [
+    [advantages, 'Back Flip', advantages, 'Hit and Run'],
+    [advantages, 'Deadly Drop', disadvantages, 'Grappling'],
+    [advantages, 'Deadly Drop', disadvantages, 'Restricted – Environment'],
+    [disadvantages, 'Drop Down', disadvantages, 'Restricted – Environment'],
+    [disadvantages, 'Drop Down', advantages, 'Charging Assault'],
     [advantages, 'Express Ticket', advantages, 'Charging Assault'],
     [advantages, 'High-Speed Dash', advantages, 'Hit and Run'],
     [advantages, 'Rebound', advantages, 'Homing'],
@@ -151,7 +195,7 @@ export function startingTechniqueEligible093(technique, system) {
     && validateTechnique093({ ...technique, startingTechnique: true }, system).ok;
 }
 /** Creation reductions stop at the full Profile floor. Usage reductions have a half-Profile floor. */
-export function techniqueKiCost093(technique, { usageDiscount = 0, usageSurcharge = 0, system } = {}) {
+export function techniqueKiCost093(technique, { usageDiscount = 0, usageSurcharge = 0, ignoreDisadvantages = false, system } = {}) {
   technique = martialTechnique(technique, system);
   const validation = validateTechnique093(technique, system);
   if (!validation.ok) return { ...validation, finalKP: null, profileBaseKP: null, kpCost: null, tpFull: techniquePointCost(technique, { includeFreeTP: false }), kpReduction: 0, kpIncrease: 0 };
@@ -160,12 +204,13 @@ export function techniqueKiCost093(technique, { usageDiscount = 0, usageSurcharg
   const tpFull = techniquePointCost(technique, { includeFreeTP: false });
   const kpCost = techniqueBaseKiUnits(technique, profileBaseKP);
   const efficiency = (technique.advantages || []).filter(a => a.name === 'Efficiency').reduce((n, a) => n + 4 * (a.ranks || 1), 0);
-  const inefficiency = (technique.disadvantages || []).filter(a => a.name === 'Inefficiency').reduce((n, a) => n + 4 * (a.ranks || 1), 0);
+  const inefficiency = ignoreDisadvantages ? 0 : (technique.disadvantages || []).filter(a => a.name === 'Inefficiency').reduce((n, a) => n + 4 * (a.ranks || 1), 0);
   const creationKP = Math.max(profileBaseKP, kpCost - efficiency + inefficiency);
   const physicalDiscount = technique.foundation === 'Physical' ? talentPassiveBonus093(system, 'physicalSignatureKiDiscount') : 0;
   const advantages = profileAdvantages093(technique, technique.advantages || []);
   const backFlipDiscount = ['Back Flip', 'Charging Assault'].every(name => advantages.some(row => row.name === name)) ? 1 : 0;
   const discount = Math.max(0, Number(usageDiscount) || 0) + (profile.signatureKiDiscount || 0) + physicalDiscount
+    + (talentActive(system, "r093_balanced_warrior", 2) ? 1 : 0)
     + backFlipDiscount
     + (technique.foundation === 'Magic' && system?._magicStaff093 ? 2 : 0)
     + (racialPassiveBonuses093(system, 1, 1).signatureKiDiscount || 0);
@@ -273,6 +318,7 @@ export function signatureEnergyCharges093(technique, system) {
   const profile = PROFILES_093[technique.profile];
   const ultimate = /ultimate|dramatic[ _-]*finisher/i.test(String(technique.type ?? technique.techType));
   const charges = Math.max(0, Number(technique.baseEnergyCharges) || 0) + Math.max(0, Number(technique.extraEnergyCharges) || 0)
+    + Number(isFavorite093(system, technique))
     + (ultimate ? Number(system.thresholds?.crossedCount) || 0 : 0) + (profile?.freeCharges || 0) + (profile?.freeChargesOutsideLimit || 0);
   return Math.min(martialEnergyCharges(system, charges), chargeLimit093(system, 'tech_' + technique.id, technique.profile, technique));
 }
@@ -282,4 +328,81 @@ export function maximumWager093(actor, technique, kiCost = 0) {
   const remaining = Math.max(0, max - (Number(system.status?.capacitySpent) || 0) + stamina - kiCost);
   const full = technique?.advantages?.some(a => a.name === 'Full Wager') || technique?.profile === 'Elemental (Light)';
   return Math.max(0, Math.min(full ? Math.min(max, remaining) : Math.floor(max / 2), remaining, (Number(system.kiPool?.value) || 0) + stamina - kiCost));
+}
+
+// These grants belong to the user, never to the saved or copied technique.
+export function isFavorite093(system, technique) {
+  return technique.id != null && String(technique.id) === system?.talentSelections?.favoredTechnique
+    && talentActive(system, 'r093_favored_technique');
+}
+
+function grantRank(tech, name, grantSource) {
+  if (!Object.hasOwn(CATALOGS_093.advantages, name)) return null;
+  const definition = CATALOGS_093.advantages[name];
+  const existing = profileAdvantages093(tech, tech.advantages || []).find(a => a.name === name);
+  const rank = existing ? Number(existing.ranks || 1) + 1 : 1;
+  const cost = modifierPointCost(definition, rank);
+  if (cost == null || cost - (rank > 1 ? modifierPointCost(definition, rank - 1) : 0) > 10) return null;
+  const row = { ...existing, name, ranks: rank, grantSource,
+    freeRanks: 1 + Math.max(Number(existing?.freeRanks || 0), Number(!!PROFILES_093[tech.profile]?.freeAdvantages?.includes(name))) };
+  return { ...tech, advantages: [...(tech.advantages || []).filter(a => a.name !== name), row] };
+}
+
+export function grantChoices093(tech, system) {
+  if (!tech) return [];
+  return Object.keys(CATALOGS_093.advantages).filter(name => {
+    const candidate = grantRank(tech, name, 'Preview');
+    return candidate && validateTechnique093(candidate, system).ok;
+  }).sort();
+}
+
+export function withFavorite093(tech, system) {
+  const name = system?.talentSelections?.favoredAdvantage;
+  if (!name || !isFavorite093(system, tech) || !talentActive(system, 'r093_favored_technique', 2)) return tech;
+  if (tech.advantages?.some(row => row.name === name && row.freeRanks > 0
+    && /favored technique/i.test(row.grantSource || ''))) return tech;
+  const candidate = grantRank(tech, name, 'Favored Technique');
+  return candidate && validateTechnique093(candidate, system).ok ? candidate : tech;
+}
+
+export function signatureTriggers093(system, source, round) {
+  if (!source?.key?.startsWith('tech_')) return {};
+  const tech = system.signatureTechniques?.find(t => 'tech_' + t.id === source.key);
+  if (!tech) return {};
+  if (!uses093(system)) return {};
+  const traits = effectiveRacialTraitIds093(system);
+  const room = chargeLimit093(system, source.key, tech.profile, tech) - Number(source.energyCharges || 0);
+  const technician = traits.includes("r093_mutation_technician") && !!round && system.rules093State?.attackUses?.technician !== round;
+  return { technician, quick: traits.includes("r093_earthlings_quick_to_master"), room,
+    ignore: technician && !!tech.disadvantages?.length
+      && !system.combatTabState?.resourceUsage?.encounter?.technicianIgnore };
+}
+
+export function signatureForUse093(system, source, round, selection) {
+  const { technician, quick, ignore, room } = signatureTriggers093(system, source, round);
+  const choice = selection.quickMaster;
+  if ((choice && !quick) || (selection.technicianIgnore && !ignore)) return { issue: 'Gatilho indisponível para esta técnica.' };
+  if (!technician && !choice) return {};
+  const base = system.signatureTechniques.find(t => 'tech_' + t.id === source.key);
+  let tech = withFavorite093(base, system);
+  if (choice && choice !== 'charge') {
+    tech = grantRank(tech, choice, 'Quick to Master');
+    if (!tech || !validateTechnique093(tech, system).ok) return { issue: 'Vantagem incompatível ou acima de 10 TP.' };
+  }
+  if (choice === 'charge' && room <= Number(technician)) return { issue: 'Limite de Energy Charges atingido.' };
+  const charges = Math.min(Math.max(0, room), Number(technician) + Number(choice === 'charge'));
+  return { technician, charges, tech: selection.technicianIgnore ? { ...tech, disadvantages: [] } : tech };
+}
+
+export function technicianUnited093(system, ally, key) {
+  if (!uses093(system) || !effectiveRacialTraitIds093(system).includes('r093_mutation_technician')
+    || system.combatTabState?.resourceUsage?.encounter?.technicianUnited) return null;
+  const technique = ally?.signatureTechniques?.find(t => 'tech_' + t.id === key);
+  if (!technique) return null;
+  const cost = techniqueKiCost093(technique, { system, ignoreDisadvantages: true });
+  if (!cost.ok) return null;
+  const tier = system.baseTier || 1;
+  return { name: technique.name, ranks: tier,
+    cost: attackKiWithBuffs(cost.finalKP * tier, cost.profileBaseKP * tier / 2, system.aptitudes, perfectKiControlTier093(system)),
+    advantages: profileAdvantages093(technique, technique.advantages || []).map(a => a.name) };
 }

@@ -1,3 +1,4 @@
+import { weatherNames } from './region-environment-v093.mjs';
 import { getActiveBestialTraits } from '../racial-automation/bestial-traits.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093 } from './v093.mjs';
@@ -16,22 +17,78 @@ export function monsterOptions(system) {
   const choices = system.racialOptionSelections?.[custom] || {};
   const grant = selected && enabled.racial_factor_custom_monstrosity_3 !== false;
   const uncanny = uncannyTraitsView093(system)?.selection;
-  const monster = grant && choices.monster;
+  const species = ids.includes('r093_custom_species_monstrous');
+  const plant = ids.includes('r093_monster_plant_monster');
+  const monsters = [grant && choices.monster, uncanny?.monster,
+    species && system.racialOptionSelections?.r093_custom_species_monstrous?.monster,
+    plant && 'Elemental Assault', ids.includes('r093_monster_mummy') && 'Extension Attack'];
+  const bestial = getActiveBestialTraits(system);
   return {
-    selected, choices,
+    selected, choices, monsters, species, plant, bestial,
     combat: selected && enabled.racial_factor_custom_monstrosity_2 !== false && Object.hasOwn(combatChoices, choices.combat) ? choices.combat : null,
-    multipleArms: getActiveBestialTraits(system).some(t => t.id === 'bestial_extra_limbs'),
-    unrelenting: monster === 'Unrelenting' || uncanny?.monster === 'Unrelenting' ||
+    multipleArms: bestial.some(t => t.id === 'bestial_extra_limbs'),
+    unrelenting: monsters.includes('Unrelenting') ||
       (ids.includes('r093_monster_goblin') && enabled.racial_factor_goblin_2 !== false),
-    elemental: monster === 'Elemental Assault' || uncanny?.monster === 'Elemental Assault'
+    elemental: monsters.includes('Elemental Assault')
   };
 }
 
 export function monsterView(system) {
   const state = monsterOptions(system);
   const rows = (pairs, value) => pairs.map(([id, name]) => ({ id, name, selected: id === value }));
-  return { ...state, combatChoices: rows(Object.entries(combatChoices), state.choices?.combat),
-    bestialChoices: rows(bestialTraits.map(t => [t.id,t.name]), state.choices?.bestial),
+  const ids = effectiveRacialTraitIds093(system);
+  const settings = system.racialOptionSelections || {};
+  const config = settings.monsterConfig || {};
+  const fields = [];
+  const select = (path, label, options, value) => {
+    const pairs = Array.isArray(options) ? options.map(name => [name, name]) : Object.entries(options);
+    fields.push({ path, label, options: rows(pairs, value) });
+  };
+  const picks = (path, label, options, value) => select('racialOptionSelections.' + path, label, options, value);
+  const list = bestialTraits.filter(t => !['bestial_movement','bestial_environmental_adaptability'].includes(t.id)
+    || state.bestial?.some(row => row.id === t.id));
+  if (ids.includes('r093_beast_man_part_beast')) {
+    const saved = settings.r093_beast_man_part_beast || {};
+    const old = system.transformationMeta?.mutationState?.partBeastBestialTraits || [];
+    for (const [i,key] of ['first','second'].entries()) {
+      const other = i ? saved.first ?? old[0] : saved.second ?? old[1];
+      picks('r093_beast_man_part_beast.' + key, 'Part Beast · ' + (i + 1),
+        Object.fromEntries(list.filter(t => t.id !== other).map(t => [t.id,t.name])), saved[key] ?? old[i]);
+    }
+  }
+  if (state.species) picks('r093_custom_species_monstrous.monster','Monstrous',monstrousNames,settings.r093_custom_species_monstrous?.monster);
+  const bestialOptions = {
+    bestial_build: { thick_hide:'Thick Hide', slender:'Slender' },
+    bestial_fangs: { savage:'Savage', venomous:'Venomous' },
+    bestial_elemental_adaptation: ELEMENTAL_PROFILES_093,
+    bestial_weather_resilient: weatherNames
+  };
+  for (const row of state.bestial || []) {
+    if (!Object.hasOwn(bestialOptions,row.id)) continue;
+    if ((row.id === 'bestial_build' && ids.includes('r093_monster_troll')) || (row.id === 'bestial_fangs' && ids.includes('r093_monster_vampire'))) continue;
+    select('transformationMeta.mutationState.bestialTraitConfig.' + row.id + '.option',
+      bestialTraits.find(t => t.id === row.id).name, bestialOptions[row.id], row.option);
+  }
+  const option = (key, label, values) => picks('monsterConfig.' + key, label, values, config[key]);
+  if (state.monsters?.includes('Extension Attack')) option('extension','Extension Attack',['Extending Weapon','Mystic Attack']);
+  if (state.monsters?.includes('Weather Environment')) {
+    option('environment','Weather Environment',['Battle Weather','Light']);
+    if (config.environment === 'Battle Weather') option('weather','Battle Weather',weatherNames);
+  }
+  if (state.monsters?.includes('Brood Parent')) {
+    const minions = ['Draining','Exploiting','Mini','Many','Consumable'].map(n => n+' Minions');
+    option('brood1','Brood Parent · 1',minions.filter(n => n !== config.brood2));
+    option('brood2','Brood Parent · 2',minions.filter(n => n !== config.brood1));
+  }
+  if (state.elemental) {
+    if (!state.plant) option('element','Elemental Assault',['Counter Elemental','Elemental Infusion']);
+    if (state.plant || config.element === 'Counter Elemental') {
+      const favored = state.plant ? 'Elemental (Plantlife)' : system.talentSelections?.elementalAssault;
+      option('vulnerability','Vulnerability',ELEMENTAL_PROFILES_093.filter(n => n !== favored));
+    }
+  }
+  return { ...state, fields, combatChoices: rows(Object.entries(combatChoices), state.choices?.combat),
+    bestialChoices: rows(list.map(t => [t.id,t.name]), state.choices?.bestial),
     monsterChoices: rows(monstrousNames.map(n => [n,n]), state.choices?.monster),
     elements: ELEMENTAL_PROFILES_093 };
 }
@@ -52,7 +109,8 @@ export function focused(system, foundation) {
 export function favored(system, profile) {
   if (!uses093(system) || !ELEMENTAL_PROFILES_093.includes(profile)) return false;
   if (talentActive(system, 'r093_elementalist') && system.talentSelections?.elementalist === profile) return true;
-  if (monsterOptions(system).elemental && system.talentSelections?.elementalAssault === profile) return true;
+  const state = monsterOptions(system);
+  if (state.elemental && (state.plant ? profile === 'Elemental (Plantlife)' : system.talentSelections?.elementalAssault === profile)) return true;
   const ids = effectiveRacialTraitIds093(system);
   return (CATALOGS_093.racialTraits[system.race] || []).some(trait => {
     const saved = system.racialOptionSelections?.[trait.id];
@@ -64,8 +122,12 @@ export function favored(system, profile) {
 
 export function foundationModifiers(system, attack, tier) {
   const element = favored(system, attack.profile);
+  const config = system.racialOptionSelections?.monsterConfig;
+  const state = element && monsterOptions(system);
+  const counter = state?.elemental && (state.plant || config?.element === 'Counter Elemental')
+    && config?.vulnerability && config.vulnerability !== attack.profile;
   return { strike: element ? tier : 0,
-    wound: (Number(focused(system, attack.foundation)) + (element ? 2 : 0)) * tier,
+    wound: (Number(focused(system, attack.foundation)) + (element ? 2 : 0) + (counter ? 3 : 0)) * tier,
     force: element && !!system.talentSelections?.favoredForce };
 }
 

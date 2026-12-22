@@ -76,6 +76,10 @@
         {{/unless}}
       </div>
 
+      {{#if favorite093}}
+      <p class="dbu-catalog-description"><b>Favored Technique</b> · +1 Energy Charge até o limite
+        {{#if favoriteGrant093}} · {{favoriteGrant093}} grátis{{else}} · selecione uma vantagem compatível em Talentos{{/if}}</p>
+      {{/if}}
       {{#if modifierIssues}}
       <ul class="rules093-warning">{{#each modifierIssues}}<li>{{this}}</li>{{/each}}</ul>
       {{/if}}

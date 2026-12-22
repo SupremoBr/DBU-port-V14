@@ -169,3 +169,80 @@ test('Last Resort requires Injured, a signature, the trait and an unused encount
   system.combatTabState={resourceUsage:{encounter:{lastResort:1}}};
   assert.ok(!attackOptions(system,attack,'C:2').lastResort);
 });
+
+test('Favored Technique grants are personal, respect dependencies and do not change purchased ranks', async()=>{
+  const { withFavorite093, grantChoices093, techniqueKiCost093 }=await import('../module/rules/techniques-v093.mjs');
+  const s=base(), t={id:5,profile:'Combination',foundation:'Physical',advantages:[{name:'Accurate',ranks:1}]};
+  s.talents=['r093_favored_technique'];
+  s.talentSelections={favoredTechnique:'5',favoredAdvantage:'Accurate'};
+  const effective=withFavorite093(t,s);
+  assert.equal(effective.advantages[0].ranks,2);
+  assert.equal(effective.advantages[0].freeRanks,1);
+  assert.equal(techniqueKiCost093(effective,{system:s}).finalKP, techniqueKiCost093(t,{system:s}).finalKP);
+  assert.equal(signatureEnergyCharges093(t,s),1);
+  assert.equal(signatureEnergyCharges093({...t,id:6},s),0);
+  assert.equal(withFavorite093(t,base()),t);
+  assert.equal(t.advantages[0].ranks,1);
+  assert.ok(!grantChoices093(t,s).includes('Rebound'));
+});
+
+test('Technician, Quick to Master, Balanced Warrior and United Attack respect separate limits', async()=>{
+  const {signatureForUse093,technicianUnited093,techniqueKiCost093,attackReferenceKiCost093}=await import('../module/rules/techniques-v093.mjs');
+  const s=base(), t={id:1,name:'Test',foundation:'Physical',profile:'Combination',disadvantages:[{name:'Inefficiency',ranks:1}]};
+  s.signatureTechniques=[t];
+  const source={key:'tech_1',energyCharges:0};
+  const cost=()=>techniqueKiCost093(t,{system:s}).finalKP;
+  const initial=cost();
+  s.racialTraits.push('r093_mutation_technician');
+  assert.equal(cost(),initial-1);
+  s.talents=['r093_balanced_warrior'];
+  assert.equal(cost(),initial-2);
+  assert.equal(attackReferenceKiCost093(t,s),2);
+  const choice={quickMaster:'charge',technicianIgnore:true};
+  assert.equal(signatureForUse093(s,source,'C:1',choice).charges,2);
+  s.rules093State={attackUses:{technician:'C:1'}};
+  assert.ok(signatureForUse093(s,source,'C:1',choice).issue);
+  assert.equal(signatureForUse093(s,source,'C:1',{quickMaster:'charge'}).charges,1);
+  s.combatTabState={resourceUsage:{encounter:{technicianIgnore:1}}};
+  assert.ok(signatureForUse093(s,source,'C:2',choice).issue);
+  assert.equal(signatureForUse093(s,source,'C:2',{}).charges,1);
+  assert.ok(signatureForUse093(s,{...source,energyCharges:7},'C:2',{quickMaster:'charge'}).issue);
+  assert.equal(technicianUnited093(s,s,'tech_1').cost,initial-6);
+  s.combatTabState.resourceUsage.encounter.technicianUnited=1;
+  assert.equal(technicianUnited093(s,s,'tech_1'),null);
+});
+
+test('Part Beast and Custom Monstrosity keep individual options without granting duplicate Extra Limbs',()=>{
+  const s=base();
+  s.racialTraits.push('r093_beast_man_part_beast');
+  s.racialOptionSelections.r093_beast_man_part_beast={first:'bestial_build',second:'bestial_extra_limbs'};
+  s.transformationMeta={mutationState:{bestialTraitConfig:{bestial_build:{option:'slender'}}}};
+  const view=monsterView(s);
+  assert.equal(view.bestial.length,2);
+  assert.ok(view.fields.find(f=>f.label==='Bestial Build').options.find(o=>o.id==='slender').selected);
+  assert.ok(view.bestialChoices.some(o=>o.name==='Winged Beast'));
+  assert.ok(view.unrelenting && view.multipleArms);
+});
+
+test('Technique restrictions consider granted areas, incompatible shapes, ranks and skill prerequisites', async()=>{
+  const {validateTechnique093}=await import('../module/rules/techniques-v093.mjs');
+  const system=base();
+  system.skills={bluff:{rank:1}};
+  const t={foundation:'Energy',profile:'Beam',advantages:[{name:'Homing',ranks:1}],disadvantages:[{name:'Hostile Chase'}]};
+  const issues=()=>validateTechnique093(t,system).issues.join(' ');
+  assert.match(issues(),/Homing 2/);
+  t.advantages[0].ranks=2;
+  assert.equal(issues(),'');
+  t.advantages.push({name:'Widespread Assault',notes:'Sphere'});
+  assert.match(issues(),/Homing exige/);
+  t.advantages=[{name:'Controlled Blast'}];
+  t.disadvantages=[];
+  t.profile='Clearing';
+  assert.match(issues(),/Controlled Blast/);
+  t.profile='Blast';
+  assert.equal(issues(),'');
+  t.advantages=[{name:'Trick Attack'}];
+  assert.match(issues(),/Acrobatics/);
+  system.skills.bluff.rank=2;
+  assert.equal(issues(),'');
+});

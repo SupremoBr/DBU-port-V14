@@ -170,7 +170,14 @@ export const monstrousNames = [
   'Ravaging Charger', 'Shedding Transformation', 'Slimy Consistency', 'Spectral Monster',
   'Super Elastic Body', 'Terrifying Visage', 'Unique Monstrosity', 'Unrelenting', 'Weather Environment'
 ];
-export const bestialTraits = BESTIAL_TRAITS_CATALOG.filter(trait => trait.id !== 'bestial_feast');
+// Keep old IDs readable for existing sheets, but offer current names for new picks.
+export const bestialTraits = [
+  ...BESTIAL_TRAITS_CATALOG.filter(trait => trait.id !== 'bestial_feast'),
+  ...['Arboreal', 'Blood in the Water', 'Burrowing Beast', 'Elemental Adaptation',
+    'Grippy Grabbers', 'Land-Based Beast', 'Regenerating Beast', 'Retractable Limbs',
+    'Silk Production', 'Sturdy Shell', 'Underwater Beast', 'Winged Beast']
+    .map(name => ({ name, id: 'bestial_' + name.toLowerCase().replace(/[ -]/g, '_') }))
+].map(t => t.id === 'bestial_impaling_horns' ? { ...t, name:'Impaling Horn' } : t);
 const uncannyPath = `system.racialOptionSelections.${uncanny}.2`;
 
 export function uncannyTraitsView093(system) {

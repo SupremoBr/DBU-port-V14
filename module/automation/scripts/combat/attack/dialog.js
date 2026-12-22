@@ -1,3 +1,7 @@
+import { attackKiWithBuffs } from "../../../../helpers/custom-buffs.mjs";
+import { perfectKiControlTier093 } from "../../../../rules/transformation-aspects-v093.mjs";
+import { profileAdvantages093 } from "../../../../rules/profiles-v093.mjs";
+import { signatureTriggers093, signatureForUse093, grantChoices093, withFavorite093 } from "../../../../rules/techniques-v093.mjs";
 import { offenseStacks, attackOptions } from '../../../../rules/character-options-v093.mjs';
 import { adaptationView093, combatBlueprint093, hasUncannyMonster093 } from "../../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../../rules/racial-resources-v093.mjs";
@@ -117,7 +121,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
         ${Number(context?.wagerMaxOverride) >= 0 ? `<p class="notes">Limite desta ação: <b>${Math.max(0, Math.trunc(Number(context.wagerMaxOverride)))}</b> Ki Wager.</p>` : ""}
       </div>
 
-      ${uses093(actor.system) && sources.some(({ source }) => homingRanks093(source)) ? `<div id="dbu-homing-option" hidden><label class="dbu-auto-checkline">
+      ${uses093(actor.system) ? `<div id="dbu-homing-option" hidden><label class="dbu-auto-checkline">
         <input id="dbu-use-homing" type="checkbox" checked> Usar Homing se errar
       </label></div>` : ""}
 
@@ -252,6 +256,8 @@ export async function promptAttack(actor, context, targetTokens, options) {
             Math.max(0, Number(html.find("#dbu-wager").val()) || 0)
           ),
           drainingAttack: !!html.find("#dbu-draining-attack").prop("checked"),
+          quickMaster: html.find("#dbu-quick-master").val() || "",
+          technicianIgnore: !!html.find("#dbu-tech-ignore").prop("checked"),
           lastResort: !!html.find("#dbu-lastResort").prop("checked"),
           enhanced: !!html.find("#dbu-enhanced").prop("checked"),
           combination: !!html.find("#dbu-combination").prop("checked"),
@@ -300,6 +306,17 @@ export async function promptAttack(actor, context, targetTokens, options) {
           ["combination", "Multiple Arms · +1 Strike em Combination"]
         ].filter(([key]) => available[key]).map(([key, title]) =>
           `<label><input type="checkbox" id="dbu-${key}"> ${title}${key === "lastResort" ? "" : " · 1/rodada"}</label>`).join("");
+        const source = sources[Number(sourceSelect?.value)]?.source;
+        const gate = signatureTriggers093(actor.system, source, roundKey(actor, game.combat));
+        if (gate.technician) triggers.innerHTML += '<span>Technician · ' + (gate.room > 0 ? '+1 Energy Charge' : 'limite de cargas') + '</span>';
+        if (gate.ignore) triggers.innerHTML += '<label><input type="checkbox" id="dbu-tech-ignore"> Ignorar desvantagens · 1/encontro</label>';
+        if (gate.quick) {
+          const tech = actor.system.signatureTechniques.find(t => 'tech_' + t.id === source.key);
+          const options = grantChoices093(withFavorite093(tech, actor.system), actor.system);
+          triggers.innerHTML += '<label>Quick to Master<select id="dbu-quick-master"><option value="">Sem bônus</option>'
+            + (gate.room > Number(gate.technician) ? '<option value="charge">+1 Energy Charge</option>' : '')
+            + options.map(name => '<option>' + dbuEsc(name) + '</option>').join('') + '</select></label>';
+        }
       };
       renderTriggers();
       sourceSelect?.addEventListener("change", renderTriggers);
@@ -314,6 +331,13 @@ export async function promptAttack(actor, context, targetTokens, options) {
       const modeChip = root.querySelector("#dbu-area-mode-chip");
       const sourceChip = root.querySelector("#dbu-area-source-chip");
 
+      const preview = () => {
+        const source = sources[Number(sourceSelect?.value || 0)]?.source;
+        const name = triggers?.querySelector("#dbu-quick-master")?.value;
+        if (!name || name === "charge") return source;
+        const use = signatureForUse093(actor.system, source, roundKey(actor, game.combat), { quickMaster:name });
+        return use.tech ? { ...source, advantages: profileAdvantages093(use.tech, use.tech.advantages) } : source;
+      };
       const sourceDamageCategory = () => {
         const idx = Number(sourceSelect?.value || 0);
         return dbuNormalizeDamageCategory(sources[idx]?.source?.damageCat);
@@ -347,8 +371,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
 
       const markManualChange = () => {
         if (applyingAuto || !enabled?.checked) return;
-        const idx = Number(sourceSelect?.value || 0);
-        const auto = getAreaSpec(sources[idx]?.source || {}, actor, targetTokens);
+        const auto = getAreaSpec(preview() || {}, actor, targetTokens);
         if (modeChip) {
           modeChip.textContent = auto?.isAoE ? "AUTO + AJUSTE" : "MANUAL";
           modeChip.classList.add("warn");
@@ -357,8 +380,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
       };
 
       const applySourceArea = () => {
-        const idx = Number(sourceSelect?.value || 0);
-        const auto = getAreaSpec(sources[idx]?.source || {}, actor, targetTokens);
+        const auto = getAreaSpec(preview() || {}, actor, targetTokens);
         applyingAuto = true;
         enabled.checked = !!auto?.isAoE;
         if (optionsBox) optionsBox.style.display = enabled.checked ? "block" : "none";
@@ -383,8 +405,13 @@ export async function promptAttack(actor, context, targetTokens, options) {
 
       const homingOption = root.querySelector("#dbu-homing-option");
       const refreshHoming = () => {
-        if (homingOption) homingOption.hidden = !!enabled?.checked || !homingRanks093(sources[Number(sourceSelect?.value)]?.source);
+        if (homingOption) homingOption.hidden = !!enabled?.checked || !homingRanks093(preview());
       };
+      triggers?.addEventListener("change", event => {
+        if (event.target.id !== "dbu-quick-master") return;
+        applySourceArea();
+        refreshHoming();
+      });
       enabled?.addEventListener("change", refreshHoming);
       sourceSelect?.addEventListener("change", () => {
         applySourceDamageCategory();
@@ -426,12 +453,37 @@ export function attackChoice(actor, { chargeState, chargeReleaseActive }, select
   const preExistingDimStacks = Math.max(0, Number(actor.system.tracking?.diminishingOffense || 0));
   const preExistingDimPenalty = preExistingDimStacks * baseTier;
 
-  const source = selected.source;
+  const use = signatureForUse093(actor.system, selected.source, blueprintRound, selection);
+  const source = attackSourceForUse(actor, selected.source, use, selection);
   const adaptStrike = selection.adaptStrike || 0;
   const adaptWound = selection.adaptWound || 0;
   return {
-    combat, selection, selected, source, chargeState, chargeReleaseActive, tier, baseTier,
+    combat, selection, selected, source, use, chargeState, chargeReleaseActive, tier, baseTier,
     expectedAttackNum, preExistingDimStacks, preExistingDimPenalty, blueprintRound,
     adaptStrike, adaptWound
   };
+}
+
+// Rebuild on the rolling client (including the GM), never accept formulas from the request.
+function attackSourceForUse(actor, source, use, selection) {
+  if (use.issue) return { ...source, triggerIssue: use.issue };
+  if (!use.tech || (!selection.technicianIgnore && (!selection.quickMaster || selection.quickMaster === "charge"))) return source;
+  const { system, sheet } = actor;
+  const tech = use.tech;
+  const tier = system.tier || 1;
+  const baseTier = system.baseTier || 1;
+  const strike = sheet._calcTechStrike(tech, system, tier);
+  const wound = sheet._calcTechWound(tech, system, tier);
+  const ct = sheet._calcTechCT(tech, system);
+  // Disadvantage TP remains part of the purchase even when its effect is ignored.
+  const original = system.signatureTechniques.find(t => t.id === tech.id);
+  const cost = sheet._calcTechKP({ ...tech, disadvantages: original.disadvantages, ignoreDisadvantages: !!selection.technicianIgnore });
+  const units = cost.finalKP;
+  return { ...source, advantages: profileAdvantages093(tech, tech.advantages || []),
+    disadvantages: tech.disadvantages || [], ignoreDisadvantages: !!selection.technicianIgnore,
+    deadLinked: selection.technicianIgnore ? null : source.deadLinked,
+    kiCost: attackKiWithBuffs(units * baseTier, cost.profileBaseKP * baseTier / 2, system.aptitudes, perfectKiControlTier093(system)),
+    powerShot: tech.advantages?.find(a => a.name === "Power Shot")?.ranks || 0,
+    strikeFormula: strike.formula, woundFormula: wound.formula, damageCat: wound.damageCat,
+    strikeCT: ct.strikeCT, woundCT: ct.woundCT };
 }

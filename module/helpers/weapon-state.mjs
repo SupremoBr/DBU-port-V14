@@ -102,7 +102,8 @@ export async function applyDimensionBladeWear093(actor, weaponId) {
 }
 
 export function weaponRollModifiers093(system, item, profile, targetRange = 0) {
-  if (!item) return { strike: 0, wound: 0 };
+  const wind = profile === 'Elemental (Wind)' && uses093(system);
+  if (!item) return { strike: 0, wound: wind ? 2 * (system.tier || 1) : 0 };
   const tier = system.tier || 1;
   const weapon = item.system;
   const flags = system.equipmentFlags || {};
@@ -116,7 +117,7 @@ export function weaponRollModifiers093(system, item, profile, targetRange = 0) {
     strike -= Math.max(0, sizeCategories.indexOf('enormous') - wielderSize) * tier;
     wound += 3 * tier;
   }
-  if (['slashing', 'magic_orb'].includes(weapon.weaponCategory)
+  if (wind || ['slashing', 'magic_orb'].includes(weapon.weaponCategory)
     || (weapon.weaponCategory === 'efficient' && profile === 'Simple')) wound += 2 * tier;
   return { strike, wound };
 }

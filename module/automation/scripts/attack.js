@@ -118,12 +118,20 @@ async function executeAttack(actor, attackerToken, sheet, context, choice, targe
   const published = await publishAttack(actor, choice, modifiers, tracker, card, rolls.strikeRoll);
   if (published !== true) return published;
 
+  if (attackData.profileRules093 && (attackData.profile === "Elemental (Wind)" || attackData.weaponCategory === "slashing")) {
+    for (const target of new Set(targets.targetTokens.map(t => t.actor))) {
+      if (!target?.isOwner || !target.system.combatTabState) continue;
+      try { await declareSlashing(target, messageId); }
+      catch (error) { console.warn("DBU | Slashing será aplicado na defesa", error); }
+    }
+  }
   const uses = { strike: rolls.strikeTrigger, wound: rolls.woundTrigger,
-    enhanced: choice.selection.enhanced, combination: choice.selection.combination };
+    technician: choice.use?.technician, enhanced: choice.selection.enhanced, combination: choice.selection.combination };
   const spent = Object.entries(uses).filter(([, used]) => used);
   const usesUpdate = Object.fromEntries(spent.map(([key]) =>
     [`system.rules093State.attackUses.${key}`, choice.blueprintRound]));
   if (modifiers.fighter) usesUpdate["system.rules093State.fighter.mode"] = "";
+  if (choice.selection.technicianIgnore) usesUpdate["system.combatTabState.resourceUsage.encounter.technicianIgnore"] = 1;
   if (choice.selection.lastResort) usesUpdate["system.combatTabState.resourceUsage.encounter.lastResort"] = 1;
   if (Object.keys(usesUpdate).length) await actor.update(usesUpdate);
   await applyDimensionBladeWear093(actor, reveal.weaponId);
@@ -131,4 +139,18 @@ async function executeAttack(actor, attackerToken, sheet, context, choice, targe
   attackData.messageId = messageId;
   logAttack(choice, modifiers, rolls);
   return attackData;
+}
+
+// Prepay this maneuver's defense stack. The defender consumes the marker
+// instead of charging a second stack when resolving a pending Dodge.
+export async function declareSlashing(target, id) {
+  const state = target.system.combatTabState;
+  const count = Number(state.roundDodgeCount || 0);
+  const pending = count ? state.slashingDeclarations || [] : [];
+  if (pending.includes(id)) return;
+  await target.update({
+    "system.combatTabState.roundDodgeCount": count + 1,
+    "system.tracking.diminishingDefense": count + 1,
+    "system.combatTabState.slashingDeclarations": [...pending, id]
+  });
 }

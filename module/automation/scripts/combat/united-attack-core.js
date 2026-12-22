@@ -1,3 +1,4 @@
+import { technicianUnited093 } from "../../../rules/techniques-v093.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { coordinatesCard, playerHost } from "../core/combat-coordinator.js";
 import { sendRequest } from "../core/authorized-request.js";
@@ -95,7 +96,7 @@ async function dbuCommitUnitedAttack(
     bonus,
     wager,
     cost,
-    spentAction
+    spentAction, technician
   }
 ) {
   const total = Math.max(0, Number(cost || 0))
@@ -125,6 +126,12 @@ async function dbuCommitUnitedAttack(
   );
 
   const cts = foundry.utils.deepClone(previousCTS);
+  if (technician) {
+    cts.resourceUsage ??= {};
+    cts.resourceUsage.encounter ??= {};
+    if (cts.resourceUsage.encounter.technicianUnited) return { ok:false, text:"Technician já usado neste encontro." };
+    cts.resourceUsage.encounter.technicianUnited = 1;
+  }
   const round = dbuGetCurrentRound(actor, cts);
 
   round.actions.push({
@@ -135,7 +142,7 @@ async function dbuCommitUnitedAttack(
     kiWager: Math.max(0, Number(wager || 0)),
     description:
       `United Attack → ${attack.attackerName || "Ally"} — ${attack.attackName || "Attack"}`,
-    dbuUnitedAttack: true,
+    dbuUnitedAttack: true, dbuTechnician: !!technician,
     dbuOutsideCombat: !dbuActorInActiveCombat(actor) || undefined,
     dbuUnitedAttackMessageId: message.id,
     dbuUnitedAttackOriginalMessageId: attack.originalAttackMessageId || null,
@@ -337,6 +344,9 @@ async function dbuRunUnitedAttackJoin(message) {
     attack.foundation || ""
   );
 
+  const borrowed = () => technicianUnited093(supporter.system,
+    resolveParticipant(attack.attackerRef?.key || attack.attackerId, attack)?.system, attack.sourceKey);
+  const technician = borrowed();
   const cap = helper.unitedAttackWagerCap(supporter);
   const hasTeamwork = (supporter.system.talents || []).includes("teamwork");
   const profileBaseCost = Number(
@@ -380,6 +390,9 @@ async function dbuRunUnitedAttackJoin(message) {
           Efeito especial: não gasta 1 Action
         </label>
 
+        ${technician ? `<label><input type="checkbox" id="dbu-ua-tech"> Technician · ${dbuEsc(technician.name)}
+          · ${technician.cost} KP · sem desvantagens · 1/encontro</label>
+          <p>Aplicar manualmente até ${technician.ranks} rank(s) de vantagens · ${dbuEsc(technician.advantages.join(", ") || "nenhuma")}</p>` : ""}
         <p class="notes">
           Regra normal: United Attack [1/Round], aliado adjacente, 1 Action.
           Cost + Wager gastam Ki e Capacity nesta automação.
@@ -403,6 +416,7 @@ async function dbuRunUnitedAttackJoin(message) {
             0,
             Number(html.find("#dbu-ua-cost").val()) || 0
           ),
+          technician: !!html.find("#dbu-ua-tech").prop("checked"),
           spentAction: !html.find("#dbu-ua-free-action").prop("checked")
         })
       },
@@ -438,6 +452,11 @@ async function dbuRunUnitedAttackJoin(message) {
       );
     }
 
+    if (choice.technician) {
+      const current = borrowed();
+      if (!current || current.cost !== technician?.cost) return ui.notifications.warn("Technician mudou. Reabra United Attack.");
+      choice.cost = current.cost;
+    }
     const commit = await dbuCommitUnitedAttack(
       supporter,
       message,
@@ -447,7 +466,7 @@ async function dbuRunUnitedAttackJoin(message) {
         bonus: power.bonus,
         wager: choice.wager,
         cost: choice.cost,
-        spentAction: choice.spentAction
+        technician: choice.technician, spentAction: choice.spentAction
       }
     );
 

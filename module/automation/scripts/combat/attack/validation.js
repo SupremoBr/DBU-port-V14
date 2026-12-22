@@ -9,11 +9,12 @@ import { attackWeapon093 } from "../../../../helpers/weapon-state.mjs";
 import { inCombat093 } from "../../../../rules/actions-v093.mjs";
 import { validFoundation } from "../../../../rules/profiles-v093.mjs";
 import { uses093 } from "../../../../rules/v093.mjs";
-import { validateTechnique093, validateTechniqueUsage093, signatureUseIssue093, mandatoryChargeReleaseUses093, concentratedStrikeCharge093 } from "../../../../rules/techniques-v093.mjs";
+import { chargeLimit093, withFavorite093, validateTechnique093, validateTechniqueUsage093, signatureUseIssue093, mandatoryChargeReleaseUses093, concentratedStrikeCharge093 } from "../../../../rules/techniques-v093.mjs";
 import { validateActionUse } from "../../action-economy.js";
 import { dbuNormalizeDamageCategory } from "./common.js";
 
 export function attackSourceIssue(actor, context, source) {
+  if (source.triggerIssue) return source.triggerIssue;
   if (uses093(actor.system) && source.key?.startsWith("ref_")) {
     const ref = actor.system.attackRefs?.[Number(source.key.slice(4))];
     if (ref && !validFoundation(ref.profile, ref.foundation)) return "Selecione um Profile compatível com a Foundation.";
@@ -23,9 +24,9 @@ export function attackSourceIssue(actor, context, source) {
   if (uses093(actor.system) && source.key?.startsWith("tech_")) {
     const technique = (actor.system.signatureTechniques || []).find(t => "tech_"+t.id === source.key);
     if (technique) {
-      const validation = validateTechnique093(technique, actor.system);
+      const validation = validateTechnique093(withFavorite093(technique, actor.system), actor.system);
       if (!validation.ok) return validation.issues.join("; ");
-      const restriction = signatureUseIssue093(actor, technique, { chargeUses: mandatoryChargeReleaseUses093(actor, source.key) });
+      const restriction = signatureUseIssue093(actor, source.ignoreDisadvantages ? { ...technique, disadvantages: [] } : technique, { chargeUses: mandatoryChargeReleaseUses093(actor, source.key) });
       if (restriction) return restriction;
       if (inCombat093(actor, context.combat)) {
         const tracker = context.trackerAttack;
@@ -64,7 +65,9 @@ export function resolveAttackModifiers(actor, choice, targets) {
       combatBlueprint093(actor.system, blueprintRound) !== "Genetic Aggressor")) {
     return ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points em Strike e está limitado a um uso por rodada.");
   }
-  const bonusCharges = focusCharge + concentratedCharge + blueprintCharge;
+  const extra = focusCharge + concentratedCharge + blueprintCharge + (choice.use?.charges || 0);
+  const bonusCharges = uses093(actor.system) && source.key?.startsWith("tech_")
+    ? Math.min(extra, Math.max(0, chargeLimit093(actor.system, source.key, source.profile) - (source.energyCharges || 0))) : extra;
   let calledStrikePenalty = 0;
   let calledWoundBonus = selection.enhanced ? 2 * tier : 0;
   if (selection.calledShot) {

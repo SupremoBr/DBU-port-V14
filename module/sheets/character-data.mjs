@@ -1,3 +1,4 @@
+import { grantChoices093 } from "../rules/techniques-v093.mjs";
 import { awakeningAbilities093 } from "../rules/awakening-abilities-v093.mjs";
 import { effectiveRacialTraitIds093, grantedMajinTraits093 } from "../rules/majin-transformations-v093.mjs";
 import { hasVersatileDemonChoice093 } from "../rules/racial-tracker-v093.mjs";
@@ -137,6 +138,15 @@ export function prepareCharacterTalents(system) {
     const talentData = getCatalogById(catalog).get(id);
     if (!talentData) continue;
     const talent = foundry.utils.deepClone(talentData);
+    if (talent.id === "r093_favored_technique") {
+      const choices = system.talentSelections || {};
+      const techniques = system.signatureTechniques || [];
+      const selected = techniques.find(t => String(t.id) === choices.favoredTechnique);
+      talent.favorite = {
+        techniques: techniques.map(t => ({ id:t.id, name:t.name, selected:t === selected })),
+        advantages: grantChoices093(selected, system).map(name => ({ name, selected:name === choices.favoredAdvantage }))
+      };
+    }
     if (talent.id === "r093_elementalist") talent.elements = ELEMENTAL_PROFILES_093;
     if (talent.id === "archetype_focus" || talent.id === "r093_archetype_focus") {
       const chosen = system.talentSelections?.archetypeFocusFoundation || "";

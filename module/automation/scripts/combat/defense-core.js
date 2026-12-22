@@ -1,3 +1,4 @@
+import { monsterOptions } from '../../../rules/character-options-v093.mjs';
 import { playerHost } from "../core/combat-coordinator.js";
 import { createLocalRollCard, sendLocalRoll } from "../../../helpers/roll-origin.mjs";
 import { roundUses } from "../standard-actions/context.js";
@@ -93,7 +94,7 @@ async function dbuCritRoll(actor, sheet) {
 // DODGE
 // ============================================================
 
-async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false } = {}) {
+async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false, slashingId } = {}) {
   const sheet = await dbuPrepareSheet(defender);
 
   const td = sheet._trackerDodge || {
@@ -112,9 +113,12 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
       ?.roundDodgeCount || 0
   );
 
-  const dodgeNum = currentCount + 1;
+  const pending = defender.system.combatTabState?.slashingDeclarations || [];
+  const prepaid = slashingId && currentCount > 0 && pending.includes(slashingId);
+  const dodgeNum = currentCount + (prepaid ? 0 : 1);
+  const stacks = slashingId ? dodgeNum : dodgeNum - 1;
   const perStack = Math.ceil(baseTier / 2);
-  const penalty = ignoreDiminishing ? 0 : (dodgeNum - 1) * perStack * (doubleDiminishing ? 2 : 1);
+  const penalty = ignoreDiminishing ? 0 : stacks * perStack * (doubleDiminishing ? 2 : 1);
 
   const modifier = bonus - penalty;
   const formula = modifier ? `(${td.formula})+(${modifier})` : String(td.formula);
@@ -162,8 +166,8 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
     "system.combatTabState.roundDodgeCount":
       dodgeNum,
 
-    "system.tracking.diminishingDefense":
-      dodgeNum - 1
+    ...(prepaid ? { "system.combatTabState.slashingDeclarations": pending.filter(id => id !== slashingId) } : {}),
+    "system.tracking.diminishingDefense": stacks
   });
 
   if (!silent) await sendLocalRoll(roll, {
@@ -434,6 +438,11 @@ async function dbuApplyDamage(
     );
   }
 
+  const monster = monsterOptions(defender.system);
+  const options = defender.system.racialOptionSelections?.monsterConfig;
+  const vulnerability = monster.elemental && (monster.plant || options?.element === "Counter Elemental")
+    && attack.profile && attack.profile === options?.vulnerability
+    && attack.profile !== (monster.plant ? "Elemental (Plantlife)" : defender.system.talentSelections?.elementalAssault);
   const rawCategory = String(
     categoryOverride || attack.damageCategory
     || attack.damageCat
@@ -448,6 +457,7 @@ async function dbuApplyDamage(
     category = "lethal";
   }
 
+  if (vulnerability) category = category === "standard" ? "direct" : "lethal";
   if (
     typeof sheet._onApplyDamage !== "function"
   ) {
@@ -514,6 +524,7 @@ async function dbuApplyDamage(
     preventDefault() {},
     stopPropagation() {},
     dbuSizeDamage: sizeDamage,
+    dbuResistedElement: !!attack.profile && monster.bestial?.some(t => t.id === "bestial_elemental_adaptation" && t.option === attack.profile),
     dbuMinionDestroyer: attack.minionDestroyer,
     dbuDamageCalc: attack.profileRules093 || soak || reduction
       ? defender._calculateDamageCalc(defender.system, defender.system.tier, defender.system.baseTier,
@@ -824,7 +835,10 @@ async function rollDefense(
 
   // DODGE
   if (defenseType === "dodge") {
-    const roll = await dbuRollDodge(defender, { silent: deferReveal, doubleDiminishing: attack.fighter === "strike", bonus: (instinct ? 2 * defender.system.tier : 0) + bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility || instinct });
+    const roll = await dbuRollDodge(defender, { silent: deferReveal,
+      slashingId: attack.profileRules093 && (attack.profile === "Elemental (Wind)" || attack.weaponCategory === "slashing")
+        ? attack.originalAttackMessageId || attack.messageId : undefined,
+      doubleDiminishing: attack.fighter === "strike", bonus: (instinct ? 2 * defender.system.tier : 0) + bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility || instinct });
     if (!await commitAdaptationRoll()) return { cancelled: true };
     if (instinct) await defender.update({ "system.rules093State.fighter.mode": "" });
     const success = roll.total >= strike;

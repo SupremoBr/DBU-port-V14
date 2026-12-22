@@ -524,8 +524,8 @@ export const combatMathMethods = {
         targetingBonus, attackModifiers,
         weaponIssue: selection.issue,
         offHandLabel: ref.offHand || "Unarmed",
-        defense: system.defense ?? 0,
-        soak: system.soak ?? 0,
+        defense: system.aptitudes?.defenseValue ?? system.defense ?? 0,
+        soak: system.status?.soak ?? system.soak ?? 0,
         availableProfiles
       };
     });

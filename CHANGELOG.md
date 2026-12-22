@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.135] — Técnicas, fatores e defesa
+
+- Balanced Warrior aumenta os modificadores de Force e Magic quando os Scores coincidem, até o limite do Tier. O desconto de 1(T) nos ataques acumula com Technician em técnicas, respeitando o mínimo do perfil.
+- Em Talentos, Favored Technique permite escolher uma técnica e uma vantagem de até 10 TP. A carga e a vantagem ficam com o personagem. No ataque, Quick to Master permite escolher entre uma carga e uma vantagem temporária.
+- Technician concede a carga uma vez por rodada e permite ignorar desvantagens uma vez por encontro junto com essa carga. United Attack tem seu próprio uso para a técnica do aliado. A aplicação de ranks de vantagens em United Attack permanece manual.
+- Wind aplica Slashing e +2(T) de Wound. Quando o cliente que rola tem permissão, registra a defesa na declaração. Sem permissão, aplica a penalidade na esquiva. Attack Ref mostra Defense Value e Soak derivados.
+- Opções de Bestial e Monstrous Traits por traço, com novos campos para Part Beast, Bestial Build, Elemental Assault e outras escolhas. Os seletores registram escolhas mesmo nos casos que ainda exigem resolução manual.
+- Validação adicional de área, perfil, ranks, perícias e incompatibilidades de vantagens e desvantagens. As técnicas existentes são preservadas e mostram avisos para revisão.
+
 ## [1.0.12-rules093-alpha.134] — Traços, talentos e ataques
 
 - Quick to Master soma 5 TP por Skill Improvement adquirido. A progressão distingue os quatro ranks diferentes dos dois livres iniciais. Os talentos mostram os pré-requisitos do site e os números dos efeitos.

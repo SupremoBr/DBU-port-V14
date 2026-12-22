@@ -1,5 +1,5 @@
 import { racialEffectEnabled093 } from '../rules/runtime-v093.mjs';
-import { monsterOptions } from '../rules/character-options-v093.mjs';
+import { monsterOptions, talentActive } from '../rules/character-options-v093.mjs';
 import { rapidMovement093, supportBonus093 } from "../rules/priority-maneuvers-v093.mjs";
 import { normalizeCharacterImport } from "../rules/character-import-v093.mjs";
 import { prepareCharacterCreation093 } from "../rules/migration-v093.mjs";
@@ -339,6 +339,9 @@ export class DBUActor extends Actor {
     }
     system.skills = skillsObj;
     system._gravity = uses093(system) ? actorGravity(this, system) : null;
+    const monster = monsterOptions(system);
+    system._weatherEnvironment093 = monster.monsters?.includes("Weather Environment");
+    system._activeBestialTraits = monster.bestial || [];
     system._battleRegion = uses093(system) ? { ...actorRegionContext(this, system), ...currentRegionEffects(this) } : {};
 
     // Rebuild the demon's Steadfast total before racial and transformation effects.
@@ -346,7 +349,7 @@ export class DBUActor extends Actor {
 
     // ---- Attribute Modifiers (with transformations, auras, buffs) ----
     const racialBonuses = racialPassiveBonuses093(system, tier, baseTier);
-    const monster = monsterOptions(system);
+    if (monster.bestial?.some(t => t.id === "bestial_build")) racialBonuses.racialLife = (racialBonuses.racialLife || 0) + 2;
     if (monster.combat) racialBonuses[monster.combat] = (racialBonuses[monster.combat] || 0) + tier;
     const uniqueBonuses = uniqueCombatPassives093(this, system, tier);
     for (const key of ["impulsiveSave", "cognitiveSave", "wound"]) {
@@ -354,6 +357,13 @@ export class DBUActor extends Actor {
     }
     addChaosDieBonuses093(racialBonuses, this, tier, baseTier);
     this._calculateAttributeModifiers(system, tier);
+    if (talentActive(system, "r093_balanced_warrior")) {
+      const force = system.attributes.fo?.score;
+      if (force > 0 && force === system.attributes.ma?.score) {
+        const bonus = Math.max(0, Math.min(force, 8 + 3 * (tier - 1) - force));
+        for (const key of ["fo", "ma"]) racialBonuses[key] = (racialBonuses[key] || 0) + bonus;
+      }
+    }
     applyRacialAttribute093(system, tier, racialBonuses);
 
     // ---- One-Sided Fusion Attribute Bonuses ----

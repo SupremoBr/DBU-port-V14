@@ -93,6 +93,27 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     return [key, undefined];
   }));
 
+  await t.test('Balanced Warrior caps its bonus on equal scores, stacking with Technician once', () => {
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race:'earthling', level:1, rulesVersion:'0.9.3', racialTraits:['r093_mutation_technician'], talents:[]
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), {system, items:[]});
+    const stats = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return [system.attributes.fo.modifier,system.attributes.ma.modifier];
+    };
+    system.attributes.fo.racial = system.attributes.ma.racial = 5;
+    const original = stats();
+    assert.equal(system.aptitudes.energyChargeDiceCategory,1);
+    assert.equal(system.attributes.fo.score,6);
+    system.talents.push('r093_balanced_warrior');
+    assert.deepEqual(stats(),original.map(v=>v+2));
+    assert.deepEqual(stats(),original.map(v=>v+2));
+    system.attributes.fo.racial = 4;
+    assert.deepEqual(stats(),original);
+  });
+
   await t.test('Earthling and monster bonuses recalculate from current LP and do not accumulate', () => {
     const factor = 'r093_monster_custom_monstrosity';
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
