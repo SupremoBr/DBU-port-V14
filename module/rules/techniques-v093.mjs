@@ -57,7 +57,7 @@ export function modifierProfileIssue093(technique, name) {
   if (ultimateOnly.has(name) && !/ultimate|dramatic[ _-]*finisher/i.test(technique.type || technique.techType)) return name + ' exige Ultimate.';
   const energyOrMagic = ['Energy', 'Magic'].includes(technique.foundation);
   if (['Sky Assault', 'Splitting', 'Short Range', 'Hostile Chase'].includes(name) && !energyOrMagic) return name + ' exige Energy ou Magic.';
-  if (['Splitting', 'Short Range'].includes(name) && PROFILES_093[technique.profile]?.area) return name + ' exige um ataque sem área.';
+  if (['Splitting', 'Short Range', 'Widespread Assault'].includes(name) && PROFILES_093[technique.profile]?.area) return name + ' exige um ataque sem área.';
   if (name === 'Condition' && /^Elemental \((?:Fire|Ice|Water|Lightning|Poison)\)$/.test(technique.profile)) {
     return name + ' é incompatível com este subperfil Elemental.';
   }
@@ -189,8 +189,7 @@ export function mandatoryChargeReleaseUses093(actor, sourceKey) {
 export function concentratedStrikeCharge093(system, source, hasArea, targetCount, extraCharges = 0) {
   if (!source.key?.startsWith('tech_') || !hasArea || targetCount !== 1
     || !source.advantages?.some(row => row.name === 'Concentrated Strike')) return 0;
-  const profile = PROFILES_093[source.profile];
-  const cap = martialEnergyCharges(system, (profile?.chargeLimit || 7) + (profile?.freeChargesOutsideLimit || 0));
+  const cap = chargeLimit093(system, source.key, source.profile);
   return (Number(source.energyCharges) || 0) + extraCharges < cap ? 1 : 0;
 }
 
@@ -263,13 +262,19 @@ export function validateTechniqueUsage093(actor, technique, { excludeIndex = -1 
   }
   return { ok: true };
 }
+export function chargeLimit093(system, key, profileName, current = null) {
+  const technique = current || system.signatureTechniques?.find(t => 'tech_' + t.id === key);
+  const profile = PROFILES_093[technique?.profile || profileName];
+  const ultimate = /ultimate|dramatic[ _-]*finisher/i.test(technique?.type || technique?.techType);
+  return martialEnergyCharges(system, (profile?.chargeLimit || 7) + Number(ultimate) + (profile?.freeChargesOutsideLimit || 0));
+}
 export function signatureEnergyCharges093(technique, system) {
   technique = martialTechnique(technique, system);
   const profile = PROFILES_093[technique.profile];
   const ultimate = /ultimate|dramatic[ _-]*finisher/i.test(String(technique.type ?? technique.techType));
   const charges = Math.max(0, Number(technique.baseEnergyCharges) || 0) + Math.max(0, Number(technique.extraEnergyCharges) || 0)
     + (ultimate ? Number(system.thresholds?.crossedCount) || 0 : 0) + (profile?.freeCharges || 0) + (profile?.freeChargesOutsideLimit || 0);
-  return martialEnergyCharges(system, charges);
+  return Math.min(martialEnergyCharges(system, charges), chargeLimit093(system, 'tech_' + technique.id, technique.profile, technique));
 }
 export function maximumWager093(actor, technique, kiCost = 0) {
   const system = actor.system, max = Math.max(0, Number(system.status?.maxCapacity ?? system.capacity?.max) || 0);

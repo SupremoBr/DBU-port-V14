@@ -1,3 +1,5 @@
+import { effectiveCondition } from './attack-conditions-v093.mjs';
+import { burningSquare } from './elemental-fire-v093.mjs';
 import { uses093 } from './v093.mjs';
 import { gravityDamage, gravityEffects, gravitySource, sceneGravity } from './gravity-v093.mjs';
 import { registerGravity } from './gravity-foundry.mjs';
@@ -102,7 +104,8 @@ export async function applyRegionTurn(combat, combatant, phase, position) {
   if (!canProcess(combatant) || duplicateLinkedToken(combat, combatant) || !position?.round) return;
   const { actor, token } = combatant;
   const context = regionContext(token, actor.system, actor.items);
-  const aflame = context.environment === 'lava' || context.environment === 'magma';
+  const terrainFire = context.environment === 'lava' || context.environment === 'magma';
+  const aflame = await burningSquare(combat, token, phase) || terrainFire;
   const previous = actor.getFlag?.(scope, 'battleRegionTurn');
   const encounter = combatKey(combat);
   const key = `${encounter}:${position.round}:${position.turn}:${phase}`;
@@ -116,11 +119,12 @@ export async function applyRegionTurn(combat, combatant, phase, position) {
   const updates = {};
   const report = [];
   if (aflame) {
-    const existingBroken = actor.system.conditions?.find(condition => condition.id === 'broken' && condition.active)?.stacks || 0;
+    const condition = effectiveCondition(actor.system, 'broken');
+    const existingBroken = condition?.active ? condition.stacks || 1 : 0;
     const lp = (2 + Math.min(3, existingBroken + broken)) * (actor.system.baseTier || 1);
     updates['system.lifePoints.value'] = Math.max(0, actor.system.lifePoints.value - lp);
     report.push(`Aflame (${phase === 'start' ? 'início' : 'fim'} do turno) · LP: ${actor.system.lifePoints.value} → ${updates['system.lifePoints.value']}.`);
-    if (phase === 'end') {
+    if (terrainFire && phase === 'end') {
       broken = context.environment === 'magma' ? 2 : 1;
       report.push(`+${broken} Broken até o início do próximo turno.`);
     }
@@ -143,7 +147,7 @@ export async function applyRegionTurn(combat, combatant, phase, position) {
   }
   updates[`flags.${scope}.battleRegionTurn`] = { key, encounter, combatId: combat.id, broken };
   if (await actor.update(updates, { dbuGravityResolved: knockdown })) {
-    await announce(actor, token, ground || knockdown ? 'Gravidade' : environmentNames[context.environment],
+    await announce(actor, token, ground || knockdown ? 'Gravidade' : aflame && !terrainFire ? 'Aflame' : environmentNames[context.environment],
       report, ground || knockdown ? gravitySource : environmentSource);
   }
 }
@@ -276,7 +280,7 @@ export function applyBattleRegionCombat(combat, changes) {
   const previous = { ...combat.previous };
   const current = { round: combat.round, turn: combat.turn };
   const combatant = combat.combatant;
-  if (!Array.from(combat.combatants).some(entry => {
+  if (!combat.getFlag?.(scope, 'elementalFire')?.length && !Array.from(combat.combatants).some(entry => {
     const token = entry.token;
     return sceneGravity(token?.parent) || token?.parent?.regions?.some?.(regionRules) || entry.actor?.getFlag?.(scope, 'battleRegionTurn')
       || entry.actor?.getFlag?.(scope, 'battleRegionRound');
@@ -284,6 +288,7 @@ export function applyBattleRegionCombat(combat, changes) {
 
   const process = async () => {
     if (!current.round) {
+      if (combat.getFlag?.(scope, 'elementalFire')?.length) await combat.setFlag(scope, 'elementalFire', []);
       await combat.setFlag(scope, 'battleRegionEncounter', foundry.utils.randomID());
       return;
     }

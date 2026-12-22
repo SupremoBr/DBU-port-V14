@@ -265,20 +265,22 @@ export const combatResourcesMethods = {
    * KP and regain 1/4 max Capacity). Extra surges granted by other effects are
    * allowed after a confirm.
    */
-  async _onUseSurge(event) {
+  async _onUseSurge(event, { unrelenting = false } = {}) {
     event.preventDefault();
     const type = event.currentTarget.dataset.surgeType;
     const system = this.actor.system;
     const usageKey = "surge:maneuver";
     const used = system.combatTabState?.resourceUsage?.encounter?.[usageKey] || 0;
-    if (used > 0) {
+    if (unrelenting && (type !== "healing" || system.lifePoints.value > 0 || system.combatTabState?.resourceUsage?.encounter?.triggeredDefeated)) return;
+    if (!unrelenting && used > 0) {
       const ok = await Dialog.confirm({
         title: "Surge Maneuver",
         content: `<p>The Surge Maneuver has already been used this Encounter (1/Encounter). Use another Surge anyway (granted by a different effect, e.g. Namekian Biology, talents…)?</p>`
       });
       if (!ok) return;
     }
-    const updates = { [`system.combatTabState.resourceUsage.encounter.${usageKey}`]: used + 1 };
+    const updates = unrelenting ? { "system.combatTabState.resourceUsage.encounter.triggeredDefeated": 1 }
+      : { [`system.combatTabState.resourceUsage.encounter.${usageKey}`]: used + 1 };
     let card, roll;
 
     if (type === "healing") {
@@ -293,8 +295,8 @@ export const combatResourcesMethods = {
       card = `<div class="dbu-attack-roll">
         <div class="dbu-attack-title"><i class="fas fa-heart"></i> ${this.actor.name} — Healing Surge</div>
         <div class="dbu-attack-meta">
-          <span class="dbu-meta-chip">Surge Maneuver${used > 0 ? " (extra)" : " 1/Enc"}</span>
-          <span class="dbu-meta-chip">Instant</span>
+          <span class="dbu-meta-chip">${unrelenting ? "Unrelenting" : used > 0 ? "Surge Maneuver (extra)" : "Surge Maneuver 1/Enc"}</span>
+          <span class="dbu-meta-chip">${unrelenting ? "Out-of-Sequence" : "Instant"}</span>
         </div>
         <div class="dbu-roll-row">
           <span class="dbu-roll-label">Life</span>
@@ -316,8 +318,8 @@ export const combatResourcesMethods = {
       card = `<div class="dbu-attack-roll">
         <div class="dbu-attack-title"><i class="fas fa-bolt"></i> ${this.actor.name} — Power Surge</div>
         <div class="dbu-attack-meta">
-          <span class="dbu-meta-chip">Surge Maneuver${used > 0 ? " (extra)" : " 1/Enc"}</span>
-          <span class="dbu-meta-chip">Instant</span>
+          <span class="dbu-meta-chip">${unrelenting ? "Unrelenting" : used > 0 ? "Surge Maneuver (extra)" : "Surge Maneuver 1/Enc"}</span>
+          <span class="dbu-meta-chip">${unrelenting ? "Out-of-Sequence" : "Instant"}</span>
         </div>
         <div class="dbu-attack-buffs">KP ${kpBefore} → <b>${kpAfter}</b> / ${system.kiPool.max} · Capacity regained <b>${capSpentBefore - capSpentAfter}</b> (spent ${capSpentBefore} → ${capSpentAfter})</div>
       </div>`;

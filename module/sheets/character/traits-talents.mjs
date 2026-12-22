@@ -1,3 +1,6 @@
+import { roundKey } from "../../rules/racial-resources-v093.mjs";
+import { participantReference } from "../../automation/scripts/core/token-identity.js";
+import { monsterView } from '../../rules/character-options-v093.mjs';
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { effectiveRacialTraitIds093 } from "../../rules/majin-transformations-v093.mjs";
 import { hasVersatileDemonChoice093 } from "../../rules/racial-tracker-v093.mjs";
@@ -124,6 +127,7 @@ export const traitsTalentsMethods = {
   // -------------------------------------------------------
 
   _prepareRacialBonusData(context, system) {
+    if (uses093(system)) context.monster093 = monsterView(system);
     const race = system.race || "";
     context.isSaiyan = (race === "saiyan");
     context.isEarthling = (race === "earthling");
@@ -160,7 +164,15 @@ export const traitsTalentsMethods = {
 
     // ---- Earthling: Resolve, Experienced Fighter, Three-Eyes, Part Beast ----
     if (context.isEarthling) {
-      const eb = system.earthlingBonuses || { has: {} };
+      const ids = effectiveRacialTraitIds093(system);
+      const tier = system.tier || 1;
+      const count = system.thresholds?.crossedCount || 0;
+      const resolve = ids.includes("r093_earthlings_earthling_resolve") && system.effectTracking?.enabledPassives?.racial_primary_earthling_resolve_1 !== false;
+      const eb = uses093(system) ? {
+        has: { earthlingResolve: resolve, experiencedFighter: ids.includes("r093_earthlings_experienced_fighter") },
+        thresholdsBelow: count, earthlingResolveStrike: count * tier, earthlingResolveWound: count * tier,
+        efKiCost: 3 * tier, efStrikeBonus: 2 * tier, efWoundBonus: 3 * tier, efDodgeBonus: 2 * tier
+      } : system.earthlingBonuses || { has: {} };
       context.earthlingBonuses = eb;
       context.hasEarthlingBonuses = Object.values(eb.has || {}).some(v => v);
 
@@ -168,7 +180,12 @@ export const traitsTalentsMethods = {
       const ef = system.experiencedFighter || { mode: "none", usedThisRound: false };
       context.efMode = ef.mode;
       context.efUsedThisRound = ef.usedThisRound;
-      context.efCanActivate = eb.has?.experiencedFighter && !ef.usedThisRound;
+      if (uses093(system)) {
+        const state = system.rules093State?.fighter;
+        context.efMode = state?.mode || "none";
+        context.efUsedThisRound = !!state && state.round === roundKey(this.actor, game.combat);
+      }
+      context.efCanActivate = eb.has?.experiencedFighter && !context.efUsedThisRound;
     }
 
     // ---- Majin: Bouncy, Assimilation, Bouncy Physique, Super Regen, Mass-Shift, Transfig, Roomy ----
@@ -409,6 +426,17 @@ export const traitsTalentsMethods = {
     const system = this.actor.system;
     const ef = system.experiencedFighter || {};
 
+    if (uses093(system)) {
+      if (!system.racialTraits?.includes("r093_earthlings_experienced_fighter") || !["strike","dodge","wound"].includes(mode)) return;
+      const round = roundKey(this.actor, game.combat);
+      const cost = 3 * (system.tier || 1);
+      const targets = Array.from(game.user.targets || []);
+      if (targets.length !== 1 || !targets[0].actor || targets[0].actor === this.actor) return ui.notifications.warn("Marque um oponente.");
+      if (system.rules093State?.fighter?.round === round || system.kiPool.value < cost) return ui.notifications.warn("Experienced Fighter já usado ou Ki insuficiente.");
+      await this.actor.update({ "system.kiPool.value": system.kiPool.value - cost,
+        "system.rules093State.fighter": { mode, round, target: participantReference(targets[0].actor, targets[0]).key } });
+      return ui.notifications.info("Experienced Fighter · " + targets[0].name + " · −" + cost + " KP");
+    }
     // Prevent double activation in same round
     if (ef.usedThisRound) {
       ui.notifications.warn("Experienced Fighter: Already used this round!");

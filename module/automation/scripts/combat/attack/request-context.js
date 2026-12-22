@@ -8,6 +8,7 @@ import { getTerrainLiftState } from "../../maneuvers.js";
 export function requestContext(packet, actor, targets, selection) {
   const context = { skipAreaTemplate: true };
   if (!packet.mode) return context;
+  if (packet.mode === "multipleArms") return { ...context, attackMode: "multipleArms", basicOnly: true, effectiveType: "instant" };
   if (targets.length !== 1) return null;
   const target = targets[0];
   if (packet.mode === "throw") {

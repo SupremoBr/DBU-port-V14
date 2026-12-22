@@ -113,7 +113,7 @@ function dbuPatchOriginalRevealHtml(originalHtml, data) {
     const subEl = row.querySelector(".dbu-roll-sub");
 
     if (label === "strike") {
-      if (formulaEl) formulaEl.textContent = data.strikeDisplayFormula;
+      if (formulaEl) formulaEl.textContent = data.strikeDisplayFormula + (data.strikeTrigger ? " · Artful Strike" : "");
       if (subEl) {
         subEl.textContent = `Nat ${data.strikeNat}${data.targetingBonus ? ` · Targeting System +${data.targetingAdjustment ?? data.targetingBonus} natural` : ""} · CT ${data.strikeCT}+ · Botch ${data.strikeBotchThreshold === 0 ? "OFF" : `1-${data.strikeBotchThreshold}`}`;
       }
@@ -146,6 +146,8 @@ function dbuPatchOriginalRevealHtml(originalHtml, data) {
         subEl.textContent = `Nat ${data.woundNat} · CT ${data.woundCT}+${data.wager > 0 ? ` · Wager +${data.wager}` : ""} · Botch ${data.woundBotchThreshold === 0 ? "OFF" : `1-${data.woundBotchThreshold}`}`;
       }
       if (totalEl) totalEl.textContent = String(data.woundTotal);
+      if (formulaEl && data.woundTrigger) formulaEl.textContent += " · Bruising Wound";
+      if (formulaEl && data.kata) formulaEl.textContent += " + " + data.kata + " (Precision Kata)";
       main?.querySelector(".dbu-roll-breakdown")?.remove();
       main?.insertAdjacentHTML("beforeend", rollBreakdownHTML([data.woundRoll, data.woundCritRoll, data.woundBonus.roll], data.woundTotal));
 
@@ -154,7 +156,7 @@ function dbuPatchOriginalRevealHtml(originalHtml, data) {
         if (data.woundCritRoll) {
           main.insertAdjacentHTML(
             "beforeend",
-            ` <span class="dbu-crit">CRIT! +${dbuEsc(data.critFormula)}: ${data.woundCritRoll.total}</span>`
+            ` <span class="dbu-crit">CRIT! +${dbuEsc(data.woundCritFormula)}: ${data.woundCritRoll.total}</span>`
           );
         }
         if (data.woundBotch) {

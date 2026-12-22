@@ -131,13 +131,32 @@ export const buffTriggers = Object.freeze({
   impaired: 'Com Impaired',
 });
 
+// Only suppress an exact replacement tied to its granting entry. Independent
+// custom effects are not evidence of a duplicate, even with the same amount.
+function replacedPassive(system, id, buff) {
+  if (system.rulesVersion !== '0.9.3' || conditionalBuff(buff)) return false;
+  const stat = buffEffectKey(buff.effect);
+  const disabled = system.effectTracking?.enabledPassives || {};
+  const flat = value => Number(buff.flat) === value && !Number(buff.T) && !Number(buff.bT);
+  const perTier = Number(buff.T) === 1 && !Number(buff.bT) && !Number(buff.flat);
+  if (id === 'r093_earthlings_quick_to_master') return stat === 'tp per skill improvement' && flat(5)
+    && disabled.racial_primary_quick_to_master_1 !== false;
+  if (id === 'r093_monster_custom_monstrosity') return stat === system.racialOptionSelections?.[id]?.combat && perTier
+    && disabled.racial_factor_custom_monstrosity_2 !== false;
+  const foundation = system.talentSelections?.archetypeFocusFoundation?.toLowerCase();
+  if (!foundation || disabled.talent_r093_archetype_focus_1 === false) return false;
+  if (id === 'r093_archetype_focus') return stat === `wound (${foundation})` && perTier;
+  return id === 'r093_precision_kata' && stat === `strike ct (${foundation})` && flat(1)
+    && disabled.talent_r093_precision_kata_1 !== false && (system._martialTalents ?? system.talents)?.includes('r093_archetype_focus');
+}
+
 export function linkedCatalogBuffs(actor, system = actor.system) {
   const out = [];
   const saved = actor.getFlag?.(catalogBuffSystem, catalogBuffFlag);
   for (const [group, list] of Object.entries(catalogBuffGroups)) {
     const selected = list === 'talents' ? system._martialTalents ?? system.talents : effectiveRacialTraitIds093(system);
     for (const id of new Set(selected || [])) {
-      if (Array.isArray(saved?.[group]?.[id])) out.push(...saved[group][id]);
+      if (Array.isArray(saved?.[group]?.[id])) out.push(...saved[group][id].filter(buff => !replacedPassive(system, id, buff)));
     }
   }
   return out;

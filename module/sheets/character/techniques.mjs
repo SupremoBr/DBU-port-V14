@@ -1,7 +1,8 @@
+import { foundationModifiers } from '../../rules/character-options-v093.mjs';
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
-import { warriorOfTwoWorldsWound093 } from "../../rules/runtime-v093.mjs";
+import { racialEffectEnabled093, warriorOfTwoWorldsWound093 } from "../../rules/runtime-v093.mjs";
 import { isAdversary093 } from "../../rules/adversaries-v093.mjs";
 import { stateLevel } from "../../rules/states-v093.mjs";
 import { attackWeapon093, weaponRollModifiers093, wieldingStrikePenalty093 } from '../../helpers/weapon-state.mjs';
@@ -420,7 +421,7 @@ export const techniquesMethods = {
       ? (system.aptitudes?.unarmedStrike || 0) : 0) + (!tech.isWeapon ? (system.aptitudes?.unarmedAttackStrike || 0) : 0);
     // "Armed Strike" custom buff — weapon-based STs (mirror of unarmed)
     const armedStrikeBuff = tech.isWeapon ? (system.aptitudes?.armedStrike || 0) : 0;
-    let totalMod = haste + awareness + accurateBonus - inaccuratePenalty - ssPenStrike + strikeBuffTotal + foundationStrikeBuff + unarmedStrikeBuff + armedStrikeBuff;
+    let totalMod = foundationModifiers(system, tech, tier).strike + haste + awareness + accurateBonus - inaccuratePenalty - ssPenStrike + strikeBuffTotal + foundationStrikeBuff + unarmedStrikeBuff + armedStrikeBuff;
     const baseTier = system.baseTier || 1;
 
     // Sparking Combat Roll bonus now flows through strikeBuffTotal (derived buff)
@@ -471,7 +472,8 @@ export const techniquesMethods = {
 
     const weapon = uses093(system) && tech.isWeapon ? attackWeapon093(this.actor, tech).item : null;
     const highTech = weapon?.system.qualities?.some(quality => quality.qualityKey === "high_tech");
-    let damageAttr = getAttrTotal(highTech ? "sc" : tech.foundation === "Magic" ? "ma" : "fo");
+    const modifiers093 = foundationModifiers(system, tech, tier);
+    let damageAttr = getAttrTotal(highTech ? "sc" : tech.foundation === "Magic" && !modifiers093.force ? "ma" : "fo");
     // Crushing: "Reduce the bonus to your Wound Roll from your Force by 1/2" (attacking.txt)
     if (tech.profile === "Crushing" && !uses093(system)) damageAttr = Math.floor(damageAttr / 2);
     if (uses093(system) && (tech.disadvantages || []).some(row => row.name === "Low-Power Crush")) {
@@ -512,7 +514,8 @@ export const techniquesMethods = {
       ? (system.aptitudes?.allOutStartSigWound || 0) : 0;
     let totalMod = damageAttr + extraDamageAttr + powerShotBonus - lowPenPenalty + woundBuffTotal + foundationWoundBuff + unarmedWoundBuff + armedWoundBuff + allOutSigWound;
 
-    totalMod += warriorOfTwoWorldsWound093(system, tier);
+    totalMod += modifiers093.wound + warriorOfTwoWorldsWound093(system, tier);
+    if (uses093(system) && system.status?.capacityLeft === 0 && racialEffectEnabled093(system, "Last Resort")) totalMod += 2 * tier;
     if (uses093(system) && (tech.advantages || []).some(row => row.name === "Last Legs")) {
       totalMod += (system.thresholds?.penalties || 0) + (system.thresholds?.crossedCount || 0) * tier;
     }

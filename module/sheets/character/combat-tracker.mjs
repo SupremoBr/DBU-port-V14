@@ -1,3 +1,4 @@
+import { offenseStacks } from '../../rules/character-options-v093.mjs';
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { channeledChaosAttackEffects093 } from "../../rules/chaos-die-v093.mjs";
 import { homingRanks093 } from "../../automation/scripts/combat/homing.js";
@@ -372,14 +373,20 @@ export const combatTrackerMethods = {
     }
     const profile = uses093(this.actor.system) && PROFILES_093[sd.profile];
     const homing = uses093(this.actor.system) && homingRanks093(sd);
-    const targetModifiers = uses093(this.actor.system) && sd.advantages?.some(row =>
-      ["Concentrated Strike", "Minion Destroyer"].includes(row.name));
+    const targetModifiers = uses093(this.actor.system) && (
+      sd.advantages?.some(row => ["Concentrated Strike", "Minion Destroyer", "Widespread Assault"].includes(row.name)) ||
+      sd.disadvantages?.some(row => row.name === "Lead Up") || sd.profile === "Elemental (Fire)" ||
+      this.actor.system.talents?.some(id => ["r093_artful_strike", "r093_bruising_wound", "r093_archetype_focus", "r093_enhanced_fist"].includes(id)) ||
+      this.actor.system.racialTraits?.some(id => ["r093_earthlings_last_resort", "r093_earthlings_experienced_fighter"].includes(id)));
     if (!prepareOnly && (homing || targetModifiers || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
       const attackerToken = globalThis.canvas?.ready && tokenForActor(this.actor);
       if (attackerToken) {
         const { attack } = await import("../../automation/scripts/attack.js");
         return attack({ attackerToken, trackerAttack: { roundNum, actionIndex, source: action.source, kiWager: action.kiWager, charging: action.charging }, sourceKey: action.source });
       }
+    }
+    if (!prepareOnly && uses093(this.actor.system) && sd.disadvantages?.some(row => row.name === "Lead Up")) {
+      return ui.notifications.warn("Lead Up exige um token na cena para verificar o alvo.");
     }
     const journal = prepareOnly ? null : await privateRollJournal();
     const wager = Math.max(0, Number(action.kiWager) || 0);
@@ -389,10 +396,10 @@ export const combatTrackerMethods = {
     // the 3rd. Counter auto-increments here and resets on Next Round. ---
     const attackNum = (Number(cts.roundAttackCount) || 0) + 1;
     const dimBaseTier = this.actor.system.baseTier || 1;
-    const dimOffensePen = Math.max(0, attackNum - 3) * dimBaseTier;
+    const dimOffensePen = offenseStacks(this.actor.system, attackNum) * dimBaseTier;
     await this.actor.update({
       "system.combatTabState.roundAttackCount": attackNum,
-      "system.tracking.diminishingOffense": Math.max(0, attackNum - 3)
+      "system.tracking.diminishingOffense": offenseStacks(this.actor.system, attackNum)
     });
 
     // Compose Strike + Wound formulas. Wager adds flat to wound (already baked
@@ -470,7 +477,7 @@ export const combatTrackerMethods = {
 
     // Critical Result (Nat >= CT): +Extra Dice, 1d6 scaled by tier (core-rules.txt:107).
     // Botch (Nat 1): -2(bT) to the Dice Score (core-rules.txt:109).
-    const critFormula = this._critExtraFormula(sysTier);
+    const critFormula = this._critExtraFormula(sysTier, "strike");
     const botchPenalty = 2 * sysBaseTier;
 
     const profileRoll = uses093(this.actor.system) && strikeNat !== "?" ? profileRoll093(sd.profile, { strikeNatural: strikeNat, faces: strikeRoll.dice[0]?.faces || 10, targetingBonus: sd.targetingBonus || 0, strikeBotchThreshold: ragingBotch(this.actor.system), strikeCT, damageCat: sd.damageCat }) : null;
@@ -482,7 +489,7 @@ export const combatTrackerMethods = {
 
     let strikeCritRoll = null, woundCritRoll = null;
     if (strikeCrit) { strikeCritRoll = new Roll(critFormula); await strikeCritRoll.evaluate(); }
-    if (woundCrit) { woundCritRoll = new Roll(critFormula); await woundCritRoll.evaluate(); }
+    if (woundCrit) { woundCritRoll = new Roll(this._critExtraFormula(sysTier, "wound")); await woundCritRoll.evaluate(); }
 
     const pinpointBonus = profile?.doubleInsightOnStrikeCrit && strikeCrit ? pinpointInsight093(this.actor.system, false) : 0;
     const strikeTotal = strikeRoll.total + (profileRoll?.strikeAdjustment || 0) + pinpointBonus
@@ -491,14 +498,14 @@ export const combatTrackerMethods = {
       + (woundCritRoll?.total || 0) - (woundBotch ? botchPenalty : 0);
 
     const critTag = (critRoll) =>
-      `<span class="dbu-crit">CRIT! +${critFormula}: ${critRoll.total}</span>`;
+      `<span class="dbu-crit">CRIT! +${critRoll.formula || critFormula}: ${critRoll.total}</span>`;
     const botchTag = () =>
       `<span class="dbu-botch">BOTCH -${botchPenalty}</span>`;
     const strikeTag = strikeCritRoll ? ` ${critTag(strikeCritRoll)}` : (strikeBotch ? ` ${botchTag()}` : "");
     const woundTag = woundCritRoll ? ` ${critTag(woundCritRoll)}` : (woundBotch ? ` ${botchTag()}` : "");
 
     const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-    const kiCost = chaos.freeKi ? 0 : (sd.kiCost || 0) + (action.dbuCalledShot ? 2 * sysTier : 0);
+    const kiCost = chaos.freeKi ? 0 : (action.dbuLastResort ? 0 : (sd.kiCost || 0)) + (action.dbuCalledShot ? 2 * sysTier : 0);
 
     // ---- HIDDEN content: EVERYTHING except the attack name is masked —
     // profile/foundation, damage category, EC, cost, wager, buffs, CTs

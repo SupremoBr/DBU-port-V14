@@ -1,3 +1,4 @@
+import { finishAttackEffects, followUpCriticals } from "./attack/effects.js";
 import { authorizeImpact } from "./player-damage.js";
 import { playerHost, coordinatesCard } from "../core/combat-coordinator.js";
 import { defenseNeedsGM, resolveDefenseRequest, defenseProof } from "./gm-defense.js";
@@ -327,20 +328,28 @@ async function dbuGMRevealCombatResults(messageId) {
       const defender = resolveParticipant(key, attack);
       return defender ? [{ key, outcome: states[key]?.hiddenOutcome, rules093: uses093(defender.system) }] : [];
     }) : [];
+    const extraCrit = secret && attack.profileRules093 && (attack.homing || attack.combination) ? followUpCriticals(attack) : null;
     if (secret && attack.homing) {
       if (!secret.results.homingResolution) {
-        secret.results.homingResolution = await rollHoming(attack, outcomes);
+        secret.results.homingResolution = await rollHoming(attack, outcomes, extraCrit);
         await secret.page.update({ "text.content": encodeURIComponent(JSON.stringify({
           results: secret.results, reveal: secret.reveal
         })) });
       }
       const { homingTargets, homingRollData } = secret.results.homingResolution;
       attack.homingTargets = homingTargets;
+      if (Object.values(homingTargets).some(t => t.strike?.strikeCritical)) {
+        attack.extraStrikeCritical = true;
+        if (!attack.strikeCritical && extraCrit?.kata && !attack.combination) {
+          attack.baseWoundTotal += extraCrit.kata;
+          attack.woundTotal += extraCrit.kata;
+        }
+      }
       secret.reveal.homingRollData = homingRollData;
     }
     if (secret && attack.combination) {
       if (!secret.results.combinationResolution) {
-        secret.results.combinationResolution = await rollCombination(attack, outcomes);
+        secret.results.combinationResolution = await rollCombination(attack, outcomes, extraCrit);
         // Persist privately before publishing any outcomes so a retry reuses these dice.
         await secret.page.update({ "text.content": encodeURIComponent(JSON.stringify({
           results: secret.results, reveal: secret.reveal
@@ -353,6 +362,7 @@ async function dbuGMRevealCombatResults(messageId) {
       attack.urgentPending = false;
     }
 
+    await extraCrit?.commit();
     // Resolve mensagens e dano apenas agora, quando todos já escolheram.
     for (const actorId of progress.ids) {
       const state = states[actorId];
@@ -457,6 +467,8 @@ async function dbuGMRevealCombatResults(messageId) {
     });
 
     if (secret) await secret.page.delete();
+    try { await finishAttackEffects(attack, states, messageId); }
+    catch (error) { console.error("DBU | Efeitos após o ataque", error); ui.notifications.warn("Confira os efeitos de Archetype Focus e Multiple Arms."); }
     if (reveal) await dbuShowAttackDice(reveal);
     if (!unified) await dbuRevealNativeAttackMessage(attack);
 

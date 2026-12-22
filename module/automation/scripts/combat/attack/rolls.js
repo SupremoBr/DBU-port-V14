@@ -1,3 +1,4 @@
+import { offenseStacks, focused, nearCritical, talentActive } from '../../../../rules/character-options-v093.mjs';
 import { weatherBotchThreshold } from "../../../../rules/region-environment-v093.mjs";
 import { pinpointInsight093, profileRoll093 } from "../../../../rules/profiles-v093.mjs";
 import { uses093 } from "../../../../rules/v093.mjs";
@@ -38,7 +39,7 @@ function dbuNaturalFromRoll(roll) {
   return Number(roll?.dice?.[0]?.results?.[0]?.result ?? NaN);
 }
 
-async function dbuGetCustomCritRoll({ shouldCrit, originalCritData, sheet, tier }) {
+async function dbuGetCustomCritRoll({ shouldCrit, originalCritData, sheet, tier, kind }) {
   if (!shouldCrit) return null;
 
   if (originalCritData) {
@@ -48,7 +49,7 @@ async function dbuGetCustomCritRoll({ shouldCrit, originalCritData, sheet, tier 
 
   if (typeof sheet?._critExtraFormula !== "function") return null;
 
-  const formula = sheet._critExtraFormula(tier);
+  const formula = sheet._critExtraFormula(tier, kind);
   if (!formula) return null;
 
   const roll = new Roll(formula);
@@ -77,7 +78,7 @@ export async function resolveAttackRolls({ actor, sheet, choice, modifiers, bonu
 
   // O DBU acabou de incrementar roundAttackCount.
   const actualAttackNum = Number(actor.system.combatTabState?.roundAttackCount || expectedAttackNum);
-  const dimDefaultStacks = Math.max(0, actualAttackNum - 3);
+  const dimDefaultStacks = offenseStacks(actor.system, actualAttackNum);
   const dimDefaultPenalty = dimDefaultStacks * baseTier;
   const dimUsedStacks = Math.max(0, Number(selection.dimStacks) || 0);
   const dimUsedPenalty = dimUsedStacks * baseTier;
@@ -107,34 +108,43 @@ export async function resolveAttackRolls({ actor, sheet, choice, modifiers, bonu
   const strikeBotchThreshold = weatherBotchThreshold(actor.system, dbuClampInt(selection.strikeBotch, 0, 10));
   const woundBotchThreshold = weatherBotchThreshold(actor.system, dbuClampInt(selection.woundBotch, 0, 10));
 
-  const profileRoll = uses093(actor.system) ? profileRoll093(source.profile, {
+  let profileRoll = uses093(actor.system) ? profileRoll093(source.profile, {
     strikeNatural: strikeNat,
     faces: strikeRoll.dice[0]?.faces || 10,
     targetingBonus: source.targetingBonus || 0,
     strikeCT, strikeBotchThreshold, damageCat: chosenDamageCategory
   }) : null;
+  const round = choice.blueprintRound;
+  const strikeTrigger = nearCritical(actor.system, "strike", profileRoll?.natural ?? strikeNat, strikeCT, round);
+  const woundTrigger = !combination && nearCritical(actor.system, "wound", woundNat, woundCT, round);
+  if (strikeTrigger) profileRoll = profileRoll093(source.profile, {
+    strikeNatural: strikeNat, faces: strikeRoll.dice[0]?.faces || 10, targetingBonus: source.targetingBonus || 0,
+    strikeCT: strikeCT - 1, strikeBotchThreshold, damageCat: chosenDamageCategory
+  });
   if (profileRoll) chosenDamageCategory = profileRoll.damageCat;
   const strikeCrit = profileRoll ? profileRoll.critical : strikeNat >= strikeCT;
-  const woundCrit = !combination && woundNat >= woundCT;
+  const woundCrit = !combination && (woundTrigger || woundNat >= woundCT);
 
   const strikeBotch = profileRoll ? profileRoll.botch : strikeBotchThreshold > 0 && strikeNat <= strikeBotchThreshold;
   const woundBotch = !combination && woundBotchThreshold > 0 && woundNat <= woundBotchThreshold;
 
   const critFormula = typeof sheet._critExtraFormula === "function"
-    ? sheet._critExtraFormula(tier)
+    ? sheet._critExtraFormula(tier, "strike")
     : "";
 
+  const woundCritFormula = sheet._critExtraFormula?.(tier, "wound") || critFormula;
+  const kata = strikeCrit && focused(actor.system, source.foundation) && talentActive(actor.system, "r093_precision_kata", 2) ? 2 * tier : 0;
   const botchPenalty = 2 * baseTier;
 
   const strikeCritRoll = await dbuGetCustomCritRoll({
-    shouldCrit: strikeCrit,
+    kind: "strike", shouldCrit: strikeCrit,
     originalCritData: reveal.strikeCritRollData,
     sheet,
     tier
   });
 
   const woundCritRoll = await dbuGetCustomCritRoll({
-    shouldCrit: woundCrit,
+    kind: "wound", shouldCrit: woundCrit,
     originalCritData: reveal.woundCritRollData,
     sheet,
     tier
@@ -152,7 +162,8 @@ export async function resolveAttackRolls({ actor, sheet, choice, modifiers, bonu
   //
   // Wound não recebe Diminishing Offense.
 
-  const strikeBaseAdjusted =
+  const fighterBonus = modifiers.fighter === "strike" ? 2 * tier : 0;
+  const strikeBaseAdjusted = fighterBonus +
     Number(strikeRoll.total || 0)
     + preExistingDimPenalty
     + dimDefaultPenalty
@@ -172,13 +183,13 @@ export async function resolveAttackRolls({ actor, sheet, choice, modifiers, bonu
     - (strikeBotch ? botchPenalty : 0);
 
   const woundTotal =
-    woundBaseAdjusted
+    woundBaseAdjusted + (combination ? 0 : kata)
     + Number(woundCritRoll?.total || 0)
     - (woundBotch ? botchPenalty : 0);
 
   // Fórmula mostrada na carta original.
   const sourceStrikeBaseFormula = String(source.strikeFormula || strikeRoll.formula || "1d10");
-  let strikeDisplayFormula = sourceStrikeBaseFormula;
+  let strikeDisplayFormula = sourceStrikeBaseFormula + (fighterBonus ? " + " + fighterBonus + " (Experienced Fighter)" : "");
 
   // A source preparada pode ter a penalidade anterior já embutida. Para a fórmula
   // exibida, cancelamos essa parcela e aplicamos somente o Diminishing escolhido.
@@ -200,7 +211,7 @@ export async function resolveAttackRolls({ actor, sheet, choice, modifiers, bonu
     combination, strikeRoll, woundRoll, strikeNat, woundNat, actualAttackNum, dimDefaultStacks,
     dimDefaultPenalty, dimUsedStacks, dimUsedPenalty, strikeBonus, woundBonus, defaultStrikeCT,
     defaultWoundCT, strikeCT, woundCT, strikeBotchThreshold, woundBotchThreshold, profileRoll,
-    strikeCrit, woundCrit, strikeBotch, woundBotch, critFormula, botchPenalty, strikeCritRoll,
+    strikeCrit, woundCrit, strikeTrigger, woundTrigger, kata, woundCritFormula, strikeBotch, woundBotch, critFormula, botchPenalty, strikeCritRoll,
     woundCritRoll, isPinpoint, pinpointInsight, strikeTotal, woundTotal, strikeDisplayFormula,
     woundOriginalFormula, chosenDamageCategory
   };

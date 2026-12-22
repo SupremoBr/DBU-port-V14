@@ -1,4 +1,7 @@
+import { racialEffectEnabled093 } from '../rules/runtime-v093.mjs';
+import { monsterOptions } from '../rules/character-options-v093.mjs';
 import { rapidMovement093, supportBonus093 } from "../rules/priority-maneuvers-v093.mjs";
+import { normalizeCharacterImport } from "../rules/character-import-v093.mjs";
 import { prepareCharacterCreation093 } from "../rules/migration-v093.mjs";
 import { effectiveCondition } from "../rules/attack-conditions-v093.mjs";
 import { actorRegionContext, applyRegionCombatStats } from "../rules/region-environment-v093.mjs";
@@ -54,12 +57,30 @@ import { applyCyberneticTraitBonuses, getActiveCyberneticTraits, getCyberneticAt
 
 export class DBUActor extends Actor {
 
+  async importFromJSON(json, ...args) {
+    if (this.type !== "character") return super.importFromJSON(json, ...args);
+    const data = normalizeCharacterImport(JSON.parse(json));
+    if (data.system && (!data.type || data.type === this.type)) {
+      const plan = prepareCharacterCreation093(data);
+      if (plan) Object.assign(data, plan);
+    }
+    return super.importFromJSON(JSON.stringify(data), ...args);
+  }
+
   /** @override */
   async _preCreate(data, options, user) {
     const allowed = await super._preCreate(data, options, user);
     if (allowed === false || this.type !== "character") return allowed;
-    const changes = prepareCharacterCreation093(data);
+    const normalized = normalizeCharacterImport(structuredClone(data));
+    const changes = prepareCharacterCreation093(normalized);
     if (changes) this.updateSource(changes);
+    else if (normalized.system) {
+      const patch = {};
+      for (const key of ["racialTraits", "talents", "signatureTechniques"]) {
+        if (JSON.stringify(normalized.system[key]) !== JSON.stringify(data.system[key])) patch[key] = normalized.system[key];
+      }
+      if (Object.keys(patch).length) this.updateSource({ system: patch });
+    }
     return allowed;
   }
 
@@ -85,6 +106,9 @@ export class DBUActor extends Actor {
 
     const nextLP = changes.system?.lifePoints?.value ?? changes["system.lifePoints.value"];
     if (!Number.isFinite(nextLP) || nextLP === this.system.lifePoints.value) return allowed;
+    if (options.dbuHealthDamage && nextLP <= 0 && this.system.lifePoints.value > 0 && monsterOptions(this.system).unrelenting) {
+      options.dbuUnrelenting = true;
+    }
     const eventId = foundry.utils.randomID();
     const thresholds = healthThresholdChanges093(this.system, nextLP, options.dbuHealthDamage, eventId);
     for (const [key, fields] of Object.entries(thresholds)) {
@@ -322,6 +346,8 @@ export class DBUActor extends Actor {
 
     // ---- Attribute Modifiers (with transformations, auras, buffs) ----
     const racialBonuses = racialPassiveBonuses093(system, tier, baseTier);
+    const monster = monsterOptions(system);
+    if (monster.combat) racialBonuses[monster.combat] = (racialBonuses[monster.combat] || 0) + tier;
     const uniqueBonuses = uniqueCombatPassives093(this, system, tier);
     for (const key of ["impulsiveSave", "cognitiveSave", "wound"]) {
       if (uniqueBonuses[key]) racialBonuses[key] = (racialBonuses[key] || 0) + uniqueBonuses[key];
@@ -370,6 +396,10 @@ export class DBUActor extends Actor {
 
     // ---- Health Thresholds ----
     this._calculateThresholds(system, tier, baseTier);
+    if (monster.unrelenting) racialBonuses.soak = (racialBonuses.soak || 0) + system.thresholds.crossedCount * tier;
+    if (uses093(system) && racialEffectEnabled093(system, "Earthling Resolve")) {
+      for (const key of ["strike", "wound"]) racialBonuses[key] = (racialBonuses[key] || 0) + system.thresholds.crossedCount * tier;
+    }
 
     // ---- Combat Stats (size-dependent) ----
     const racialResources = uses093(system) && ["demon", "arcosian"].includes(system.race)
@@ -1318,6 +1348,10 @@ export class DBUActor extends Actor {
       + (!(system.transformations || []).some(row => row.active && /^(form|enhancement)/.test(row.transformationType || ''))
         ? talentPassiveBonus093(system, "normalStateSurgency", tier) : 0) + racialSurgency;
     if (uses093(system)) {
+      if (monsterOptions(system).unrelenting) {
+        const limits = system._minionThresholdsNA ? [4] : [2, 4, 10];
+        surgency += tier * limits.filter(n => system.lifePoints.value <= Math.floor(system.lifePoints.max / n)).length;
+      }
       if (this._isConditionActive(system, "drained")) surgency = Math.floor(surgency / 2);
       system.status.surgency = surgency;
     }

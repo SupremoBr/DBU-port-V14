@@ -8,7 +8,7 @@ export function checkAttackCosts(actor, choice, modifiers) {
   const { tier, selection, source } = choice;
   const { wager, draining } = modifiers;
   const chaos = channeledChaosAttackEffects093(actor, choice.combat);
-  const attackKiCost = chaos.freeKi ? 0 : Math.max(0, Number(source.kiCost || 0)) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
+  const attackKiCost = chaos.freeKi ? 0 : (selection.lastResort ? 0 : Math.max(0, Number(source.kiCost || 0))) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
     + (uses093(actor.system) && effectiveCondition(actor.system, "drained")?.active ? 2 * tier : 0);
   const attackTotalCost = attackKiCost + Math.max(0, wager);
   if (uses093(actor.system)) {

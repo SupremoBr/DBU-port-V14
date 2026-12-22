@@ -1,3 +1,4 @@
+import { focused, talentActive, foundationModifiers } from '../../rules/character-options-v093.mjs';
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { hasImpediment093, superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
@@ -41,9 +42,10 @@ export const combatMathMethods = {
    * by 1 per aspect level while in the Mindful State (criticalExtraDiceCatBonus,
    * already gated to Mindful-State-only in actor.mjs).
    */
-  _critExtraFormula(tier) {
+  _critExtraFormula(tier, kind = null) {
+    const talent = kind === "strike" ? "r093_artful_strike" : kind === "wound" ? "r093_bruising_wound" : null;
     const mindfulBonus = this.actor?.system?.aptitudes?.criticalExtraDiceCatBonus || 0;
-    return this._diceCategoryFormula(Math.max(1, Number(tier) || 1) + mindfulBonus);
+    return this._diceCategoryFormula(Math.max(1, Number(tier) || 1) + mindfulBonus + Number(!!talent && talentActive(this.actor?.system, talent)));
   },
 
   /**
@@ -91,9 +93,7 @@ export const combatMathMethods = {
    * - CT buffs (actor.mjs aptitudes): strikeCTBonus, woundCTBonus + per-foundation,
    *   dodgeCTBonus, and bestial Return to Heritage (dodge -1)
    * - Rules clamp: CT can never go below 7 (core-rules.txt:105).
-   * NOTE: the legacy "Cutting → Wound CT 5" override was removed — the Cutting
-   * profile only sets base Damage Category to Lethal and modifies the Strike
-   * (attacking.txt:181); it never touches the Critical Target.
+   * Cutting in 0.9.3 sets Wound CT to 5, bypassing the usual floor.
    */
   _calcCombatCTs(system, { isWeapon = false, foundation = "", profile = "", isSignature = false } = {}) {
     const talents = system.talents || [];
@@ -133,6 +133,7 @@ export const combatMathMethods = {
       strikeCT -= system.dicePools?.signature?.ctStrike || 0;
       woundCT -= system.dicePools?.signature?.ctWound || 0;
     }
+    if (focused(system, foundation) && talentActive(system, "r093_precision_kata")) strikeCT--;
     strikeCT = clamp(strikeCT);
     woundCT = uses093(system) && profile === "Cutting" ? 5 : clamp(woundCT);
     dodgeCT = clamp(dodgeCT);
@@ -396,7 +397,8 @@ export const combatMathMethods = {
           unarmedWoundBuff += (targetRange >= 8 ? 3 : 1) * tier;
         }
       }
-      const strikeMod = haste + awareness - strikePenShaken - strikePenLR - eqPenalty - ssPenStrike + strikeBuffTotal + stateAllMod + foundationStrikeBuff + weaponStrikeMod + unarmedStrikeBuff + armedStrikeBuff;
+      const modifiers093 = foundationModifiers(system, ref, tier);
+      const strikeMod = modifiers093.strike + haste + awareness - strikePenShaken - strikePenLR - eqPenalty - ssPenStrike + strikeBuffTotal + stateAllMod + foundationStrikeBuff + weaponStrikeMod + unarmedStrikeBuff + armedStrikeBuff;
       const grantedAccurate = revised ? grantedAdvantageRanks093(ref, "Accurate") * tier : 0;
       const grantedLongShot = revised && targetRange >= 9 ? grantedAdvantageRanks093(ref, "Long Shot") * tier : 0;
       const strikeFormula = this._buildFormula(strikeTopDice, strikeGreaterDice, strikeMod + grantedAccurate + grantedLongShot, stateStrikeExtra + this._extraDicePool(system, "strike"));
@@ -404,7 +406,7 @@ export const combatMathMethods = {
       // --- WOUND ---
       const isMagic = ref.foundation === "Magic";
       const highTech = revised && qualities.some(q => q.qualityKey === "high_tech");
-      let damageAttr = highTech ? (system.attributes?.sc?.totalScore || 0) : isMagic ? ma : fo;
+      let damageAttr = highTech ? (system.attributes?.sc?.totalScore || 0) : isMagic && !modifiers093.force ? ma : fo;
       // Crushing: "Reduce the bonus to your Wound Roll from your Force by 1/2" (attacking.txt)
       if (ref.profile === "Crushing" && !uses093(system)) damageAttr = Math.floor(damageAttr / 2);
       const isPowered = ref.profile === "Powered";
@@ -417,7 +419,7 @@ export const combatMathMethods = {
         Energy: system.aptitudes?.woundEnergy,
         Magic: system.aptitudes?.woundMagic
       }[ref.foundation]) || 0;
-      const woundMod = damageAttr + extraDmgAttr + wager + woundPSBonus + auraWoundBonus + stateWoundMod + stateAllMod + woundBuffTotal + foundationWoundBuff + weaponWoundMod + unarmedWoundBuff + armedWoundBuff - lrEyesightPen;
+      const woundMod = modifiers093.wound + damageAttr + extraDmgAttr + wager + woundPSBonus + auraWoundBonus + stateWoundMod + stateAllMod + woundBuffTotal + foundationWoundBuff + weaponWoundMod + unarmedWoundBuff + armedWoundBuff - lrEyesightPen;
       // Attack Refs are Basic Attacking Maneuvers (not Signature Techniques),
       // so per attacking.txt:31 each Energy Charge adds 1d6(T) to the Wound Roll
       // (Sig Techs use d8 — handled separately in _calcTechWound).

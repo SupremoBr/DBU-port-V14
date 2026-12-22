@@ -1,3 +1,4 @@
+import { ignite } from '../../../rules/elemental-fire-v093.mjs';
 import { attackConditionNames, attackConditionSelection, attackConditionUpdate, attackFollowUps, conditionTurnExpiry, effectiveCondition, expireAttackConditions } from '../../../rules/attack-conditions-v093.mjs';
 import { crossedHealthThresholds093 } from '../../../rules/health-thresholds-v093.mjs';
 import { hasImpediment093, superiorDiceAvailable } from '../../../rules/region-environment-v093.mjs';
@@ -67,6 +68,11 @@ export async function recordAttackFollowUp(defender, context, damage = 0) {
   const { attack, before, alreadyConditioned } = context;
   const nextLP = defender.system.lifePoints.value;
   const crossed = damage > 0 && crossedHealthThresholds093(before, nextLP).length > 0;
+  if (damage > 0 && attack.profile === "Elemental (Fire)" && !attack.areaAttack?.origin && !attack.areaAttack?.cataclysmic) {
+    const ref = attack.targetRefs?.find(row => row.key === context.targetKey) ?? attack.targetRefs?.find(row => row.actorId === defender.id);
+    const target = ref && resolveSceneToken(ref.sceneId, ref.tokenId);
+    await ignite(attack, target?.document || target);
+  }
   const effects = attackFollowUps(attack, { hit: true, damaged: damage > 0, crossed, alreadyConditioned });
   if (!effects.length) return;
   const attackerRef = attack.attackerRef || participantReference(resolveParticipant(attack.attackerId));

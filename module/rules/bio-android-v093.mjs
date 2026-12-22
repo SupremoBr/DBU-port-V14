@@ -164,13 +164,13 @@ export function bioAndroidFormIssue093(system, transformation) {
   return '';
 }
 
-const monstrousNames = [
+export const monstrousNames = [
   'Adaptive Toughness', 'Bloodlust', 'Brood Parent', 'Dissipating Dodge', 'Elemental Assault',
   'Extension Attack', 'Feast', 'Innate Weaponry', 'Light Consumption', 'Petrification Plating',
   'Ravaging Charger', 'Shedding Transformation', 'Slimy Consistency', 'Spectral Monster',
   'Super Elastic Body', 'Terrifying Visage', 'Unique Monstrosity', 'Unrelenting', 'Weather Environment'
 ];
-const bestialTraits = BESTIAL_TRAITS_CATALOG.filter(trait => trait.id !== 'bestial_feast');
+export const bestialTraits = BESTIAL_TRAITS_CATALOG.filter(trait => trait.id !== 'bestial_feast');
 const uncannyPath = `system.racialOptionSelections.${uncanny}.2`;
 
 export function uncannyTraitsView093(system) {

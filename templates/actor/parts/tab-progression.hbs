@@ -166,10 +166,11 @@
           {{#each skillSlots}}
             {{#if active}}
             <td class="col-skill">
+              {{#if normal}}<small>Distinto</small>{{/if}}{{#if extra}}<small class="dbu-rank-extra">Extra · livre</small>{{/if}}
               <select name="{{fieldName}}" class="skill-rank-input">
                 <option value="">—</option>
                 {{#each ../../availableSkills}}
-                <option value="{{this}}" {{#if (eq this ../value)}}selected{{/if}}>{{this}}</option>
+                <option value="{{this}}" {{#if (eq this ../value)}}selected{{else}}{{#if (includes ../others this)}}disabled{{/if}}{{/if}}>{{this}}</option>
                 {{/each}}
               </select>
             </td>
@@ -227,6 +228,7 @@
           <td class="col-tp">
             <input type="number" name="system.progressionRows.{{formIndex}}.tp"
               {{#if ../rules093}}value="{{storedTP}}" placeholder="{{tp}}"{{else}}value="{{tp}}"{{/if}} />
+            {{#if quickBonus}}<small class="dbu-rank-extra" title="Quick to Master · incluído no total">+{{quickBonus}} TP</small>{{/if}}
           </td>
           {{else}}
           <td class="col-tp dim">—</td>
@@ -236,10 +238,11 @@
           {{#each skillSlots}}
             {{#if active}}
             <td class="col-skill">
+              {{#if normal}}<small>Distinto</small>{{/if}}{{#if extra}}<small class="dbu-rank-extra">Extra · livre</small>{{/if}}
               <select name="{{fieldName}}" class="skill-rank-input">
                 <option value="">—</option>
                 {{#each ../../availableSkills}}
-                <option value="{{this}}" {{#if (eq this ../value)}}selected{{/if}}>{{this}}</option>
+                <option value="{{this}}" {{#if (eq this ../value)}}selected{{else}}{{#if (includes ../others this)}}disabled{{/if}}{{/if}}>{{this}}</option>
                 {{/each}}
               </select>
             </td>

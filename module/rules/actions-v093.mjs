@@ -1,3 +1,4 @@
+import { monsterOptions } from './character-options-v093.mjs';
 import { effectiveCondition } from "./attack-conditions-v093.mjs";
 import { adversaryRound093 } from './adversaries-v093.mjs';
 import { actionPools, canConvertAction } from './v093.mjs';
@@ -31,11 +32,12 @@ export function roundPools093(actor, { excludeIndex = -1, standardBonus = 0, cou
   // Native and integrated defenses share roundCounterCount. It is the SAME
   // payment represented by a defend row, so never add the two counters.
   counterSpent = Math.max(counterSpent, num(actor.system?.combatTabState?.roundCounterCount));
+  counterSpent += 2 * actions.filter((row, index) => row.dbuArmsAttack && index !== excludeIndex).length;
   const army = adversaryRound093(actor);
   const grant = army?.actions || 0;
   const follower = !!actor.system.minion?.enabled && !grant;
   const pools = actionPools({ standardSpent, counterSpent, converted: state.converted, counterBase: grant || follower ? 0 : 1,
-    standardBonus: standardBonus + num(state.standardBonus) - Number(follower && !pinned), counterBonus: counterBonus + num(state.counterBonus),
+    standardBonus: standardBonus + num(state.standardBonus) - Number(follower && !pinned), counterBonus: counterBonus + num(state.counterBonus) + Number(!!monsterOptions(actor.system).multipleArms),
     bonusMomentum: state.bonusMomentum, reducedMomentum: state.reducedMomentum, slowed: slowed?.active ? slowed.stacks || 1 : 0, pinned });
   if (grant) {
     const instantSpent = actor.system.rules093State?.adversaryInstant?.key === army.key

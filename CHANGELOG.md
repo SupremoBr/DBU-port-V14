@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.134] — Traços, talentos e ataques
+
+- Quick to Master soma 5 TP por Skill Improvement adquirido. A progressão distingue os quatro ranks diferentes dos dois livres iniciais. Os talentos mostram os pré-requisitos do site e os números dos efeitos.
+- Na aba de traços, Custom Monstrosity permite escolher Strike, Dodge, Wound ou Soak e selecionar um Bestial Trait e um Monstrous Trait. Extra Limbs ativa Multiple Arms. Unrelenting concede Steadfast, Soak e Surgency e oferece Healing Surge ao chegar a 0 LP por dano.
+- Earthling Resolve aplica Strike e Wound por limiar. Last Resort aplica Wound com Capacity zerada e oferece isenção de KP abaixo de Injured. Experienced Fighter usa 3(T) KP e o oponente marcado para os modos de ataque e defesa.
+- Archetype Focus, Precision Kata, Artful Strike, Bruising Wound e Enhanced Fist entram no fluxo de ataque. A recuperação de Ki por Archetype Focus ocorre uma vez na revelação mesmo com dois críticos.
+- Favored Element concede os bônus de Strike e Wound e permite marcar Force na aba de traços. Widespread Assault e Lead Up recebem seletores na técnica. Lead Up consulta a ação anterior e seu card de ataque revelado. A janela Energy Charge considera a carga adicional de Ultimate.
+- Elemental (Fire) mantém Broken por limiar e registra Aflame em combate com GM. O efeito usa a área posicionada ou as casas das vítimas que sofreram dano quando não há geometria disponível. A área é calculada em grade quadrada e expira no início do próximo turno do atacante.
+- Importar ficha JSON aceita nomes, IDs e objetos de catálogo e preserva os ranks gratuitos dos modificadores. Os buffs vinculados equivalentes de Quick to Master, Custom Monstrosity, Archetype Focus e Precision Kata são filtrados no cálculo. Confira os buffs manuais independentes na ficha.
+
+### Limites da automação
+
+- Resolva na mesa os gatilhos opcionais de Earthling Resolve, a duplicação por Power de Last Resort e o Combat Recovery de Experienced Fighter. Os modos ofensivos de Experienced Fighter se aplicam a ataques de alvo único.
+- Use o HUD com token e mestre conectado para a resolução completa. Sem permissão sobre o defensor, o atacante não grava o acúmulo extra de Diminishing Defense de Multiple Arms. Em golpes de área o sistema usa o primeiro alvo atingido para esse efeito de uma vez por rodada.
+- Os seletores de Custom Monstrosity registram as escolhas. Os demais efeitos dos traços escolhidos dependem de suas próprias automações. A importação de uma ficha com referências ambíguas exige IDs do catálogo.
+
 ## [1.0.12-rules093-alpha.133] — Selo do mestre no chat
 
 - A confirmação local acompanha a revelação do ataque e a resolução da defesa, inclusive quando o mestre usa a ficha de um jogador e o Foundry normaliza o HTML do card.

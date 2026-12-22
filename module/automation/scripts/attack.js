@@ -1,3 +1,4 @@
+import { armsAttackAvailable } from "./combat/attack/effects.js";
 import { primary, registerHudAttacks, requestHudAttack } from "./combat/attack/gm-request.js";
 import { applyDimensionBladeWear093 } from "../../helpers/weapon-state.mjs";
 import { validateActionUse } from "./action-economy.js";
@@ -79,6 +80,11 @@ export function registerAttackRequests() {
 }
 
 async function executeAttack(actor, attackerToken, sheet, context, choice, targets, requestId) {
+  if (context.attackMode === "multipleArms" && (!armsAttackAvailable(actor) || !choice.source.key?.startsWith("ref_") ||
+      choice.selection.calledShot || choice.selection.drainingAttack || choice.chargeReleaseActive)) {
+    return ui.notifications.warn("Multiple Arms exige Basic Attack, 2 Counter Actions e um uso disponível nesta rodada.");
+  }
+  choice.trackerAttack = context.trackerAttack;
   const modifiers = resolveAttackModifiers(actor, choice, targets);
   if (!modifiers?.chosenDamageCategory) return modifiers;
   const costs = checkAttackCosts(actor, choice, modifiers);
@@ -112,6 +118,14 @@ async function executeAttack(actor, attackerToken, sheet, context, choice, targe
   const published = await publishAttack(actor, choice, modifiers, tracker, card, rolls.strikeRoll);
   if (published !== true) return published;
 
+  const uses = { strike: rolls.strikeTrigger, wound: rolls.woundTrigger,
+    enhanced: choice.selection.enhanced, combination: choice.selection.combination };
+  const spent = Object.entries(uses).filter(([, used]) => used);
+  const usesUpdate = Object.fromEntries(spent.map(([key]) =>
+    [`system.rules093State.attackUses.${key}`, choice.blueprintRound]));
+  if (modifiers.fighter) usesUpdate["system.rules093State.fighter.mode"] = "";
+  if (choice.selection.lastResort) usesUpdate["system.combatTabState.resourceUsage.encounter.lastResort"] = 1;
+  if (Object.keys(usesUpdate).length) await actor.update(usesUpdate);
   await applyDimensionBladeWear093(actor, reveal.weaponId);
   if (!requestId) await dbuRunVisual(actor, attackerToken, targets.targetTokens, choice.source, attackData, choice.selected.visual);
   attackData.messageId = messageId;

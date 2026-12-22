@@ -148,7 +148,7 @@
           {{#each racialTrackerTraits}}
           <div class="rt-racial-trait">
             {{#if source}}<a href="{{source}}" target="_blank" rel="noopener noreferrer">{{name}}</a>{{else}}<strong>{{name}}</strong>{{/if}}
-            {{#each effects}}<p><b>{{#if name}}{{name}}{{else}}Lv.{{level}}{{/if}}</b> · {{#if summary}}{{summary}}{{else}}{{text}}{{/if}}</p>{{/each}}
+            {{#each effects}}<p><b>{{#if name}}{{name}}{{else}}Efeito {{level}}{{/if}}</b> · {{#if summary}}{{summary}}{{else}}{{text}}{{/if}}</p>{{/each}}
           </div>
           {{else}}
           <p>Nenhum traço acionável da raça.</p>

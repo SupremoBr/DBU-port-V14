@@ -76,6 +76,9 @@ export const progressionSkillsMethods = {
       // Build skill slots array (6 columns, some active, some dim)
       const skillSlots = [0, 1, 2, 3, 4, 5].map(i => ({
         active: showSkills && i < maxSkillSlots,
+        normal: currentRules && perk === "skill_improvement" && maxSkillSlots === 6 && i < 4,
+        extra: currentRules && perk === "skill_improvement" && i >= 4,
+        others: currentRules && perk === "skill_improvement" && i < 4 ? [0,1,2,3].filter(n => n !== i).map(n => row["skill"+n]).filter(Boolean) : [],
         value: row[`skill${i}`] || "",
         fieldName: `system.progressionRows.${idx}.skill${i}`
       }));
@@ -102,7 +105,8 @@ export const progressionSkillsMethods = {
           martialPerkLabel: perk === "martial_rank" ? "Skill Rank" : CONFIG.DBU?.perkTypes?.find(type => type.id === perk)?.name
         } : row.id < 0 ? { martialHidden: true } : {}),
         tp: currentRules ? currentRules.tpRows[idx].tp : displayTP,
-        ...(currentRules ? { storedTP: currentRules.tpRows[idx].savedTP } : {}),
+        ...(currentRules ? { storedTP: currentRules.tpRows[idx].savedTP,
+          quickBonus: isSkillImprovement && progressionRowIsEarned(system, row) ? currentRules.quickBonus : 0 } : {}),
         showAttrs: perk === "attribute_addition" || perk === "starting_stats",
         showTalent: perk === "talent_addition" || perk === "character_perk",
         showTP: perk === "skill_improvement",
@@ -185,7 +189,7 @@ export const progressionSkillsMethods = {
       tp: 25,
       skills: []
     };
-    for (const row of martial ? earnedRows : rows.filter(row => !(row.id < 0))) {
+    for (const row of currentRules ? earnedRows : rows.filter(row => !(row.id < 0))) {
       if (validMartialAttributes(system, row)) {
         for (const key of ["ag", "fo", "te", "sc", "in", "ma", "pe"]) {
           summary[key] += Number(row[key]) || 0;

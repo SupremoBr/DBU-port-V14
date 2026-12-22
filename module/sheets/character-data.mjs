@@ -137,9 +137,8 @@ export function prepareCharacterTalents(system) {
     const talentData = getCatalogById(catalog).get(id);
     if (!talentData) continue;
     const talent = foundry.utils.deepClone(talentData);
-    // Archetype Focus: Foundation selector on the card (−1 CT Strike/Wound
-    // with the chosen Foundation, consumed by _calcCombatCTs)
-    if (talent.id === "archetype_focus") {
+    if (talent.id === "r093_elementalist") talent.elements = ELEMENTAL_PROFILES_093;
+    if (talent.id === "archetype_focus" || talent.id === "r093_archetype_focus") {
       const chosen = system.talentSelections?.archetypeFocusFoundation || "";
       talent.isArchetypeFocus = true;
       talent.archetypeFoundationOptions = ["Physical", "Energy", "Magic"].map(f => ({

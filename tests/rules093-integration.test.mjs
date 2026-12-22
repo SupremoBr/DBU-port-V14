@@ -121,7 +121,7 @@ test('transformation details show current summaries and named options for previo
   const { data, options } = DialogStub.lastRendered;
   assert.ok(options.classes.includes('tf-traits-window'));
   assert.match(data.title, /Super Saiyan 1/);
-  assert.match(data.content, /S-Cells.*Lv\.1.*4\+ stacks de Battle Born.*Lv\.2.*Power Up/s);
+  assert.match(data.content, /S-Cells.*Efeito 1.*4\+ stacks de Battle Born.*Efeito 2.*Power Up/s);
   assert.match(data.content, /Super Surger.*Super Speed.*Super Sturdy.*Super Specialist/s);
   assert.match(data.content, /Golden Power.*Duel Clashes.*Ki Surge/s);
   assert.match(data.content, /Regra completa no site/);
@@ -1369,7 +1369,7 @@ test('Super Majin has its own secondary trait choice for the life of the Awakeni
   });
   const sheet = new DBUCharacterSheet(actor);
   sheet._onViewTransformationTraits({ preventDefault() {}, currentTarget: { dataset: { transIndex: '0' } } });
-  assert.match(DialogStub.lastRendered.data.content, /Majin Mania Lv.5 · Traço secundário/);
+  assert.match(DialogStub.lastRendered.data.content, /Majin Mania Efeito 5 · Traço secundário/);
   assert.equal(await saveMajinTransformationTrait093(actor, awakening, trait), true);
   assert.equal(actor.system.transformations[0].grantedMajinTraitId, trait);
   assert.equal(actor.system.transformations[1].pureFormTraitId, undefined);

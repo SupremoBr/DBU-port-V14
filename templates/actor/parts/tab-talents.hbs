@@ -65,15 +65,21 @@
           <div class="talent-effects-list">
             {{#each effects}}
             <div class="talent-effect {{activationType}}" data-dbu-share-text>
-              <span class="effect-level">Lv.{{level}}</span>
+              <span class="effect-level">Efeito {{level}}</span>
               <span class="effect-keyword {{activationType}}">[{{keyword}}]</span>
               <span class="effect-text">{{#if summary}}{{summary}}{{else}}{{{text}}}{{/if}}</span>
             </div>
             {{/each}}
           </div>
+          {{#if elements}}
+          <label>Favored Element<select name="system.talentSelections.elementalist">
+            <option value="">Selecione</option>
+            {{#each elements}}<option value="{{this}}" {{#if (eq this @root.system.talentSelections.elementalist)}}selected{{/if}}>{{this}}</option>{{/each}}
+          </select></label>
+          {{/if}}
           {{#if isArchetypeFocus}}
           <div class="pb-bestial-section">
-            <div class="option-limit">Archetype Focus — chosen Foundation (−1 CT Strike/Wound)</div>
+            <div class="option-limit">Archetype Focus · Foundation {{#if @root.rules093}}(+1(T) Wound){{else}}(−1 CT Strike/Wound){{/if}}</div>
             <div class="bestial-option-row">
               <select class="af-foundation-select">
                 <option value="">-- Choose Foundation --</option>

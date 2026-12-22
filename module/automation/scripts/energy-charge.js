@@ -1,7 +1,7 @@
 import { cancelCounter } from "./standard-actions/priority.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { limitedMartialPower, martialEnergyCharges } from "../../rules/path-to-power-v093.mjs";
-import { mandatoryChargeRanks093 } from "../../rules/techniques-v093.mjs";
+import { chargeLimit093, mandatoryChargeRanks093 } from "../../rules/techniques-v093.mjs";
 import { energyChargeDie } from "../../helpers/custom-buffs.mjs";
 import { unsetAutomationFlag } from "../migration.mjs";
 import { renderActionWindow, ACTION_WINDOW_DIALOG_OPTIONS } from "./ui/action-windows.js";
@@ -69,7 +69,7 @@ export async function energyCharge(context = {}) {
 const DBU_CHARGE_VERSION = "1.3";
 const DBU_CHARGE_FLAG_SCOPE = "world";
 const DBU_CHARGE_FLAG_KEY = "dbuEnergyChargeState";
-const DBU_MAX_ENERGY_CHARGES = 7;
+
 
 // Tenta nesta ordem. Se o seu macro tiver outro nome, adicione aqui.
 const DBU_ATTACK_MACRO_NAMES = [
@@ -596,7 +596,7 @@ function dbuChargeWindow(actor, {
   const capacityLeft = Math.max(0, maxCapacity - capacitySpent);
   const total = baseCharges + gatheredCharges;
   const martial = limitedMartialPower(actor.system);
-  const limit = martialEnergyCharges(actor.system, DBU_MAX_ENERGY_CHARGES);
+  const limit = chargeLimit093(actor.system, sourceKey);
   const formula = sourceKey ? dbuGetProjectedChargeFormula(actor, sourceKey, martialEnergyCharges(actor.system, total + 1)) : "Selecione o ataque";
   return renderActionWindow({
     actorName:actor.name, actionName:"ENERGY CHARGE", icon:"fas fa-bolt",
@@ -649,7 +649,7 @@ function dbuBindChargeWindowPreview(html, actor, { sources = null, activeState =
     const left = Math.max(0, Number(actor.system.status?.maxCapacity || 0)-Number(actor.system.status?.capacitySpent || 0));
     const required = Number(current?.mandatory?.requiredUses ?? activeState?.requiredUses ?? 0);
     const uses = Number(activeState?.maneuverUses ?? 0)+count;
-    const limit = martialEnergyCharges(actor.system, DBU_MAX_ENERGY_CHARGES);
+    const limit = chargeLimit093(actor.system, sourceKey);
     const formula = sourceKey ? dbuGetProjectedChargeFormula(actor, sourceKey, martialEnergyCharges(actor.system, total)) : "Selecione o ataque";
     html.find("[data-dbua-charge-preview-ec]").text(total+"/"+limit + (total>limit?" · acima do limite":""));
     html.find("[data-dbua-charge-preview-ki]").text(Math.max(0,ki-cost)+(cost>ki?" · Ki insuficiente":""));
@@ -1245,9 +1245,9 @@ if (state?.active) {
   if (newTotal > martialEnergyCharges(actor.system, newTotal)) {
     return ui.notifications.warn("Path to Power: cada ataque pode ter até 3 Energy Charges.");
   }
-  if (!ignoreMax && newTotal > DBU_MAX_ENERGY_CHARGES) {
+  if (!ignoreMax && newTotal > chargeLimit093(actor.system, state.sourceKey)) {
     return ui.notifications.warn(
-      `${state.attackName}: o máximo normal é ${DBU_MAX_ENERGY_CHARGES} Energy Charges. Atual ${totalCharges}, este uso adicionaria ${gain}.`
+      `${state.attackName}: o máximo normal é ${chargeLimit093(actor.system, state.sourceKey)} Energy Charges. Atual ${totalCharges}, este uso adicionaria ${gain}.`
     );
   }
 
@@ -1466,9 +1466,9 @@ if (!actionValidation.ok) return null;
 if (totalAfter > martialEnergyCharges(actor.system, totalAfter)) {
   return ui.notifications.warn("Path to Power: cada ataque pode ter até 3 Energy Charges.");
 }
-if (!declaration.ignoreMax && totalAfter > DBU_MAX_ENERGY_CHARGES) {
+if (!declaration.ignoreMax && totalAfter > chargeLimit093(actor.system, source.key, source.profile)) {
   return ui.notifications.warn(
-    `${source.name}: já possui ${baseCharges} EC e este uso adicionaria ${gain}. Máximo normal: ${DBU_MAX_ENERGY_CHARGES}.`
+    `${source.name}: já possui ${baseCharges} EC e este uso adicionaria ${gain}. Máximo normal: ${chargeLimit093(actor.system, source.key, source.profile)}.`
   );
 }
 

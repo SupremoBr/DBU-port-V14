@@ -28,6 +28,7 @@ function validBonus(value) {
 function attackInputs(input) {
   if (!input || !validBonus(input.strikeExtra) || !validBonus(input.woundExtra)) return null;
   const clean = { strikeExtra: input.strikeExtra, woundExtra: input.woundExtra };
+  for (const key of ["enhanced", "combination", "lastResort"]) clean[key] = input[key] === true;
   for (const key of ["calledShot", "chargingAssault", "drainingAttack", "blueprintAggressor", "useHoming", "hasArea"]) {
     if (typeof input[key] !== "boolean") return null;
     clean[key] = input[key];
@@ -62,6 +63,7 @@ export async function requestHudAttack(actor, attackerToken, choice, targets, co
   const packet = { id, scene: canvas.scene.id, token: attackerToken.id, source: choice.source.key,
     targets: targets.targetTokens.map(t => t.id), selection, round: choice.blueprintRound,
     number: choice.expectedAttackNum, release: choice.chargeReleaseActive,
+    origin: targets.areaResolution?.areaData?.origin,
     mode: context.attackMode || "", pendingId: context.exploitPendingId || "" };
   let timer;
   const response = new Promise(resolve => {
@@ -124,6 +126,11 @@ async function resolveHudAttack(packet, sender, execute) {
     if (!targets?.targetTokens || packet.round !== roundKey(actor, context.combat) ||
         packet.number !== Number(actor.system.combatTabState?.roundAttackCount || 0) + 1 ||
         !validateActionUse(actor, { label: "Ataque", attacking: true, effectiveType: context.effectiveType, timingOverride: context.timingOverride }).ok) return;
+    if (selected.source.profile === "Elemental (Fire)" && targets.areaEnabled && packet.origin) {
+      const { x, y, direction } = packet.origin;
+      if (![x,y,direction].every(Number.isFinite)) return;
+      targets.fireOrigin = { x, y, direction, elevation: attackerToken.document.elevation || 0 };
+    }
     return await execute(actor, attackerToken, sheet, context, choice, targets, packet.id);
   } finally {
     busy.delete(actor);

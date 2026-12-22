@@ -93,7 +93,7 @@ async function dbuCritRoll(actor, sheet) {
 // DODGE
 // ============================================================
 
-async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false } = {}) {
+async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false } = {}) {
   const sheet = await dbuPrepareSheet(defender);
 
   const td = sheet._trackerDodge || {
@@ -114,7 +114,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
 
   const dodgeNum = currentCount + 1;
   const perStack = Math.ceil(baseTier / 2);
-  const penalty = ignoreDiminishing ? 0 : (dodgeNum - 1) * perStack;
+  const penalty = ignoreDiminishing ? 0 : (dodgeNum - 1) * perStack * (doubleDiminishing ? 2 : 1);
 
   const modifier = bonus - penalty;
   const formula = modifier ? `(${td.formula})+(${modifier})` : String(td.formula);
@@ -815,13 +815,18 @@ async function rollDefense(
   if (adaptHit) incomingDamage.adaptHit = adaptHit;
   if (blueprintSurvivor) incomingDamage.blueprintSurvivor = true;
   const bonus = extraBonus + adaptRoll * (defender.system.tier || 1);
+  const fighter = defender.system.rules093State?.fighter;
+  const instinct = fighter?.mode === "dodge" && fighter.target === attack.attackerRef?.key &&
+    defender.system.racialTraits?.includes("r093_earthlings_experienced_fighter");
+  if (instinct && defenseType !== "dodge") await defender.update({ "system.rules093State.fighter.mode": "" });
   const exploitDefense = attack.attackMode === "exploit"
     ? racialPassiveBonuses093(defender.system, defender.system.tier || 1, defender.system.baseTier || 1).exploitDefense || 0 : 0;
 
   // DODGE
   if (defenseType === "dodge") {
-    const roll = await dbuRollDodge(defender, { silent: deferReveal, bonus: bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility });
+    const roll = await dbuRollDodge(defender, { silent: deferReveal, doubleDiminishing: attack.fighter === "strike", bonus: (instinct ? 2 * defender.system.tier : 0) + bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility || instinct });
     if (!await commitAdaptationRoll()) return { cancelled: true };
+    if (instinct) await defender.update({ "system.rules093State.fighter.mode": "" });
     const success = roll.total >= strike;
 
     if (!deferReveal) {

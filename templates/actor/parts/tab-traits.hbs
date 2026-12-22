@@ -31,6 +31,34 @@
   <p class="dbu-catalog-description">Adicione o traço da sub-raça com o botão + e marque-o pelo lápis. Racial Factors normalmente trocam um traço secundário, conforme a regra de cada fator.</p>
   {{/if}}
 
+  {{#if monster093.selected}}
+  <section class="battle-born-tracker dbu-monster-options">
+    <div class="bb-header">Custom Monstrosity</div>
+    <label>Combat Roll ou Soak · +1(T)<select name="system.racialOptionSelections.r093_monster_custom_monstrosity.combat">
+      <option value="">Selecione</option>
+      {{#each monster093.combatChoices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select></label>
+    <label>Bestial Trait<select name="system.racialOptionSelections.r093_monster_custom_monstrosity.bestial">
+      <option value="">Selecione</option>
+      {{#each monster093.bestialChoices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select></label>
+    <label>Monstrous Trait<select name="system.racialOptionSelections.r093_monster_custom_monstrosity.monster">
+      <option value="">Selecione</option>
+      {{#each monster093.monsterChoices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select></label>
+  </section>
+  {{/if}}
+  {{#if monster093.multipleArms}}<p class="dbu-catalog-description"><b>Multiple Arms</b> <button type="button" data-action="arms-attack">Basic Attack · Instant · 2 Counter</button> · Até 4 armas, +1 Counter por rodada e Diminishing Offense a partir do 5º ataque. <a href="https://dbu-rpg.com/special-states/" target="_blank" rel="noopener">Efeitos do estado</a></p>{{/if}}
+  {{#if monster093.unrelenting}}<p class="dbu-catalog-description"><b>Unrelenting</b> · Steadfast +1 · Soak e Surgency +1(T) por limiar cruzado.</p>{{/if}}
+  {{#if monster093.elemental}}
+  <label>Elemental Assault · Favored Element<select name="system.talentSelections.elementalAssault">
+    <option value="">Selecione</option>
+    {{#each monster093.elements}}<option value="{{this}}" {{#if (eq this @root.system.talentSelections.elementalAssault)}}selected{{/if}}>{{this}}</option>{{/each}}
+  </select></label>
+  {{/if}}
+  {{#if rules093}}
+  <label class="dbu-favored-force"><input type="checkbox" name="system.talentSelections.favoredForce" {{checked system.talentSelections.favoredForce}}> Usar Force no lugar de Magic nos ataques com Favored Element</label>
+  {{/if}}
   {{#if adaptation093}}
   <section class="battle-born-tracker dbu-adaptation-tracker" aria-label="Adaptation Points">
     <div class="bb-header">
@@ -136,7 +164,7 @@
           {{#each effects}}
           <div class="trait-effect {{activationType}}">
             <div data-dbu-share-text>
-              <span class="effect-level">Lv.{{level}}</span>
+              <span class="effect-level">Efeito {{level}}</span>
               <span class="effect-keyword {{activationType}}">[{{keyword}}]</span>
               <span class="effect-text">{{#if summary}}{{summary}}{{else}}{{{text}}}{{/if}}</span>
             </div>
@@ -144,7 +172,7 @@
             <div class="effect-options">
               {{#if (eq activationType "option")}}
                 {{!-- Single option: dropdown --}}
-                <select class="option-select" data-trait-id="{{../id}}" data-effect-level="{{level}}" aria-label="{{../name}} Lv.{{level}}" {{#unless @root.editable}}disabled{{/unless}}>
+                <select class="option-select" data-trait-id="{{../id}}" data-effect-level="{{level}}" aria-label="{{../name}} Efeito {{level}}" {{#unless @root.editable}}disabled{{/unless}}>
                   {{#if ../rulesVersion}}
                   <option value="" disabled {{#unless hasSelection}}selected{{/unless}}>Escolha uma opção</option>
                   {{/if}}

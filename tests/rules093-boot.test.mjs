@@ -93,6 +93,31 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     return [key, undefined];
   }));
 
+  await t.test('Earthling and monster bonuses recalculate from current LP and do not accumulate', () => {
+    const factor = 'r093_monster_custom_monstrosity';
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race: 'earthling', level: 6, rulesVersion: '0.9.3', racialTraits:[factor], racialOptionSelections:{}
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), {system, items:[]});
+    const stats = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return [system.status.surgency, system.status.rawSoak, system.aptitudes.strikeBuffTotal, system.aptitudes.woundBuffTotal];
+    };
+    stats();
+    system.lifePoints.value = Math.floor(system.lifePoints.max / 4);
+    const base = stats();
+    assert.equal(system.thresholds.crossedCount,2);
+    system.racialTraits.push('r093_earthlings_earthling_resolve');
+    system.racialOptionSelections[factor] = {combat:'strike', monster:'Unrelenting'};
+    const expected = base.map((v,i)=>v + system.tier * (i === 2 ? 3 : 2));
+    assert.deepEqual(stats(),expected);
+    assert.deepEqual(stats(),expected);
+    system.racialTraits = [factor];
+    system.racialOptionSelections = {};
+    assert.deepEqual(stats(),base);
+  });
+
   await t.test('Bio-Android genes grant distinct saves and Shinjin ranks without spending progression', async () => {
     const { geneticSaves093 } = await import('../module/rules/bio-android-v093.mjs');
     const { racialSaves093 } = await import('../module/rules/runtime-v093.mjs');

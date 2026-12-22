@@ -320,6 +320,8 @@ export function racialEncounterReset093(system) {
     creativeRound: '', creativeUses: 0, makyanPowerRound: '', makyanPowerUses: 0
   }) : {};
   if (system.rules093State?.adaptation) updates[adaptationPath093] = null;
+  if (system.rules093State?.fighter) updates['system.rules093State.fighter'] = null;
+  if (system.rules093State?.attackUses) updates['system.rules093State.attackUses'] = null;
   if (system.rules093State?.drainingAttackRound) updates['system.rules093State.drainingAttackRound'] = '';
   return updates;
 }

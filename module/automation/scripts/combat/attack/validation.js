@@ -1,3 +1,6 @@
+import { fighterAttack } from "./effects.js";
+import { leadUpIssue } from "./lead-up.js";
+import { attackOptions } from '../../../../rules/character-options-v093.mjs';
 import { combatBlueprint093, hasUncannyMonster093 } from "../../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../../rules/racial-resources-v093.mjs";
 import { punchingSizeLead093 } from "../../../../rules/size-v093.mjs";
@@ -41,6 +44,12 @@ export function attackSourceIssue(actor, context, source) {
 export function resolveAttackModifiers(actor, choice, targets) {
   const { tier, blueprintRound, selection, source, adaptStrike } = choice;
   const { targetTokens, areaSpec, areaEnabled } = targets;
+  const issue = leadUpIssue(actor, choice, targetTokens);
+  if (issue) return ui.notifications.warn(issue);
+  const available = attackOptions(actor.system, source, blueprintRound);
+  if ((selection.lastResort && !available.lastResort) || (selection.enhanced && !available.enhanced) || (selection.combination && !available.combination)) {
+    return ui.notifications.warn("Efeito indisponível para este ataque ou já usado nesta rodada.");
+  }
   const originalDamageCategory = dbuNormalizeDamageCategory(source.damageCat);
   let chosenDamageCategory = dbuNormalizeDamageCategory(
     selection.damageCategory || originalDamageCategory
@@ -57,7 +66,7 @@ export function resolveAttackModifiers(actor, choice, targets) {
   }
   const bonusCharges = focusCharge + concentratedCharge + blueprintCharge;
   let calledStrikePenalty = 0;
-  let calledWoundBonus = 0;
+  let calledWoundBonus = selection.enhanced ? 2 * tier : 0;
   if (selection.calledShot) {
     if (areaEnabled || areaSpec.isAoE || targetTokens.length !== 1 || !selection.calledLocation) return ui.notifications.warn("Called Shot exige um ataque sem área, um alvo e o local visado.");
     if (actor.system.combatTabState?.rounds?.at(-1)?.actions?.some(row => row.dbuCalledShot)) return ui.notifications.warn("Called Shot já usado nesta rodada.");
@@ -65,7 +74,7 @@ export function resolveAttackModifiers(actor, choice, targets) {
     const difference = punchingSizeLead093(targetTokens[0].actor, actor, "up");
     const precision = source.weaponCategory === "precision";
     calledStrikePenalty = (difference >= 2 ? 0 : 2 * tier) - (precision ? tier : 0);
-    calledWoundBonus = (difference >= 2 ? difference * tier : 0) + (precision ? 2 * tier : 0);
+    calledWoundBonus += (difference >= 2 ? difference * tier : 0) + (precision ? 2 * tier : 0);
     chosenDamageCategory = chosenDamageCategory === "Standard" ? "Direct" : "Lethal";
   }
   const wager = Number(selection.wager || 0);
@@ -82,8 +91,13 @@ export function resolveAttackModifiers(actor, choice, targets) {
     if (!validateActionUse(actor, { label: "Draining Attack", actionCost: extraCost, attacking: true }).ok) return;
     chosenDamageCategory = chosenDamageCategory === "Standard" ? "Direct" : "Lethal";
   }
+  const fighter = fighterAttack(actor, targetTokens);
+  if (fighter === "wound") {
+    calledWoundBonus += 3 * tier;
+    chosenDamageCategory = chosenDamageCategory === "Standard" ? "Direct" : "Lethal";
+  }
   return {
-    originalDamageCategory, chosenDamageCategory, damageCategoryAdjusted, concentratedCharge,
+    fighter, originalDamageCategory, chosenDamageCategory, damageCategoryAdjusted, concentratedCharge,
     blueprintCharge, bonusCharges, calledStrikePenalty, calledWoundBonus, wager, drainingRound, draining
   };
 }

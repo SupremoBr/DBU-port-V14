@@ -278,7 +278,14 @@
               </td>
               <td><input type="number" class="adv-input" data-tech-id="{{../id}}" data-adv-index="{{@index}}" data-field="ranks" value="{{ranks}}" min="1" /></td>
               <td>
-                {{#if (eq name "Twin-Linked")}}
+                {{#if (eq name "Widespread Assault")}}
+                <select class="adv-input" data-tech-id="{{../id}}" data-adv-index="{{@index}}" data-field="notes" aria-label="Área de efeito Standard">
+                  <option value="">Escolha a área</option>
+                  <option value="Line" {{#if (eq notes "Line")}}selected{{/if}}>Line</option>
+                  <option value="Cone" {{#if (eq notes "Cone")}}selected{{/if}}>Cone</option>
+                  <option value="Sphere" {{#if (eq notes "Sphere")}}selected{{/if}}>Sphere</option>
+                </select>
+                {{else if (eq name "Twin-Linked")}}
                 <select class="adv-input" data-tech-id="{{../id}}" data-adv-index="{{@index}}" data-field="notes" title="Twin-Linked: choose Strike or Wound — that Combat Roll is rolled twice, keeping the highest Dice Score">
                   <option value="">-- Choose Roll --</option>
                   <option value="Strike" {{#if (eq notes "Strike")}}selected{{/if}}>Strike</option>
@@ -360,7 +367,12 @@
               </td>
               <td><input type="number" class="disadv-input" data-tech-id="{{../id}}" data-disadv-index="{{@index}}" data-field="ranks" value="{{ranks}}" min="1" /></td>
               <td>
-                {{#if (eq name "Dead-Link")}}
+                {{#if (eq name "Lead Up")}}
+                <select class="disadv-input" data-tech-id="{{../id}}" data-disadv-index="{{@index}}" data-field="notes" aria-label="Perfil do ataque anterior">
+                  <option value="">Escolha o Profile</option>
+                  {{#each @root.profileOptions}}<option value="{{this}}" {{#if (eq this ../notes)}}selected{{/if}}>{{this}}</option>{{/each}}
+                </select>
+                {{else if (eq name "Dead-Link")}}
                 <select class="disadv-input" data-tech-id="{{../id}}" data-disadv-index="{{@index}}" data-field="notes" title="Dead-Link: choose Strike or Wound — that Combat Roll is rolled twice, keeping the lowest Dice Score">
                   <option value="">-- Choose Roll --</option>
                   <option value="Strike" {{#if (eq notes "Strike")}}selected{{/if}}>Strike</option>

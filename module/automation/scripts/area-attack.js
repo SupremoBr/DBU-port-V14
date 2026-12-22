@@ -165,6 +165,12 @@ export function getAreaSpec(source, actor = null, targets = []) {
   // Ki Extension: Cone or Line starting from the user's square; choice is made
   // when the Advantage is first applied. If Notes preserve the choice, use it.
   // Otherwise mark as a choice and let the Attack dialog decide.
+  const widespread = advantage(source, /^Widespread Assault$/i);
+  if (!spec.isAoE && widespread && CONFIG.DBU?.rulesVersion === '0.9.3') {
+    const shape = shapeFromText(widespread.notes) || 'choose';
+    spec = { ...spec, isAoE: true, shape, magnitude: 1, centeredOnAttacker: shape !== 'circle',
+      source: 'advantage', reasons: ['Widespread Assault · Standard'] };
+  }
   const kiExtension = advantage(source, /\bKi Extension\b/i);
   if (!spec.isAoE && kiExtension) {
     const chosen = shapeFromText(kiExtension.notes);
@@ -523,6 +529,10 @@ export async function resolveAreaTargets({ actor, attackerToken, source, existin
       mode: cfg.mode,
       centeredOnAttacker: remoteCone ? false : cfg.centeredOnAttacker,
       controlledBlast: remoteCone,
+      ...(source.profile === "Elemental (Fire)" ? { origin: {
+        x: placement.data.x, y: placement.data.y, direction: placement.data.direction || 0,
+        elevation: attackerToken.document?.elevation || 0
+      } } : {}),
       radiusOrReachSquares: geo.squares,
       widthSquares: geo.widthSquares,
       angle: geo.angle,

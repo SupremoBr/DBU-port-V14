@@ -1,3 +1,4 @@
+import { monsterOptions } from './character-options-v093.mjs';
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { awakeningAbilities093, updateAwakeningAbility093 } from './awakening-abilities-v093.mjs';
 import { addChanneledChaos093, chaosDieView093, promptChaosDieExtra093, rollChaosDie093, useChanneledChaos093 } from "./chaos-die-v093.mjs";
@@ -30,7 +31,7 @@ const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;'
 
 async function resolveSteadfast(actor, key, pending, choice) {
   const system = actor.system;
-  const bonus = (system.aptitudes?.steadfastBonus || 0)
+  const bonus = Number(!!monsterOptions(system).unrelenting) + (system.aptitudes?.steadfastBonus || 0)
     + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);
   const roll = choice === 'roll' ? await new Roll('1d10 + @bonus', { bonus }).evaluate() : null;
   const passed = roll ? roll.total >= 6 : choice === 'success';
@@ -67,7 +68,8 @@ export async function promptSteadfast(actor, key) {
       title: `Steadfast · ${key}`,
       content: review
         ? '<p>Confirme a causa da perda de LP e registre o resultado resolvido na mesa.</p>'
-        : '<p>Role 1d10 contra 6+. Registre o resultado manualmente se houver um modificador ou efeito especial.</p>',
+        : '<p>Role 1d10 contra 6+. Registre o resultado manualmente se houver um modificador ou efeito especial.</p>'
+          + (monsterOptions(actor.system).unrelenting ? '<p>Unrelenting · +1 no teste</p>' : ''),
       buttons: {
         ...(!review ? { roll: { label: 'Rolar', callback: () => 'roll' } } : {}),
         success: { label: 'Registrar sucesso', callback: () => 'success' },
@@ -97,8 +99,14 @@ export function registerRacialRequests() {
       changes.system?.thresholds?.[key]?.steadfast ?? changes[`system.thresholds.${key}.steadfast`]
     ]).filter(([key, marker]) => typeof marker === "string" && marker.includes(":") && markers[key] !== marker);
     for (const [key, marker] of pending) markers[key] = marker;
-    if (!pending.length) return;
+    const surge = options.dbuUnrelenting && monsterOptions(actor.system).unrelenting;
+    if (!pending.length && !surge) return;
     const next = (queues.get(actor) || Promise.resolve()).then(async () => {
+      if (surge && actor.system.lifePoints.value <= 0 && !actor.system.combatTabState?.resourceUsage?.encounter?.triggeredDefeated) {
+        const use = await Dialog.confirm({ title: "Unrelenting · Healing Surge",
+          content: "<p>Usar Healing Surge fora de sequência antes da derrota? Apenas um efeito Triggered/Defeated por encontro.</p>" });
+        if (use) await actor.sheet._onUseSurge({ preventDefault() {}, currentTarget: { dataset: { surgeType: "healing" } } }, { unrelenting: true });
+      }
       for (const [key, marker] of pending) {
         if (actor.system.thresholds[key].steadfast === marker) await promptSteadfast(actor, key);
       }
@@ -475,7 +483,7 @@ export function installRulesSheet093(Sheet) {
         ${group.effects.map(effect => `
           <div class="tf-trait-effect-row">
             <div class="tf-reference-label" data-dbu-share-text>
-              <strong>Lv.${escape(effect.level)}</strong>
+              <strong>Efeito ${escape(effect.level)}</strong>
               <span class="tf-trait-keyword-badge ${escape(effect.activationType)}">[${escape(effect.keyword)}]</span>
             </div>
             <div class="tf-trait-effect-text" data-dbu-share-text>${escape(effect.summary)}</div>

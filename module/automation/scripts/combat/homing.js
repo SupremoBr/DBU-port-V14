@@ -14,7 +14,7 @@ export function attackAfterHoming(attack, key) {
   return strike ? { ...attack, ...strike } : attack;
 }
 
-export async function rollHoming(attack, targetsAndDefenses) {
+export async function rollHoming(attack, targetsAndDefenses, extraCrit) {
   const setup = attack.homing;
   const homingTargets = {};
   const homingRollData = [];
@@ -27,11 +27,14 @@ export async function rollHoming(attack, targetsAndDefenses) {
     let strike = null;
     for (let miss = 1; miss <= setup.ranks; miss++) {
       const result = await rollScore(setup.strikeFormula, setup.strikeLinkMode, setup.strikeExtra, setup,
-        (natural, faces) => profileRoll093(attack.profile, {
-          strikeNatural: natural, faces, strikeCT: attack.strikeCT,
-          strikeBotchThreshold: attack.strikeBotchThreshold, targetingBonus: attack.targetingBonus,
-          damageCat: setup.damageCategory
-        }));
+        (natural, faces) => {
+          const options = { strikeNatural: natural, faces, strikeCT: attack.strikeCT,
+            strikeBotchThreshold: attack.strikeBotchThreshold, targetingBonus: attack.targetingBonus,
+            damageCat: setup.damageCategory };
+          const result = profileRoll093(attack.profile, options);
+          return extraCrit?.promote("strike", result.natural, attack.strikeCT)
+            ? profileRoll093(attack.profile, { ...options, strikeCT: attack.strikeCT - 1 }) : result;
+        });
       const bonus = miss * attack.attackerTier;
       const pinpoint = setup.pinpointBase || 0;
       const total = result.total + (setup.strikeFlatAdjustment || 0) + bonus + (result.critical ? pinpoint : 0);

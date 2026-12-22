@@ -117,11 +117,11 @@
               {{#unless efCanActivate}}{{#unless (eq efMode 'wound')}}disabled{{/unless}}{{/unless}}>
               <i class="fas fa-skull-crossbones"></i> Wound +{{earthlingBonuses.efWoundBonus}} / DC+{{earthlingBonuses.efDamageCategoryBonus}}
             </button>
-            {{#unless (eq efMode 'none')}}
+            {{#unless @root.rules093}}{{#unless (eq efMode 'none')}}
             <button type="button" class="ef-mode-btn ef-deactivate" data-action="ef-deactivate">
               <i class="fas fa-times"></i> Off
             </button>
-            {{/unless}}
+            {{/unless}}{{/unless}}
           </div>
         </div>
         {{/if}}

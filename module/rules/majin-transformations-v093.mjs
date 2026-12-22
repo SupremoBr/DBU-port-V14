@@ -16,8 +16,8 @@ export function isNullStage093(transformation) {
 }
 
 const traitGrants = {
-  [PURE_FORM_093]: { field: 'pureFormTraitId', label: 'Erratic Majin Lv.3', name: 'Pure Form' },
-  r093_super_majin_super_majin: { field: 'grantedMajinTraitId', label: 'Majin Mania Lv.5', name: 'Super Majin' }
+  [PURE_FORM_093]: { field: 'pureFormTraitId', label: 'Erratic Majin Efeito 3', name: 'Pure Form' },
+  r093_super_majin_super_majin: { field: 'grantedMajinTraitId', label: 'Majin Mania Efeito 5', name: 'Super Majin' }
 };
 
 export function majinTransformationTraitGrant093(system, transformation) {

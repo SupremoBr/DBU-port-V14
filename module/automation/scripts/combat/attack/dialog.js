@@ -1,3 +1,4 @@
+import { offenseStacks, attackOptions } from '../../../../rules/character-options-v093.mjs';
 import { adaptationView093, combatBlueprint093, hasUncannyMonster093 } from "../../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../../rules/racial-resources-v093.mjs";
 import { homingRanks093 } from "../homing.js";
@@ -11,7 +12,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
   const { chargeState, chargeReleaseActive, sources, initialSourceIndex, selectHTML } = options;
   const baseTier = Number(actor.system.baseTier || 1);
   const expectedAttackNum = Number(actor.system.combatTabState?.roundAttackCount || 0) + 1;
-  const expectedDimStacks = Math.max(0, expectedAttackNum - 3);
+  const expectedDimStacks = offenseStacks(actor.system, expectedAttackNum);
 
   // AREA OF EFFECT — DBU 0.9.2 (.ZIM)
   // O detector é apenas um auxílio. O jogador sempre pode marcar/desmarcar e
@@ -98,6 +99,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
         <input id="dbu-adapt-wound" type="number" min="0" max="${adaptation.points}" value="0">
         ${blueprintAggressor ? '<label><input id="dbu-blueprint-aggressor" type="checkbox"> Combat Blueprint · +1 Energy Charge ao gastar 2+ em Strike</label>' : ""}
       </div>` : ""}
+      <div id="dbu-attack-triggers"></div>
       ${uses093(actor.system) && (!context.effectiveType || context.effectiveType === "standard") ? '<div class="dbu-called-shot"><label><input type="checkbox" id="dbu-called-shot"> Called Shot · 1 Action + 2(T) KP</label><div class="dbua-dialog-field"><label for="dbu-called-location">Local visado</label><input type="text" id="dbu-called-location"></div></div>' : ""}
       <div class="dbu-auto-damage-category" style="margin-bottom:10px;">
         <div class="form-group">
@@ -250,6 +252,9 @@ export async function promptAttack(actor, context, targetTokens, options) {
             Math.max(0, Number(html.find("#dbu-wager").val()) || 0)
           ),
           drainingAttack: !!html.find("#dbu-draining-attack").prop("checked"),
+          lastResort: !!html.find("#dbu-lastResort").prop("checked"),
+          enhanced: !!html.find("#dbu-enhanced").prop("checked"),
+          combination: !!html.find("#dbu-combination").prop("checked"),
           blueprintAggressor: !!html.find("#dbu-blueprint-aggressor").prop("checked"),
           adaptStrike: Math.max(0, Math.trunc(Number(html.find("#dbu-adapt-strike").val()) || 0)),
           adaptWound: Math.max(0, Math.trunc(Number(html.find("#dbu-adapt-wound").val()) || 0)),
@@ -285,6 +290,19 @@ export async function promptAttack(actor, context, targetTokens, options) {
       const root = html instanceof HTMLElement ? html : html?.[0];
       if (!root) return;
       const sourceSelect = root.querySelector("#dbu-source");
+      const triggers = root.querySelector("#dbu-attack-triggers");
+      const renderTriggers = () => {
+        if (!triggers) return;
+        const available = attackOptions(actor.system, sources[Number(sourceSelect?.value)]?.source, roundKey(actor, game.combat));
+        triggers.innerHTML = [
+          ["lastResort", "Last Resort · técnica sem custo de Ki · 1/encontro"],
+          ["enhanced", "Enhanced Fist · Power Shot +1 rank neste ataque"],
+          ["combination", "Multiple Arms · +1 Strike em Combination"]
+        ].filter(([key]) => available[key]).map(([key, title]) =>
+          `<label><input type="checkbox" id="dbu-${key}"> ${title}${key === "lastResort" ? "" : " · 1/rodada"}</label>`).join("");
+      };
+      renderTriggers();
+      sourceSelect?.addEventListener("change", renderTriggers);
       const damageCategorySelect = root.querySelector("#dbu-damage-category");
       const damageCategoryState = root.querySelector("#dbu-damage-category-state");
       const enabled = root.querySelector("#dbu-has-area");

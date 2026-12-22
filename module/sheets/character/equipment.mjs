@@ -4,7 +4,7 @@ import { uses093 } from '../../rules/v093.mjs';
 import { inCombat093 } from '../../rules/actions-v093.mjs';
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { accessoryCatalogEntry, accessoryIdentity, accessorySlots, equippedAccessories } from "../../equipment-automation/accessories.mjs";
-import { weaponLifeMax, weaponBroken, weaponUsesHand, wieldedWeapons } from "../../helpers/weapon-state.mjs";
+import { weaponLifeMax, weaponBroken, weaponUsesHand, weaponLimit093, wieldedWeapons } from "../../helpers/weapon-state.mjs";
 
 const craftCategories = ["Novice", "Apprentice", "Qualified", "Expert", "Master", "Grandmaster"];
 
@@ -338,10 +338,10 @@ export const equipmentMethods = {
     const checked = event.currentTarget.checked;
     if (checked && !item.system.worn && uses093(this.actor.system) && item.system.equipmentType === "weapon") {
       const full = weaponUsesHand(item.system)
-        && wieldedWeapons(this.actor.system, this.actor.items).filter(weaponUsesHand).length >= 2;
+        && wieldedWeapons(this.actor.system, this.actor.items).filter(weaponUsesHand).length >= weaponLimit093(this.actor.system);
       if (full || weaponBroken(this.actor.system, item.system)) {
         event.currentTarget.checked = false;
-        ui.notifications.warn(full ? "Você já empunha duas armas." : "Repare a arma antes de equipá-la.");
+        ui.notifications.warn(full ? "Limite de armas empunhadas atingido." : "Repare a arma antes de equipá-la.");
         return;
       }
     }

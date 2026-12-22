@@ -6,6 +6,7 @@ import { uses093 } from './v093.mjs';
 // Each row names a verified [Passive] level and its numerical contributions.
 // Option rows use the saved option name. Twinned effects need a separate choice.
 export const RACIAL_PASSIVES_093 = {
+  r093_earthlings_quick_to_master: [{ level: 1, scale: 'flat', bonuses: { tpPerSkillImprovement: 5 } }],
   r093_alternate_upbringing_majin_raised: [{ level: 2, bonuses: { surgency: 2 } }],
   r093_alternate_upbringing_namekian_raised: [{ level: 2, scale: 'flat', bonuses: { racialLife: 2 } }],
   r093_cybernetic_enhancement_armor_plating: [

@@ -157,6 +157,12 @@ export const listenersMethods = {
     html.on("click", ".bb-increment", this._onBBIncrement.bind(this));
     html.on("click", ".bb-decrement", this._onBBDecrement.bind(this));
 
+    html.on("click", "[data-action='arms-attack']", async () => {
+      const { attack } = await import("../../automation/scripts/attack.js");
+      const token = this.actor.token?.object || this.actor.getActiveTokens?.().find(t => t.controlled) || this.actor.getActiveTokens?.()[0];
+      if (!token) return ui.notifications.warn("Coloque o personagem na cena.");
+      return attack({ attackerToken: token, basicOnly: true, effectiveType: "instant", attackMode: "multipleArms" });
+    });
     // Experienced Fighter controls
     html.on("click", "[data-action='ef-activate']", this._onExperiencedFighterActivate.bind(this));
     html.on("click", "[data-action='ef-deactivate']", this._onExperiencedFighterDeactivate.bind(this));

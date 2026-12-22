@@ -93,7 +93,7 @@ function effectText(effect) {
 
 function ruleEffect(effect) {
   const body = effectText(effect);
-  const level = effect.level == null ? "" : `<strong>Lv.${esc(effect.level)}</strong>`;
+  const level = effect.level == null ? "" : `<strong>Efeito ${esc(effect.level)}</strong>`;
   const kind = effect.keyword ? `<span>[${esc(effect.keyword)}]</span>` : "";
   const choices = (effect.options || []).filter(option => option.selected).map(option => {
     const element = option.elementalProfiles?.find(profile => profile.selected)?.name;

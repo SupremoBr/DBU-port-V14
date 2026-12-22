@@ -31,13 +31,14 @@ export async function rollTrackerAttack({ actor, sheet, context, choice, modifie
   if (!currentRound.roundNumber) currentRound.roundNumber = cts.rounds.length;
   if (!existing || !cts.currentRound) cts.currentRound = currentRound.roundNumber;
 
+  const messageId = foundry.utils.randomID();
   const actionIndex = existing?.actionIndex ?? currentRound.actions.length;
   currentRound.actions[actionIndex] = {
     ...currentRound.actions[actionIndex],
-    type: "attack",
+    type: "attack", dbuArmsAttack: context.attackMode === "multipleArms",
     effectiveType: context?.effectiveType || "standard",
-    source: source.key,
-    ...(selection.calledShot ? { dbuCalledShot: selection.calledLocation, actionCost: 2, calledStrikePenalty, calledWoundBonus } : {}),
+    source: source.key, dbuMessageId: messageId, calledWoundBonus, dbuLastResort: !!selection.lastResort,
+    ...(selection.calledShot ? { dbuCalledShot: selection.calledLocation, actionCost: 2, calledStrikePenalty } : {}),
     ...(draining ? { actionCost: 2 + Number(selection.calledShot), dbuDrainingAttack: true } : {}),
     kiCost: attackKiCost,
     dkpCost: 0,
@@ -90,6 +91,6 @@ export async function rollTrackerAttack({ actor, sheet, context, choice, modifie
   if (!reveal) return null;
 
   // Reserve the chat id so the visual and legacy integrations can refer to the same card.
-  const messageId = foundry.utils.randomID();
+
   return { rollJournal, adaptCost, nativeMessage, reveal, messageId };
 }

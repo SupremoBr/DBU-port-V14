@@ -13,6 +13,7 @@
 // Name ↔ ID mapping (backward compat for string-based storage)
 // ============================================================
 
+import { effectiveRacialTraitIds093 } from '../rules/majin-transformations-v093.mjs';
 import { uncannyTraitsView093 } from '../rules/bio-android-v093.mjs';
 
 const NAME_TO_ID = {
@@ -79,6 +80,12 @@ export function getActiveBestialTraits(system) {
     }
   }
 
+  const custom = 'r093_monster_custom_monstrosity';
+  const chosen = system.racialOptionSelections?.[custom]?.bestial;
+  if (system.rulesVersion === '0.9.3' && typeof chosen === 'string' && effectiveRacialTraitIds093(system).includes(custom)
+      && system.effectTracking?.enabledPassives?.racial_factor_custom_monstrosity_3 !== false) {
+    addTraits([chosen], "Custom Monstrosity");
+  }
   const uncanny = uncannyTraitsView093(system);
   if (uncanny && !uncanny.selection.monster) addTraits(uncanny.selection.bestial, "Uncanny Monster");
 

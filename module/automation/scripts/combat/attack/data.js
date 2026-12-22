@@ -69,6 +69,7 @@ export function buildAttackData({ actor, attackerToken, context, choice, targets
     targetingAdjustment: profileRoll?.targetingAdjustment,
     woundNatural: woundNat,
 
+    fighter: modifiers.fighter,
     foundation: source.foundation || "",
     profile: source.profile || "",
     profileRules093: uses093(actor.system),
@@ -91,10 +92,12 @@ export function buildAttackData({ actor, attackerToken, context, choice, targets
     } } : {}),
     ...(combination ? { combination: {
       ...combination,
+      woundFormula: combination.woundFormula + (rolls.kata ? "+" + rolls.kata : ""),
+      woundCritFormula: rolls.woundCritFormula,
       critFormula,
       botchPenalty,
       strikeFlatAdjustment: preExistingDimPenalty + dimDefaultPenalty - dimUsedPenalty,
-      extraChecks: Math.min(3, Math.max(0, Math.trunc(Number(source.advantages?.find(advantage => advantage.name === "Alotta Lotta Attacks")?.ranks) || 0))),
+      extraChecks: Number(!!selection.combination) + Math.min(3, Math.max(0, Math.trunc(Number(source.advantages?.find(advantage => advantage.name === "Alotta Lotta Attacks")?.ranks) || 0))),
       strikeExtra: manualStrikeBonus.translated || "",
       woundExtra: woundBonus.translated || ""
     } } : {}),
@@ -172,6 +175,7 @@ export function buildAttackData({ actor, attackerToken, context, choice, targets
 
     isAreaAttack: !!areaEnabled || targetTokens.length > 1,
     areaAttack: areaResolution?.areaData || (areaEnabled ? {
+      ...(targets.fireOrigin ? { origin: targets.fireOrigin } : {}),
       shape: chosenShape,
       magnitude: chosenMagnitude,
       magnitudeLabel: magnitudeLabel(chosenMagnitude),

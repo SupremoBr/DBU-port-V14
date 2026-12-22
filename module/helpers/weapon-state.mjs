@@ -1,3 +1,4 @@
+import { monsterOptions } from '../rules/character-options-v093.mjs';
 import { sizeCategories, sizeRank } from '../rules/size-v093.mjs';
 import { uses093 } from '../rules/v093.mjs';
 
@@ -21,6 +22,8 @@ export function wieldedWeapons(system, items) {
     .map(item => item.system)
     .filter(weapon => !weaponBroken(system, weapon));
 }
+
+export const weaponLimit093 = system => monsterOptions(system).multipleArms ? 4 : 2;
 
 export function weaponUsesHand(weapon) {
   return !weapon.qualities?.some(quality => quality.qualityKey === 'telekinetic');
@@ -48,8 +51,8 @@ export function attackWeapon093(actor, attack) {
   if (category && category.type !== type.toLowerCase()) {
     return { issue: `A categoria de ${item.name} não é compatível com o tipo ${type}.` };
   }
-  if (wieldedWeapons(actor.system, actor.items).filter(weaponUsesHand).length > 2) {
-    return { issue: 'Ajuste os equipamentos para empunhar até duas armas.' };
+  if (wieldedWeapons(actor.system, actor.items).filter(weaponUsesHand).length > weaponLimit093(actor.system)) {
+    return { issue: monsterOptions(actor.system).multipleArms ? 'Máximo de quatro armas.' : 'Ajuste os equipamentos para empunhar até duas armas.' };
   }
   return { item };
 }
