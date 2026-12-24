@@ -357,6 +357,11 @@ export function grantChoices093(tech, system) {
 }
 
 export function withFavorite093(tech, system) {
+  if (system && ['Physical','Energy'].includes(tech.foundation) && racialPassiveBonuses093(system,1,1).amplifier &&
+    !tech.advantages?.some(a=>a.freeRanks && /signature amplifier/i.test(a.grantSource || ''))) {
+    const boosted = grantRank(tech,'Power Shot','Signature Amplifier');
+    if (boosted && validateTechnique093(boosted,system).ok) tech = boosted;
+  }
   const name = system?.talentSelections?.favoredAdvantage;
   if (!name || !isFavorite093(system, tech) || !talentActive(system, 'r093_favored_technique', 2)) return tech;
   if (tech.advantages?.some(row => row.name === name && row.freeRanks > 0
@@ -373,24 +378,27 @@ export function signatureTriggers093(system, source, round) {
   const traits = effectiveRacialTraitIds093(system);
   const room = chargeLimit093(system, source.key, tech.profile, tech) - Number(source.energyCharges || 0);
   const technician = traits.includes("r093_mutation_technician") && !!round && system.rules093State?.attackUses?.technician !== round;
-  return { technician, quick: traits.includes("r093_earthlings_quick_to_master"), room,
+  const amplifier = ['Physical','Energy'].includes(tech.foundation) && room > Number(technician)
+    && !!racialPassiveBonuses093(system,1,1).amplifierCharge && !system.combatTabState?.resourceUsage?.encounter?.signatureAmplifier;
+  return { amplifier, technician, quick: traits.includes("r093_earthlings_quick_to_master"), room,
     ignore: technician && !!tech.disadvantages?.length
       && !system.combatTabState?.resourceUsage?.encounter?.technicianIgnore };
 }
 
 export function signatureForUse093(system, source, round, selection) {
-  const { technician, quick, ignore, room } = signatureTriggers093(system, source, round);
+  const { technician, quick, ignore, room, amplifier } = signatureTriggers093(system, source, round);
   const choice = selection.quickMaster;
-  if ((choice && !quick) || (selection.technicianIgnore && !ignore)) return { issue: 'Gatilho indisponível para esta técnica.' };
-  if (!technician && !choice) return {};
+  if ((selection.amplifier && !amplifier) || (choice && !quick) || (selection.technicianIgnore && !ignore)) return { issue: 'Gatilho indisponível para esta técnica.' };
+  if (!technician && !choice && !selection.amplifier) return {};
   const base = system.signatureTechniques.find(t => 'tech_' + t.id === source.key);
   let tech = withFavorite093(base, system);
   if (choice && choice !== 'charge') {
     tech = grantRank(tech, choice, 'Quick to Master');
     if (!tech || !validateTechnique093(tech, system).ok) return { issue: 'Vantagem incompatível ou acima de 10 TP.' };
   }
-  if (choice === 'charge' && room <= Number(technician)) return { issue: 'Limite de Energy Charges atingido.' };
-  const charges = Math.min(Math.max(0, room), Number(technician) + Number(choice === 'charge'));
+  const required = Number(technician) + Number(!!selection.amplifier);
+  if (choice === 'charge' && room <= required) return { issue: 'Limite de Energy Charges atingido.' };
+  const charges = Math.min(Math.max(0, room), required + Number(choice === 'charge'));
   return { technician, charges, tech: selection.technicianIgnore ? { ...tech, disadvantages: [] } : tech };
 }
 

@@ -9,17 +9,14 @@ export const RACIAL_PASSIVES_093 = {
   r093_earthlings_quick_to_master: [{ level: 1, scale: 'flat', bonuses: { tpPerSkillImprovement: 5 } }],
   r093_alternate_upbringing_majin_raised: [{ level: 2, bonuses: { surgency: 2 } }],
   r093_alternate_upbringing_namekian_raised: [{ level: 2, scale: 'flat', bonuses: { racialLife: 2 } }],
-  r093_cybernetic_enhancement_armor_plating: [
-    { level: 1, scale: 'flat', bonuses: { racialLife: 2 } },
-    { level: 2, scale: 'bT', bonuses: { dr: 1 } },
-  ],
-  r093_cybernetic_enhancement_emergency_energy_supplies: [{ level: 1, scale: 'bT', bonuses: { surgency: 3 } }],
+  r093_cybernetic_enhancement_armor_plating: [{ level: 1, bonuses: { dr:1, corporealSave:1 } }],
+  r093_cybernetic_enhancement_emergency_energy_supplies: [{ level:1, bonuses:{ surgency:2 } }],
   r093_cybernetic_enhancement_life_support: [
-    { level: 2, scale: 'flat', bonuses: { racialLife: 4 } },
-    { level: 3, bonuses: { soak: 1, surgency: 2 } },
+    { level:2, scale:'flat', bonuses:{ racialLife:2 } },
+    { level:3, bonuses:{ soak:1 } }
   ],
-  r093_cybernetic_enhancement_mental_supercomputer: [{ level: 1, minimumPower: 2, bonuses: { sc: 1, pe: 1 } }],
-  r093_cybernetic_enhancement_rocket_sleeves: [{ level: 2, bonuses: { boostedSpeed: 2 } }],
+  r093_cybernetic_enhancement_mental_supercomputer: [{ level:1, bonuses:{ sc:1, pe:1 } }],
+  r093_cybernetic_enhancement_rocket_sleeves: [{ level:2, bonuses:{ boostedSpeed:1 } }],
   r093_cybernetic_enhancement_synthetic_muscle: [{ level: 2, bonuses: { dr: 1 } }],
   r093_monster_custom_monstrosity: [{ level: 1, scale: 'flat', bonuses: { racialLife: 2 } }],
   r093_monster_genie: [{ level: 3, scale: 'flat', bonuses: { drHalfInsight: 1 } }],
@@ -102,7 +99,26 @@ export function racialPassiveBonuses093(system, tier, baseTier) {
   const totals = {};
   if (!uses093(system)) return totals;
   const passives = system.effectTracking?.enabledPassives;
-  for (const id of new Set(effectiveRacialTraitIds093(system))) {
+  const ids = new Set(effectiveRacialTraitIds093(system));
+  const cyber = [...ids].filter(id=>byId.get(id)?.factor?.id === 'cybernetic-traits').slice(0,4);
+  if (ids.has('r093_cybernetic_enhancement_cyborg')) {
+    const extra = Math.max(0, Math.min(3,cyber.length)-1);
+    const net = Number(passives?.racial_factor_cyborg_2 !== false) - (passives?.racial_factor_cyborg_1 === false ? 0 : extra);
+    totals.racialLife = 2 * net;
+    totals.surgency = baseTier * net;
+  }
+  if (cyber.includes('r093_cybernetic_enhancement_signature_amplifier')) {
+    if (passives?.racial_factor_signature_amplifier_1 !== false) totals.amplifier = 1;
+    totals.amplifierCharge = 1;
+  }
+  if (cyber.includes('r093_cybernetic_enhancement_robotic_limb')) {
+    const limb = system.racialOptionSelections?.r093_cybernetic_enhancement_robotic_limb?.limb;
+    if (limb === 'offensive') totals.limbWound = tier;
+    if (limb === 'defensive') totals.limbParry = tier;
+  }
+  if (cyber.includes('r093_cybernetic_enhancement_emergency_energy_supplies') && passives?.racial_factor_emergency_energy_supplies_2 !== false) totals.extraSurge = 1;
+  for (const id of ids) {
+    if (byId.get(id)?.factor?.id === 'cybernetic-traits' && !cyber.includes(id)) continue;
     if (!Object.hasOwn(RACIAL_PASSIVES_093, id)) continue;
     const trait = byId.get(id);
     const key = trait.name.toLowerCase().replace(/[^a-z0-9]/g, '_');

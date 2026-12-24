@@ -15860,3 +15860,12 @@
 .dbu-old.sheet .dbu-rank-extra { display: block; color: var(--accent-gold); font-weight: bold; }
 .dbu-old.sheet .effect-level { white-space: nowrap; }
 #dbu-attack-triggers label { display: flex; align-items: center; gap: 5px; padding: 4px; }
+
+.dbu-transformation-reference .dbu-form-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px 12px;
+  margin-block: 10px;
+}
+.dbu-transformation-reference .dbu-form-choices label { min-width: 0; display: grid; gap: 4px; }
+.dbu-transformation-reference .dbu-form-choices select { min-width: 0; width: 100%; text-overflow: ellipsis; }

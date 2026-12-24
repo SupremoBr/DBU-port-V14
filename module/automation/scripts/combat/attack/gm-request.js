@@ -28,7 +28,7 @@ function validBonus(value) {
 function attackInputs(input) {
   if (!input || !validBonus(input.strikeExtra) || !validBonus(input.woundExtra)) return null;
   const clean = { strikeExtra: input.strikeExtra, woundExtra: input.woundExtra };
-  for (const key of ["enhanced", "combination", "lastResort", "technicianIgnore"]) clean[key] = input[key] === true;
+  for (const key of ["enhanced", "combination", "lastResort", "technicianIgnore", "amplifier"]) clean[key] = input[key] === true;
   clean.quickMaster = typeof input.quickMaster === "string" ? input.quickMaster.slice(0, 100) : "";
   for (const key of ["calledShot", "chargingAssault", "drainingAttack", "blueprintAggressor", "useHoming", "hasArea"]) {
     if (typeof input[key] !== "boolean") return null;

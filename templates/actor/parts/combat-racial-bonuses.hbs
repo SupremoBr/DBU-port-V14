@@ -9,7 +9,7 @@
       <div class="battle-born-tracker">
         <div class="bb-header">
           <i class="fas fa-fist-raised"></i> Battle Born Tracker
-          <span class="bb-total">Total: {{system.battleBorn.total}}/{{system.battleBorn.maxTotal}}</span>
+          <span class="bb-total">Total: {{system.battleBorn.total}}/{{#if system.battleBorn.unstable}}∞{{else}}{{system.battleBorn.maxTotal}}{{/if}}</span>
           {{#unless rules093}}
           <label class="bb-undying-toggle">
             <input type="checkbox" name="system.battleBorn.undying" {{#if system.battleBorn.undying}}checked{{/if}} />
@@ -40,7 +40,7 @@
             <span class="bb-label">Wound</span>
             <button type="button" class="bb-decrement" data-bb-type="wound" {{#if (eq system.battleBorn.wound 0)}}disabled{{/if}}><i class="fas fa-minus"></i></button>
             <div class="bb-pips">
-              {{#each bbWoundPips}}<span class="bb-pip {{#if filled}}filled{{/if}}"></span>{{/each}}
+              {{#if system.battleBorn.unstable}}Unstable ×{{system.battleBorn.wound}}{{/if}}{{#each bbWoundPips}}<span class="bb-pip {{#if filled}}filled{{/if}}"></span>{{/each}}
             </div>
             <button type="button" class="bb-increment" data-bb-type="wound" {{#if (gte system.battleBorn.wound system.battleBorn.woundCap)}}disabled{{/if}}><i class="fas fa-plus"></i></button>
             <span class="bb-bonus">+{{system.battleBorn.woundBonus}}</span>

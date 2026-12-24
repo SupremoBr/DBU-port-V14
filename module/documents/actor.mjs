@@ -1,3 +1,4 @@
+import { minionChoices093, additionBonuses093 } from '../rules/additions-v093.mjs';
 import { racialEffectEnabled093 } from '../rules/runtime-v093.mjs';
 import { monsterOptions, talentActive } from '../rules/character-options-v093.mjs';
 import { rapidMovement093, supportBonus093 } from "../rules/priority-maneuvers-v093.mjs";
@@ -332,6 +333,12 @@ export class DBUActor extends Actor {
       skillsObj[key] = { rank: Math.max(existing, count) };
     }
     // Add temporary ranks after rebuilding earned ranks. Never write them into progression.
+    const standOut = minionChoices093(system);
+    if (!isRegularFusion && standOut) {
+      for (const key of new Set([standOut.skill1,standOut.skill2])) {
+        if (key && Object.hasOwn(skillNameToId,key)) skillsObj[key] = {rank:(skillsObj[key]?.rank || 0)+1};
+      }
+    }
     if (!isRegularFusion && shinjinFocus093(system)?.ranks) {
       for (const key of shinjinFocusSkills093) {
         skillsObj[key] = { rank: (skillsObj[key]?.rank || 0) + 1 };
@@ -349,6 +356,7 @@ export class DBUActor extends Actor {
 
     // ---- Attribute Modifiers (with transformations, auras, buffs) ----
     const racialBonuses = racialPassiveBonuses093(system, tier, baseTier);
+    additionBonuses093(system,racialBonuses,tier,baseTier);
     if (monster.bestial?.some(t => t.id === "bestial_build")) racialBonuses.racialLife = (racialBonuses.racialLife || 0) + 2;
     if (monster.combat) racialBonuses[monster.combat] = (racialBonuses[monster.combat] || 0) + tier;
     const uniqueBonuses = uniqueCombatPassives093(this, system, tier);
@@ -1041,7 +1049,7 @@ export class DBUActor extends Actor {
     rlm += this._getBuffTotal(system, "Racial Life Modifier") + (racialBonuses.racialLife || 0);
     system.lifePoints.max = 48 + (resLevel * (12 + rlm + (2 * teScore))) + modifyLife - martialPenalty;
     // Custom buff "Max Life Points" (unified: flat + bT×baseTier + T×tier)
-    system.lifePoints.max += this._getBuffTotal(system, "Max Life Points");
+    system.lifePoints.max += this._getBuffTotal(system, "Max Life Points") + (racialBonuses.poolPerLevel || 0) * level;
     // Custom buff "Max Life Points ±1/4" — each unit adds 1/4 of base max (pre-buff)
     const lpQuarterBuff = this._getBuffTotal(system, "Max Life Points ±1/4");
     if (lpQuarterBuff !== 0) {
@@ -1126,7 +1134,7 @@ export class DBUActor extends Actor {
     // older data may use "Max Ki Points" (previously only the latter worked)
     // (single call — the aliasMap in _getBuffTotal already accepts both names;
     // calling both spellings DOUBLE-COUNTED one buff row)
-    system.kiPool.max += this._getBuffTotal(system, "Max Ki Points");
+    system.kiPool.max += this._getBuffTotal(system, "Max Ki Points") + (racialBonuses.poolPerLevel || 0) * level;
     // Custom buff "Max Ki Pool ±1/4" — each unit adds 1/4 of base max (pre-buff)
     const kpQuarterBuff = this._getBuffTotal(system, "Max Ki Pool ±1/4");
     if (kpQuarterBuff !== 0) {
@@ -2123,7 +2131,8 @@ export class DBUActor extends Actor {
     system.aptitudes.strikePhysical = this._getBuffTotal(system, "Strike (Physical)") + (racialBonuses.strikePhysical || 0);
     system.aptitudes.strikeEnergy = this._getBuffTotal(system, "Strike (Energy)");
     system.aptitudes.strikeMagic = this._getBuffTotal(system, "Strike (Magic)");
-    system.aptitudes.woundPhysical = this._getBuffTotal(system, "Wound (Physical)");
+    system.aptitudes.woundPhysical = this._getBuffTotal(system, "Wound (Physical)") + (racialBonuses.limbWound || 0);
+    if (uses093(system)) system._cyberParryStrike = racialBonuses.limbParry || 0;
     system.aptitudes.woundEnergy = this._getBuffTotal(system, "Wound (Energy)");
     system.aptitudes.woundMagic = this._getBuffTotal(system, "Wound (Magic)");
 

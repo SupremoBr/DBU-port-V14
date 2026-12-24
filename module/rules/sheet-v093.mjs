@@ -1,8 +1,9 @@
+import { formFields093, savior, sword, superGenetic, geneticForm } from './additions-v093.mjs';
 import { monsterOptions } from './character-options-v093.mjs';
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { awakeningAbilities093, updateAwakeningAbility093 } from './awakening-abilities-v093.mjs';
 import { addChanneledChaos093, chaosDieView093, promptChaosDieExtra093, rollChaosDie093, useChanneledChaos093 } from "./chaos-die-v093.mjs";
-import { geneticSaves093, shinjinFocus093, bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
+import { monstrousNames, geneticSaves093, shinjinFocus093, bioAndroidFormIssue093, adaptationView093, combatBlueprintRound093, adjustAdaptation093, editUncannyTraits093, uncannyTraitsView093 } from "./bio-android-v093.mjs";
 import { hasChaoticMajin093, isInternalizedChaos093, isNullStage093, majinTransformationTraitGrant093, saveMajinTransformationTrait093 } from "./majin-transformations-v093.mjs";
 import { weatherSteadfastPenalty } from "./region-environment-v093.mjs";
 import { masteryLevel093, masteryLimit093, transformationAspects } from "./transformation-aspects-v093.mjs";
@@ -140,6 +141,8 @@ export function transformationCanActivate093(actor, rows) {
   }
   if (rows.some(t => t.active && requiresTransformationReview093(t))) return { ok: false, reason: 'AMB variável: preencha os valores da tabela oficial antes de ativar.' };
   for (const row of rows.filter(t => t.active)) {
+    if (row.catalogKey === savior && (actor.system.race !== 'saiyan' || (row.masteryLevel >= 3 && actor.system.baseTier < 4)))
+      return {ok:false,reason:'Savior from Heaven exige Saiyan e Tier base 4+ para a terceira maestria.'};
     const reason = bioAndroidFormIssue093(actor.system, row);
     if (reason) return { ok: false, reason };
   }
@@ -463,6 +466,18 @@ export function installRulesSheet093(Sheet) {
     const entry = CATALOGS_093.transformations[key];
     if (!entry) return;
     if (isInternalizedChaos093({ catalogKey: key }) && !hasChaoticMajin093(this.actor.system)) return warn("Internalized Chaos exige o Racial Factor Chaotic Majin.");
+    const originals = this.actor.system.transformations || [];
+    let origin;
+    if (key === sword) {
+      const eligible = originals.filter(t=>transformationAspects(this.actor.system,t).includes('Super Saiyan Form') && t.transformationType?.startsWith('form'));
+      if (!eligible.length) return warn('Super Saiyan Sword exige uma forma com o aspecto Super Saiyan Form.');
+      const choice = eligible.length === 1 ? eligible[0].id : await Dialog.wait({
+        title:'Super Saiyan Sword', content:'<label>Forma original<select id="sword-base">'+eligible.map(t=>`<option value="${t.id}">${escape(t.name)}</option>`).join('')+'</select></label>',
+        buttons:{ok:{label:'Escolher',callback:html=>Number(html.find('#sword-base').val())}},close:()=>null
+      });
+      origin = eligible.find(t=>t.id === choice);
+      if (!origin) return;
+    }
     const proposed = [...(this.actor.system.transformations || []), { ...entry, transformationType: entry.category, active: entry.category === 'manifested_power' && !entry.requiresReview }];
     const validation = transformationCanActivate093(this.actor, proposed);
     if (!validation.ok) return warn(validation.reason);
@@ -470,6 +485,9 @@ export function installRulesSheet093(Sheet) {
     const rows = structuredClone(this.actor.system.transformations || []);
     const row = rows.at(-1);
     Object.assign(row, { awakeningType: entry.awakeningType, transcended: entry.transcended, transformationType: entry.category === 'enhancement_power' ? (entry.transcended ? 'enhancement_transcendent' : 'enhancement_standard') : entry.category, active: entry.category === 'manifested_power' && !entry.requiresReview, gradeOrStacks: entry.maxStacks ? `1/${entry.maxStacks}` : '' });
+    if (key === superGenetic) row.stressTest = (Number(originals.find(t=>t.catalogKey === geneticForm)?.stressTest) || 12) + 9;
+    if (origin) Object.assign(row, {transformationType:origin.transformationType, tierRequirement:origin.tierRequirement,
+      stressTest:Number(origin.stressTest || 0)+2, isLegendary:origin.isLegendary, formChoices093:{baseId:origin.id}});
     await this.actor.update({ 'system.transformations': rows });
   });
   wrap('_onViewTransformationTraits', function(original, event) {
@@ -481,6 +499,7 @@ export function installRulesSheet093(Sheet) {
     const masteryLimit = masteryLimit093(trans);
     const masteryLevel = masteryLevel093(trans);
     const automated = transformationAspects(this.actor.system, trans).filter(aspect => entry.referenceAspects.includes(aspect));
+    const fields = formFields093(this.actor.system,trans,masteryLevel,monstrousNames,CATALOGS_093.racialTraits.bioAndroid);
     const groups = entry.traitGroups.map(group => {
       const needed = group.kind === 'mastery' ? Number(/\((\d+)\)$/.exec(group.name)?.[1] || 1) : 0;
       const masteryStatus = masteryLimit > 1 && needed ? ` · ${needed <= masteryLevel ? 'Liberada' : `Requer maestria ${needed}`}` : '';
@@ -490,7 +509,7 @@ export function installRulesSheet093(Sheet) {
         ${group.effects.map(effect => `
           <div class="tf-trait-effect-row">
             <div class="tf-reference-label" data-dbu-share-text>
-              <strong>Efeito ${escape(effect.level)}</strong>
+              <strong>${effect.keyword === 'Referência' ? 'Resumo' : 'Efeito '+escape(effect.level)}</strong>
               <span class="tf-trait-keyword-badge ${escape(effect.activationType)}">[${escape(effect.keyword)}]</span>
             </div>
             <div class="tf-trait-effect-text" data-dbu-share-text>${escape(effect.summary)}</div>
@@ -512,6 +531,13 @@ export function installRulesSheet093(Sheet) {
         ${automated.length ? `<div class="tf-detail-aspects"><strong>Aspectos automáticos</strong> ${escape(automated.join(', '))}</div>` : ''}
         <div class="tf-detail-aspects"><strong>Aspectos de referência</strong> ${escape(entry.referenceAspects.filter(aspect => !automated.includes(aspect)).join(', ') || 'Nenhum listado')}</div>
         <div class="tf-detail-prereqs"><strong>Pré-requisitos</strong> ${escape(entry.prerequisites || 'Nenhum listado')}</div>
+        ${fields.length ? '<div class="dbu-form-choices">' : ''}
+        ${fields.map(field=>`<label class="tf-detail-aspects">${escape(field.label)}
+          <select data-form-choice="${field.id}" ${this.isEditable ? '' : 'disabled'}>
+            <option value="">${field.options.length ? "Selecione" : "Confira os genes e pré-requisitos da forma anterior"}</option>
+            ${field.options.map(o=>`<option value="${escape(o.value)}" ${trans.formChoices093?.[field.id] === o.value ? 'selected' : ''}>${escape(o.label)}</option>`).join('')}
+          </select></label>`).join('')}
+        ${fields.length ? '</div>' : ''}
         ${traitGrant ? `
           <label class="tf-detail-aspects">${escape(traitGrant.label)} · Traço secundário
             <select data-majin-transform-trait ${this.isEditable ? "" : "disabled"}>
@@ -527,6 +553,27 @@ export function installRulesSheet093(Sheet) {
         const root = html[0] || html;
         bindRuleSharing(root, this.actor);
         if (!this.isEditable) return;
+        for (const input of root.querySelectorAll?.('[data-form-choice]') || []) {
+          input.addEventListener('change', async () => {
+            const rows = structuredClone(this.actor.system.transformations || []);
+            const row = rows.find(t=>t.id === trans.id && t.catalogKey === trans.catalogKey);
+            if (!row) return;
+            const field = input.dataset.formChoice;
+            const config = row.formChoices093 ??= {};
+            if (field.startsWith('save') && input.value && config[field === 'save1' ? 'save2' : 'save1'] === input.value) {
+              input.value = config[field] || '';
+              return warn('Escolha dois Saving Throws diferentes.');
+            }
+            config[field] = input.value;
+            const controls = root.querySelectorAll('[data-form-choice]');
+            for (const control of controls) control.disabled = true;
+            try {
+              await this.actor.update({'system.transformations':rows});
+            } finally {
+              for (const control of controls) control.disabled = false;
+            }
+          });
+        }
         const select = root.querySelector('[data-majin-transform-trait]');
         select?.addEventListener('change', async () => {
           await saveMajinTransformationTrait093(this.actor, trans, select.value);
@@ -575,7 +622,7 @@ export function installRulesSheet093(Sheet) {
     const bb = system.battleBorn || {};
     const options = Object.fromEntries(Object.entries(battleBornCaps093(system))
       .filter(([roll, cap]) => (bb[roll] || 0) < cap)
-      .map(([roll, cap]) => [roll, { label: `${roll} (${bb[roll] || 0}/${cap})`, callback: () => roll }]));
+      .map(([roll, cap]) => [roll, { label: `${roll} (${bb[roll] || 0}/${roll === 'wound' && bb.unstable ? '∞' : cap})`, callback: () => roll }]));
     if (!Object.keys(options).length) return 'maxed';
     const selected = await Dialog.wait({ title: 'Born for Battle — '+source, content: '<p>Escolha onde aplicar o stack (+1(T)).</p>', buttons: options });
     if (!Object.hasOwn(options, selected)) return;

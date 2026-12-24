@@ -1,3 +1,4 @@
+import { bioPower, geneticForm, superGenetic } from './additions-v093.mjs';
 import { BESTIAL_TRAITS_CATALOG } from '../data/bestial-traits-catalog.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093 } from './v093.mjs';
@@ -62,7 +63,10 @@ export function adaptationView093(system, transformations = system.transformatio
   const perfection = transformations
     .filter(form => form.catalogKey === 'r093_perfection_perfection' && form.active)
     .reduce((sum, form) => sum + Math.min(2, parseInt(form.gradeOrStacks, 10) || 1), 0);
-  const max = 3 + Number(option === 'Pursuit of Perfection') + Number(hasWeapon) + Number(!!holdingForm) + Math.min(2, perfection);
+  const power = transformations.find(t=>t.active && t.catalogKey === bioPower);
+  const formBonus = power ? 1 + Number(power.masteryLevel >= 3)
+    : Number(transformations.some(t=>t.active && [geneticForm,superGenetic].includes(t.catalogKey)));
+  const max = 3 + formBonus + Number(option === 'Pursuit of Perfection') + Number(hasWeapon) + Number(!!holdingForm) + Math.min(2, perfection);
   const state = system.rules093State?.adaptation || {};
   return { points: Math.min(max, integer(state.points)), max, option, state };
 }
@@ -73,7 +77,8 @@ export function adaptationGain093(actor, trigger, round) {
   const choices = { dodge: 'Genetic Agility', survive: 'Genetic Survivor', damage: 'Genetic Aggressor' };
   if (trigger !== 'power' && (!choices[trigger] || !round || view.option !== choices[trigger] || view.state.gainRound === round)) return {};
   return { [adaptationPath093]: {
-    ...view.state, points: view.points + 1, ...(trigger === 'power' ? {} : { gainRound: round })
+    ...view.state, points: Math.min(view.max,view.points + 1 + Number(trigger === 'power' &&
+      actor.system.transformations?.some(t=>t.active && t.catalogKey === bioPower) === true)), ...(trigger === 'power' ? {} : { gainRound: round })
   } };
 }
 
@@ -142,6 +147,10 @@ export function larvaModifier093(system, transformation, attribute) {
 }
 
 export function bioAndroidStress093(system, transformation) {
+  if (uses093(system) && transformation.catalogKey === superGenetic) {
+    const base = system.transformations?.find(t=>t.catalogKey === geneticForm);
+    return (Number(base?.stressTest) || 12) + 9;
+  }
   if (!uses093(system) || transformation.catalogKey !== evolved) return null;
   const base = system.transformations?.find(form => form.catalogKey === baseForm);
   return (Number(base?.stressTest) || CATALOGS_093.transformations[baseForm].stressTest) + 4;
@@ -149,6 +158,11 @@ export function bioAndroidStress093(system, transformation) {
 
 export function bioAndroidFormIssue093(system, transformation) {
   if (!uses093(system)) return '';
+  if ([bioPower,geneticForm,superGenetic].includes(transformation.catalogKey) && system.race !== 'bioAndroid') return 'Esta forma exige Bio-Android.';
+  if (transformation.catalogKey === geneticForm && !system.racialTraits?.some(id=>id.startsWith('r093_genetic_splicing_')))
+    return 'Genetic Form exige o fator Genetic Splicing.';
+  if (transformation.catalogKey === superGenetic && !system.transformations?.some(t=>t.catalogKey === geneticForm && t.masteryLevel >= 2))
+    return 'Super Genetic Form exige Genetic Form com maestria completa.';
   if (transformation.catalogKey === larva && (!hasUncannyMonster093(system, 1) || !integer(system.tracking?.holdingBackStacks)))
     return 'Larva Form exige Uncanny Monster e pelo menos 1 stack de Holding Back.';
   if (transformation.catalogKey === suppressedGenetics093 || transformation.catalogKey === 'r093_awoken_genetics_true_genetics') {

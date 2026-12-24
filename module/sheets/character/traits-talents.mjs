@@ -156,7 +156,7 @@ export const traitsTalentsMethods = {
 
       context.bbStrikePips = makePips(bb.strike, Math.max(bb.strike, cap));
       context.bbDodgePips = makePips(bb.dodge, Math.max(bb.dodge, cap));
-      context.bbWoundPips = makePips(bb.wound, Math.max(bb.wound, bb.woundCap || cap));
+      context.bbWoundPips = bb.unstable ? [] : makePips(bb.wound, Math.max(bb.wound, bb.woundCap || cap));
       context.racialBonuses = system.racialBonuses || { has: {} };
       context.hasRacialBonuses = Object.values(context.racialBonuses.has || {}).some(v => v);
       context.battleBornTraitId = "908d85ede236e3ce";

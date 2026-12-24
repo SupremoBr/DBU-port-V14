@@ -1,3 +1,4 @@
+import { legendaryMonster, factorFields093 } from './additions-v093.mjs';
 import { weatherNames } from './region-environment-v093.mjs';
 import { getActiveBestialTraits } from '../racial-automation/bestial-traits.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
@@ -19,7 +20,7 @@ export function monsterOptions(system) {
   const uncanny = uncannyTraitsView093(system)?.selection;
   const species = ids.includes('r093_custom_species_monstrous');
   const plant = ids.includes('r093_monster_plant_monster');
-  const monsters = [grant && choices.monster, uncanny?.monster,
+  const monsters = [system.transformations?.find(t=>t.active && t.catalogKey === legendaryMonster)?.formChoices093?.monster, grant && choices.monster, uncanny?.monster,
     species && system.racialOptionSelections?.r093_custom_species_monstrous?.monster,
     plant && 'Elemental Assault', ids.includes('r093_monster_mummy') && 'Extension Attack'];
   const bestial = getActiveBestialTraits(system);
@@ -39,7 +40,7 @@ export function monsterView(system) {
   const ids = effectiveRacialTraitIds093(system);
   const settings = system.racialOptionSelections || {};
   const config = settings.monsterConfig || {};
-  const fields = [];
+  const fields = factorFields093(system,globalThis.CONFIG?.DBU?.skillsData || []);
   const select = (path, label, options, value) => {
     const pairs = Array.isArray(options) ? options.map(name => [name, name]) : Object.entries(options);
     fields.push({ path, label, options: rows(pairs, value) });

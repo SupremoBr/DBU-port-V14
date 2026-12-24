@@ -102,6 +102,7 @@ export async function prepareDefenseCard({ actor, choice, targets, modifiers, co
     selection.combination ? "Multiple Arms · +1 Strike" : "",
     source.advantages?.some(row => row.grantSource === "Favored Technique") ? "Favored Technique" : "",
     (source.weaponCategory === "slashing" || source.profile === "Elemental (Wind)") ? "Slashing · Diminishing Defense na declaração" : "",
+    selection.amplifier ? "Signature Amplifier +1 EC" : "",
     choice.use?.technician ? "Technician" : "",
     selection.technicianIgnore ? "Desvantagens ignoradas" : "",
     selection.quickMaster ? "Quick to Master · " + (selection.quickMaster === "charge" ? "+1 EC" : selection.quickMaster) : "",

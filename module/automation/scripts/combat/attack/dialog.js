@@ -257,6 +257,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
           ),
           drainingAttack: !!html.find("#dbu-draining-attack").prop("checked"),
           quickMaster: html.find("#dbu-quick-master").val() || "",
+          amplifier: !!html.find("#dbu-amplifier").prop("checked"),
           technicianIgnore: !!html.find("#dbu-tech-ignore").prop("checked"),
           lastResort: !!html.find("#dbu-lastResort").prop("checked"),
           enhanced: !!html.find("#dbu-enhanced").prop("checked"),
@@ -308,6 +309,7 @@ export async function promptAttack(actor, context, targetTokens, options) {
           `<label><input type="checkbox" id="dbu-${key}"> ${title}${key === "lastResort" ? "" : " · 1/rodada"}</label>`).join("");
         const source = sources[Number(sourceSelect?.value)]?.source;
         const gate = signatureTriggers093(actor.system, source, roundKey(actor, game.combat));
+        if (gate.amplifier) triggers.innerHTML += '<label><input type="checkbox" id="dbu-amplifier"> Signature Amplifier · +1 Energy Charge · 1/encontro</label>';
         if (gate.technician) triggers.innerHTML += '<span>Technician · ' + (gate.room > 0 ? '+1 Energy Charge' : 'limite de cargas') + '</span>';
         if (gate.ignore) triggers.innerHTML += '<label><input type="checkbox" id="dbu-tech-ignore"> Ignorar desvantagens · 1/encontro</label>';
         if (gate.quick) {

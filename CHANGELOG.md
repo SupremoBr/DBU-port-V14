@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.136] — Adições de dezembro
+
+- Sete entradas no catálogo com resumos e links oficiais. Legendary Monster e Peak of Power entram como Awakenings. Bio Power, Genetic Form, Super Genetic Form, Savior from Heaven e Super Saiyan Sword aparecem entre as formas.
+- A janela de traços da transformação salva escolhas por forma. Genetic Form filtra os 18 Genetic Traits pelos genes da ficha e Super Genetic Form filtra os 18 Super Genetic Traits pelas escolhas da forma dominada. Bio Power aumenta o limite de AP e o ganho em Power Up. Savior from Heaven libera stacks de Wound e ajusta CT e Surgency na forma ativa.
+- Em Racial Factors, More than a Minion acrescenta duas escolhas de Score e duas de perícia e permite registrar Stand Out. A elegibilidade da raça de Minion deve ser conferida na mesa.
+- Atualizados os 13 Cybernetic Traits com os IDs existentes. Até quatro concedem benefícios. Cyborg concede até três e ajusta Racial Life e Surgency. Signature Amplifier aplica Power Shot grátis e oferece uma carga por encontro para ataques físicos ou de energia com técnicas.
+- Automação parcial. Os efeitos específicos de cada gene e de Stand Out, Revamped, custos e gatilhos especiais ainda exigem conferência no site. As escolhas não compram automaticamente talentos, itens ou habilidades.
+
 ## [1.0.12-rules093-alpha.135] — Técnicas, fatores e defesa
 
 - Balanced Warrior aumenta os modificadores de Force e Magic quando os Scores coincidem, até o limite do Tier. O desconto de 1(T) nos ataques acumula com Technician em técnicas, respeitando o mínimo do perfil.

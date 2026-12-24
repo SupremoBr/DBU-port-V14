@@ -131,6 +131,7 @@ async function executeAttack(actor, attackerToken, sheet, context, choice, targe
   const usesUpdate = Object.fromEntries(spent.map(([key]) =>
     [`system.rules093State.attackUses.${key}`, choice.blueprintRound]));
   if (modifiers.fighter) usesUpdate["system.rules093State.fighter.mode"] = "";
+  if (choice.selection.amplifier) usesUpdate["system.combatTabState.resourceUsage.encounter.signatureAmplifier"] = 1;
   if (choice.selection.technicianIgnore) usesUpdate["system.combatTabState.resourceUsage.encounter.technicianIgnore"] = 1;
   if (choice.selection.lastResort) usesUpdate["system.combatTabState.resourceUsage.encounter.lastResort"] = 1;
   if (Object.keys(usesUpdate).length) await actor.update(usesUpdate);

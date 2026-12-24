@@ -1,3 +1,4 @@
+import { minionChoices093 } from '../rules/additions-v093.mjs';
 /**
  * TypeDataModel for the "character" actor type.
  * Mirrors CHARACTER_DATA + app.js state from the web version.
@@ -208,6 +209,7 @@ function transformationField() {
     tierRequirement: new StringField({ initial: "" }),
     mastered: new BooleanField({ initial: false }),
     awakeningAbilities: new ObjectField(),
+    formChoices093: new ObjectField(),
     grantedMajinTraitId: new StringField({ initial: "", blank: true }),
     pureFormTraitId: new StringField({ initial: "", blank: true }),
     masteryLevel: new NumberField({ initial: null, nullable: true, integer: true, min: 0, max: 4 }),
@@ -714,7 +716,7 @@ export default class DBUCharacterData extends foundry.abstract.TypeDataModel {
       battleBorn: new SchemaField({
         strike: new NumberField({ required: true, nullable: false, initial: 0, integer: true, min: 0, max: 5 }),
         dodge: new NumberField({ required: true, nullable: false, initial: 0, integer: true, min: 0, max: 5 }),
-        wound: new NumberField({ required: true, nullable: false, initial: 0, integer: true, min: 0, max: 5 }),
+        wound: new NumberField({ required: true, nullable: false, initial: 0, integer: true, min: 0 }),
         undying: new BooleanField({ initial: false })
       }),
 
@@ -927,7 +929,9 @@ export default class DBUCharacterData extends foundry.abstract.TypeDataModel {
       if (attr) {
         if (rows.length > 0) attr.progression = progressionTotals[key];
         const downtimeGain = this.downtime?.gains?.attributes?.[key] ?? 0;
-        attr.score = 1 + (attr.racial ?? 0) + (attr.progression ?? 0) + downtimeGain;
+        const choices = minionChoices093(this);
+        attr.score = 1 + (attr.racial ?? 0) + (attr.progression ?? 0) + downtimeGain
+          + Number([choices?.attribute1,choices?.attribute2].includes(key));
       }
     }
   }

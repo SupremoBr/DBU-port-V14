@@ -1,3 +1,4 @@
+import { savior } from './additions-v093.mjs';
 import { geneticSaves093 } from './bio-android-v093.mjs';
 import { effectiveRacialTraitIds093 } from "./majin-transformations-v093.mjs";
 import { matchesRacialSubrace093 } from './racial-tracker-v093.mjs';
@@ -27,7 +28,9 @@ export function racialLife093(system, race = system.race) {
 export function battleBornCaps093(system) {
   const cap = 2;
   const bonus = system.race === 'saiyan' ? racialPassiveBonuses093(system, 1, 1).battleBornWoundCap : 0;
-  return { strike: cap, dodge: cap, wound: cap + (bonus || 0) };
+  const unstable = uses093(system) && system.race === 'saiyan' && system.transformations?.some(t=>t.active && t.catalogKey === savior);
+  // Expose the next available slot without allocating an unbounded pip list.
+  return { strike: cap, dodge: cap, wound: unstable ? Math.max(cap, (system.battleBorn?.wound || 0)+1) : cap + (bonus || 0) };
 }
 
 export function warriorOfTwoWorldsWound093(system, tier) {
@@ -46,6 +49,7 @@ export function applyRacial093(system, tier, baseTier) {
   const heritageStackCount = system.rules093State?.bornLimitOverride ? 3 : 0;
   bb.cap = caps.strike;
   bb.woundCap = caps.wound;
+  bb.unstable = system.race === 'saiyan' && !!system.transformations?.some(t=>t.active && t.catalogKey === savior);
   bb.maxTotal = 0;
   for (const [roll, cap] of Object.entries(caps)) {
     // Heritage 2 can set a roll to three stacks without changing its normal limit.

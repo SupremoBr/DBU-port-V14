@@ -44,7 +44,7 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.equal(talent.category, category);
     assert.ok(talentCategories[category].includes(talent.id));
   }
-  assert.equal(Object.keys(CONFIG.DBU.transformationsCatalog).length,465);
+  assert.equal(Object.keys(CONFIG.DBU.transformationsCatalog).length,472);
   assert.equal(CONFIG.DBU.profileKpCosts.Beam,8);
   assert.equal(CONFIG.DBU.racialSkillRanks.yardrat,3);
   assert.equal(CONFIG.Actor.documentClass.name,'DBUActor');
@@ -92,6 +92,24 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     if (Object.values(definition).every(field => field instanceof TestField)) return [key, initial(definition)];
     return [key, undefined];
   }));
+
+  await t.test('Minion No More adds two distinct scores and free skill ranks only while eligible', () => {
+    const key = 'r093_minion_no_more_more_than_a_minion';
+    const opts = {attribute1:'ag',attribute2:'te',skill1:'perception',skill2:'investigation'};
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race:'customSpecies',level:1,rulesVersion:'0.9.3',racialTraits:[key],racialOptionSelections:{[key]:opts}
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(),{system,items:[]});
+    const stats = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return [system.attributes.ag.score,system.attributes.te.score,system.skills.perception?.rank || 0,system.skills.investigation?.rank || 0];
+    };
+    assert.deepEqual(stats(),[2,2,1,1]);
+    assert.deepEqual(stats(),[2,2,1,1]);
+    system.racialTraits=[];
+    assert.deepEqual(stats(),[1,1,0,0]);
+  });
 
   await t.test('Balanced Warrior caps its bonus on equal scores, stacking with Technician once', () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
@@ -393,8 +411,8 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.deepEqual(withPassives, {
       insight: baseline.insight + 2, insightScore: baseline.insightScore,
       cognitive: baseline.cognitive + 2, awareness: baseline.awareness + 2,
-      life: baseline.life + 5 * 6, soak: baseline.soak + 2, dr: baseline.dr + 4, damage: baseline.damage - 6,
-      surgency: baseline.surgency + 4, healing: `4d10+${baseline.surgency + 4}`, ki: baseline.ki + 4,
+      life: baseline.life + 2 * 5, soak: baseline.soak + 2, dr: baseline.dr + 4, damage: baseline.damage - 6,
+      surgency: baseline.surgency, healing: `4d10+${baseline.surgency}`, ki: baseline.ki,
       normalSpeed: baseline.normalSpeed + 2, boostedSpeed: baseline.boostedSpeed + 2,
       dodge: baseline.dodge + 2,
     });

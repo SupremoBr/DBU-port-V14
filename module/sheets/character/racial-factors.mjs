@@ -35,7 +35,7 @@ export function openRacialFactorSelector(actor, catalog) {
             <div>
               <strong class="trait-selector-name">${escape(name)}</strong>
               <span>· ${escape(factor.name)}</span>
-              <p>Troca ${escape(replacementFor(factor))}. Limite do fator: ${factor.limit}.</p>
+              <p>${factor.standalone ? 'Não substitui um traço.' : 'Troca ' + escape(replacementFor(factor)) + '.'} Limite do fator: ${factor.limit}.</p>
               ${factor.prerequisites ? `<p>Pré-requisito: ${escape(factor.prerequisites)}</p>` : ''}
               <a href="${escape(url)}" target="_blank" rel="noopener noreferrer">Regra oficial</a>
             </div>
@@ -66,6 +66,10 @@ export function openRacialFactorSelector(actor, catalog) {
         const current = source();
         const traits = current.racialTraits || [];
         if (current.race !== initial.race || traits.includes(id) || !rows.some(row => row.id === id)) return;
+        if (id === 'r093_minion_no_more_more_than_a_minion' && current.minion?.enabled) return ui.notifications.warn('Minion No More exige um personagem não Minion.');
+        if (id.startsWith('r093_cybernetic_enhancement_') && !id.endsWith('_cyborg') &&
+          new Set(traits.filter(t => t.startsWith('r093_cybernetic_enhancement_') && !t.endsWith('_cyborg'))).size >= 4)
+          return ui.notifications.warn('Limite de quatro Cybernetic Traits. Remova um antes de trocar.');
         adding = true;
         try {
           await actor.update({ 'system.racialTraits': [...traits, id] });

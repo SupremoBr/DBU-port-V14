@@ -1,3 +1,4 @@
+import { racialPassiveBonuses093 } from "../../rules/racial-passives-v093.mjs";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -272,7 +273,7 @@ export const combatResourcesMethods = {
     const usageKey = "surge:maneuver";
     const used = system.combatTabState?.resourceUsage?.encounter?.[usageKey] || 0;
     if (unrelenting && (type !== "healing" || system.lifePoints.value > 0 || system.combatTabState?.resourceUsage?.encounter?.triggeredDefeated)) return;
-    if (!unrelenting && used > 0) {
+    if (!unrelenting && used >= 1 + (racialPassiveBonuses093(system,1,1).extraSurge || 0)) {
       const ok = await Dialog.confirm({
         title: "Surge Maneuver",
         content: `<p>The Surge Maneuver has already been used this Encounter (1/Encounter). Use another Surge anyway (granted by a different effect, e.g. Namekian Biology, talents…)?</p>`

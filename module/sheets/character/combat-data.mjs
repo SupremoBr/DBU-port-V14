@@ -1,3 +1,4 @@
+import { racialPassiveBonuses093 } from "../../rules/racial-passives-v093.mjs";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { perfectKiControlTier093 } from "../../rules/transformation-aspects-v093.mjs";
@@ -258,7 +259,7 @@ export const combatDataMethods = {
     ].filter(r => r.value > 0 || r.max > 0);
     context.quickCombatResources = quickCombatResources;
     context.hasQuickCombatResources = quickCombatResources.length > 0;
-    context.surgeManeuverUsed = (system.combatTabState?.resourceUsage?.encounter?.["surge:maneuver"] || 0) > 0;
+    context.surgeManeuverUsed = (system.combatTabState?.resourceUsage?.encounter?.["surge:maneuver"] || 0) > (racialPassiveBonuses093(system,1,1).extraSurge || 0);
     context.universeSeed = {
       universalPower: Number(system.universeSeed?.universalPower || 0),
       integrated: !!system.universeSeed?.integrated

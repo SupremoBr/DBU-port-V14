@@ -52,10 +52,10 @@ test('racial stat automation uses only catalogued passives and respects selectio
     racialOptionSelections: { [heran]: { 3: 'Riches of Mysticism' } },
   };
   const totals = () => racialPassiveBonuses093(system, 3, 2);
-  assert.deepEqual(totals(), { racialLife: 2, dr: 2, in: 3, cognitiveSave: 3 });
+  assert.deepEqual(totals(), { dr: 3, corporealSave: 3, in: 3, cognitiveSave: 3, sc:3, pe:3 });
   system.tracking.powerStacks = 2;
   system.racialOptionSelections[heran][3] = 'Riches of Might';
-  assert.deepEqual(totals(), { racialLife: 5, dr: 2, in: 3, cognitiveSave: 3, sc: 3, pe: 3, might: 3 });
+  assert.deepEqual(totals(), { racialLife: 3, dr: 3, corporealSave: 3, in: 3, cognitiveSave: 3, sc: 3, pe: 3, might: 3 });
   system.rulesVersion = '0.9.2';
   assert.deepEqual(totals(), {});
 });

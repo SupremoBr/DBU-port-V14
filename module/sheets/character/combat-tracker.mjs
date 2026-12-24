@@ -378,7 +378,7 @@ export const combatTrackerMethods = {
       sd.advantages?.some(row => ["Concentrated Strike", "Minion Destroyer", "Widespread Assault"].includes(row.name)) ||
       sd.disadvantages?.some(row => row.name === "Lead Up") || ["Elemental (Fire)", "Elemental (Wind)"].includes(sd.profile) || sd.weaponCategory === "slashing" ||
       this.actor.system.talents?.some(id => ["r093_artful_strike", "r093_bruising_wound", "r093_archetype_focus", "r093_enhanced_fist"].includes(id)) ||
-      this.actor.system.racialTraits?.some(id => ["r093_earthlings_last_resort", "r093_earthlings_experienced_fighter", "r093_mutation_technician", "r093_earthlings_quick_to_master"].includes(id)));
+      this.actor.system.racialTraits?.some(id => ["r093_earthlings_last_resort", "r093_earthlings_experienced_fighter", "r093_mutation_technician", "r093_earthlings_quick_to_master", "r093_cybernetic_enhancement_signature_amplifier"].includes(id)));
     if (!prepareOnly && (homing || targetModifiers || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
       const attackerToken = globalThis.canvas?.ready && tokenForActor(this.actor);
       if (attackerToken) {
