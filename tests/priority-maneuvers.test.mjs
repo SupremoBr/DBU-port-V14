@@ -83,7 +83,7 @@ test('Blockade refunds only the declared movement, debits defender and clears on
   await b.update(costUpdate(b,'movement','Movement',1,6,'standard',{moveId:'m',moveTurn:turnId093(),originX:0,originY:0,tokenUuid:'Token.B',rapid:true}));
   assert.equal(rapidMovement093(b.system),true);
   await request('blockade',{targetId:'B',moveId:'m'});
-  assert.equal(a.system.kiPool.value,18);
+  assert.equal(a.system.kiPool.value,20);
   assert.equal(roundPools093(a).counter.remaining,0);
   assert.equal(b.system.kiPool.value,22);
   assert.equal(b.system.status.capacitySpent,0);

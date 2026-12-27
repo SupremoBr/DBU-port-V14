@@ -10,7 +10,7 @@ import { getCatalogById, getRacialCatalogIndex } from "../../helpers/catalog-ind
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { ELEMENTAL_PROFILES_093 } from "../../rules/profiles-v093.mjs";
 import { adversaryBenefits093, adversaryRound093 } from "../../rules/adversaries-v093.mjs";
-import { uses093 } from "../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../rules/v093.mjs";
 import { openRacialFactorSelector } from "./racial-factors.mjs";
 
 const collapsedByActor = new Map();
@@ -171,7 +171,7 @@ export const traitsTalentsMethods = {
       const eb = uses093(system) ? {
         has: { earthlingResolve: resolve, experiencedFighter: ids.includes("r093_earthlings_experienced_fighter") },
         thresholdsBelow: count, earthlingResolveStrike: count * tier, earthlingResolveWound: count * tier,
-        efKiCost: 3 * tier, efStrikeBonus: 2 * tier, efWoundBonus: 3 * tier, efDodgeBonus: 2 * tier
+        efKiCost: 3 * kiCostTier(system), efStrikeBonus: 2 * tier, efWoundBonus: 3 * tier, efDodgeBonus: 2 * tier
       } : system.earthlingBonuses || { has: {} };
       context.earthlingBonuses = eb;
       context.hasEarthlingBonuses = Object.values(eb.has || {}).some(v => v);
@@ -429,7 +429,7 @@ export const traitsTalentsMethods = {
     if (uses093(system)) {
       if (!system.racialTraits?.includes("r093_earthlings_experienced_fighter") || !["strike","dodge","wound"].includes(mode)) return;
       const round = roundKey(this.actor, game.combat);
-      const cost = 3 * (system.tier || 1);
+      const cost = 3 * kiCostTier(system);
       const targets = Array.from(game.user.targets || []);
       if (targets.length !== 1 || !targets[0].actor || targets[0].actor === this.actor) return ui.notifications.warn("Marque um oponente.");
       if (system.rules093State?.fighter?.round === round || system.kiPool.value < cost) return ui.notifications.warn("Experienced Fighter já usado ou Ki insuficiente.");

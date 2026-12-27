@@ -1,9 +1,9 @@
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { turnId093 } from "../../../rules/priority-maneuvers-v093.mjs";
-import { uses093 } from "../../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../../rules/v093.mjs";
 import { requestGM, userOwnsActor } from "./authority.js";
 import {
-  actorFromContext, esc, gridDistanceSquares, num, postRuleCard, roundUses, targetOne, tier,
+  actorFromContext, esc, gridDistanceSquares, num, postRuleCard, roundUses, targetOne,
   tokenFromContext
 } from "./core.js";
 import { actorInActiveCombat, recordStandardAction, standardActionBudget } from "./economy.js";
@@ -31,7 +31,7 @@ export async function linked(context,key) {
     if (!target) return;
     packet.targetId = target.id;
     packet.moveId = target.actor.system.combatTabState?.rounds?.at(-1)?.actions?.findLast(r=>r.dbuStandardKey==="movement")?.moveId;
-    if (!packet.moveId || !await ask("Blockade",`<p>Contestar o movimento de ${esc(target.actor.name)}? 1 Counter e ${2*tier(actor)} Ki.</p>`,()=>true)) return ui.notifications.info("Blockade não iniciado. Marque um alvo que declarou Movement.");
+    if (!packet.moveId || !await ask("Blockade",`<p>Contestar o movimento de ${esc(target.actor.name)}? 1 Counter e ${2 * kiCostTier(actor.system)} Ki.</p>`,()=>true)) return ui.notifications.info("Blockade não iniciado. Marque um alvo que declarou Movement.");
   }
   if (game.user.isGM) return applyLinked(packet,game.user);
   const response = await requestGM("dbuaLinkedRequest",packet);

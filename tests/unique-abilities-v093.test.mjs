@@ -42,8 +42,8 @@ test('sheet uses current costs, presents saved legacy advancements and filters l
   sheet._prepareUniqueData(context, system);
   const [binding] = context.characterUniques;
   assert.equal(binding.chooseType, true);
-  assert.equal(binding.kpResolved, 30);
-  assert.equal(binding.kpEffective, 15);
+  assert.equal(binding.kpResolved, 20);
+  assert.equal(binding.kpEffective, 10);
   assert.equal(binding.tpCost, 21);
   assert.equal(binding.selectedAdvancements[0].name, 'Galactic Donut');
   assert.equal(binding.selectedAdvancements[0].unavailable, true);
@@ -165,7 +165,7 @@ test('Spirit Control choices persist, gate dependent abilities and keep advancem
   assert.match(hudV2Panel({ tab: 'unique', actor }), /Instant Transmission/);
   const context = {};
   sheet._prepareUniqueData(context, actor.system);
-  assert.equal(context.characterUniques[0].kpEffective, 12);
+  assert.equal(context.characterUniques[0].kpEffective, 8);
   actor.system.transformations[0].gradeOrStacks = '3/3';
   await pick(1, 'instant_transmission');
   assert.equal(view().abilities.length, 1);
@@ -177,7 +177,7 @@ test('Spirit Control choices persist, gate dependent abilities and keep advancem
   assert.equal(view().abilities.length, 3);
   assert.equal(sheet._calcUniqueTotalTP(actor.system), 10);
   sheet._prepareUniqueData(context, actor.system);
-  assert.equal(context.characterUniques[0].kpEffective, 6);
+  assert.equal(context.characterUniques[0].kpEffective, 4);
   actor.system.transformations[0].gradeOrStacks = '1/3';
   assert.equal(view().abilities.length, 1);
   await pick(0, 'spiritual_healing');

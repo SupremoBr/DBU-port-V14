@@ -3,7 +3,7 @@ import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { getRacialCatalogIndex } from "../../helpers/catalog-index.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { minimumUniqueKi093, uniqueAbilityOptions } from "../../rules/unique-abilities-v093.mjs";
-import { uses093 } from "../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../rules/v093.mjs";
 
 function prepareUniqueSelections(sheet, selection, data) {
   const options = uniqueAbilityOptions(data, selection.restrictions);
@@ -73,7 +73,7 @@ export const uniquePowersMethods = {
     const awakening = awakeningAbilities093(system);
     const uniques = awakening.abilities;
     const catalog = { ...CONFIG.DBU?.uniqueAbilitiesCatalog, ...awakening.catalog };
-    const uaTier = system.tier || 1;
+    const uaTier = kiCostTier(system);
     const uaBaseTier = system.baseTier || 1;
     const uaTalents = system.talents || [];
     const ecSelection = system.talentSelections?.energyControlTechniqueId;
@@ -84,7 +84,7 @@ export const uniquePowersMethods = {
       // Calculate TP cost for this unique
       const tpCost = this._calcUniqueTPCost(ua, data);
 
-      // KP Cost resolved at current tier + Energy Control / Technique Master
+      // KP Cost resolved at cost tier + Energy Control / Technique Master
       // reduction (−2(T)) for Technical Unique Abilities (talents-catalog).
       const kpResolved = this._resolveUAKpCost(data.kpCost, uaTier, uaBaseTier);
       const chooseType = !!data.source && data.abilityType === "Technical/Magical";
@@ -269,7 +269,7 @@ export const uniquePowersMethods = {
     const costTier = uses093(system) ? system.baseTier || 1 : tier;
     const baseCost = 8 * costTier;
     const discount = (hasDiploma || mgL5) ? 2 * tier : 0;
-    const floor = uses093(system) ? minimumUniqueKi093(baseCost, tier) : 0;
+    const floor = uses093(system) ? minimumUniqueKi093(baseCost, costTier) : 0;
     const kpActivate = Math.max(floor, baseCost - discount);
     return { kpActivate, kpSustain: Math.ceil(kpActivate / 2), kpRegain: 6 * costTier };
   },

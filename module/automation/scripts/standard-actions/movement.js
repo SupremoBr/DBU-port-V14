@@ -4,7 +4,7 @@ import { recordStandardAction, validateActionUse } from "./economy.js";
 import { validateGrappleMovement } from "./grapple-state.js";
 import { costUpdate } from "./priority.js";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
-import { uses093 } from "../../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../../rules/v093.mjs";
 
 function count(value) {
   const number = Number(value);
@@ -14,7 +14,7 @@ function count(value) {
 export function calculateMovement(system, { squares, rapid = false, discount = 0 } = {}) {
   const normal = count(system?.status?.normalSpeed ?? system?.speed?.normal);
   const boosted = Math.max(normal, count(system?.status?.boostedSpeed ?? system?.speed?.boosted));
-  const tier = Math.max(1, count(system?.tier));
+  const tier = kiCostTier(system);
   const distance = Number(squares);
   const valid = Number.isInteger(distance) && distance > 0 && distance <= boosted;
   const currentRules = uses093(system);

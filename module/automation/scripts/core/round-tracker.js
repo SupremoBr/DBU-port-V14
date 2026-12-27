@@ -1,4 +1,4 @@
-import { uses093 } from "../../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../../rules/v093.mjs";
 import { defendKiCost093 } from "../../../rules/defenses-v093.mjs";
 // DBU Automation — Round Tracker / registro de Defend
 export function dbuGetCurrentRound(actor, cts) {
@@ -42,9 +42,7 @@ export async function dbuRecordDefend(
     cts
   );
 
-  const tier = Number(
-    actor.system.tier || 1
-  );
+  const tier = kiCostTier(actor.system);
 
   const names = {
     parry: "Parry",

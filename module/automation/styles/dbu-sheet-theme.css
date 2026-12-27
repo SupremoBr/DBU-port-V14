@@ -816,6 +816,14 @@
   gap: 4px 10px;
   font-size: 12px;
 }
+.dbu-old.sheet .dbu-breakthrough select {
+  width: auto;
+  min-height: 28px;
+  background: #091725;
+  color: #effaff;
+  border: 1px solid #4885a6;
+  border-radius: 4px;
+}
 .dbu-old.sheet .dbu-gravity-main input[type="number"] {
   width: 48px;
   min-height: 26px;

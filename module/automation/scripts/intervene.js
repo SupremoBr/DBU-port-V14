@@ -9,7 +9,7 @@ import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { weatherBotchThreshold } from "../../rules/region-environment-v093.mjs";
 import { defenseAdjustments } from "./combat/defense-adjustments.js";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
-import { uses093 } from "../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../rules/v093.mjs";
 import { attackForResolvedTarget } from "./combat/combination.js";
 import { privateRollJournal, sealRoll } from "./core/private-rolls.js";
 import { sendRequest, listenRequests } from "./core/authorized-request.js";
@@ -1029,8 +1029,7 @@ async function startReflect(message, reflectorId) {
   const targets = availableReflectTargets(reflector, attack);
   if (!targets.length) return ui.notifications.warn("Nenhum alvo disponível no mapa para Reflect.");
 
-  const tier = Number(reflector.system.tier || 1);
-  const normalCost = 5 * tier;
+  const normalCost = 5 * kiCostTier(reflector.system);
   const options = targets.map(({ actor, token }) =>
     `<option value="${participantReference(actor, token).key}" ${actor.id === attack.attackerId ? "selected" : ""}>${esc(actor.name)}${actor.id === attack.attackerId ? " (atacante original)" : ""}</option>`
   ).join("");

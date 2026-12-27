@@ -160,7 +160,7 @@
       "hash": "ed0d0862a877913a5f5345079432c901289c19456b59e593e72ab828dfa6a217",
       "length": 2,
       "async": false,
-      "rules093Hash": "74f4799c2f35b1405a6cc584d1c3d322ca3e4acd7288da4a350f2e711f305701"
+      "rules093Hash": "76dc12583fb22f35160cd8c20e1b3159f50e0daec326673e1cd79376d10634d0"
     },
     "_prepareShapeshiftConfig": {
       "hash": "a701542fc8e4add86b1f581f2fd5445d5c4c635536cc92cd8318b89d574d0fcb",
@@ -172,7 +172,7 @@
       "hash": "5f3800f208813c397b9ae3cda890ba314062f5d64bd0c66cdd5c8866f9516f45",
       "length": 1,
       "async": false,
-      "rules093Hash": "567561fcca266d9f5cd04a656565565a67a076ce4b10026441be85f05e49cdbc"
+      "rules093Hash": "0e28d418990b1ec617430aeacfec5f8a87bc0c41831c4882599b5e80dfb132a7"
     },
     "_onShapeshiftField": {
       "hash": "d27950bcd78819e6ca1e91198ffe5c3887780631c1646e92bef1a91fca8812e0",
@@ -352,7 +352,7 @@
       "hash": "0fb33d60ab412dca7035be513aa1e4a45f69d4d8916449faf07142380cc41e77",
       "length": 2,
       "async": false,
-      "rules093Hash": "badc9238a47c951ba27309c37d744e22c1d59b819edcc923dc97310408a8bbea"
+      "rules093Hash": "588a4c783d0b738ffa86d32d3ad7661387a4b461f0a94a9dac675105e272a8b6"
     },
     "_prepareManifestedPowerData": {
       "hash": "cac70b31ecbe60cfd58219613a6fd13c11bae5a35eed1b8406e5ed1c467d5fe8",
@@ -410,7 +410,7 @@
       "hash": "0c109d5f31f7119fd97bfc64c38d143727dd2a095659aca4ee9a0d42ee3fbeb6",
       "length": 1,
       "async": true,
-      "rules093Hash": "3f761fd393f49d5eccdc804c39b804125ddf06c68da1c8a697c33a29a61f58dd"
+      "rules093Hash": "f7fc4eb245b6db5545de4c6d7803ffb5076cb123eeee668f69ac03d514dbd9c6"
     },
     "_onExperiencedFighterDeactivate": {
       "hash": "d85d9971747fdbaecaa569d2e466e78c46ac3b8c5b9a39d752439926c243b433",
@@ -1622,7 +1622,7 @@
       "hash": "107bfc82ff4ad271e3dd06b55204849e90b6474e10fde2b6217d583419758e9b",
       "length": 1,
       "async": true,
-      "rules093Hash": "7a44a68dd1b3892ced7ba299486c032608d54ab8ea5988f635d16d63ab89af23"
+      "rules093Hash": "c04c25502fb371e5db645fd75a634c8f9f706f1e600174d3948eea3317dcb79f"
     },
     "_onTrackerTransformChange": {
       "hash": "f790ce3e3d5a630c200e16a6eff521671089512055b3a69f6420612d366d2e15",
@@ -1677,7 +1677,8 @@
       "hash": "9912568c02095c41413eb44b6ce8011bd1c51b2eba4399d4c9c67ffddd8e1bc6",
       "length": 1,
       "async": true,
-      "relocatedHash": "3540ce3295eabb27e3d66044a2077bcf2b5a5438ab093ea22cd7e2bf98163693"
+      "relocatedHash": "3540ce3295eabb27e3d66044a2077bcf2b5a5438ab093ea22cd7e2bf98163693",
+      "rules093Hash": "4d0fa7092c188c3f24181bc1ec6be0b40f218c15730772c3e7835e173b14e984"
     },
     "_onUseTrackerDirtyTrick": {
       "hash": "63d4b76c8c2c582e3925fc6f7562f510f13f4f3b57c2c095425079c5df98d2a4",
@@ -1703,7 +1704,8 @@
     "_onTrackerDefendOptionChange": {
       "hash": "608c733a7e591698188265b834cfd4e9dee60b613e07ce970c43466805279a4d",
       "length": 1,
-      "async": true
+      "async": true,
+      "rules093Hash": "496057ee8cb48ef87919ee242acc71073d695d1d0423e1d558902a9012707052"
     },
     "_onTrackerDefendInput": {
       "hash": "125530c43320798e0f87be21ab5c4f23d25ee7ee1ade01b37a23fc6995837924",

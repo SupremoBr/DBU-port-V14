@@ -111,6 +111,46 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.deepEqual(stats(),[1,1,0,0]);
   });
 
+  await t.test('Breakthrough changes combat Tier only and shares the +2 limit with buffs', async () => {
+    const { calculateMovement } = await import('../module/automation/scripts/standard-actions/movement.js');
+    const { checkAttackCosts } = await import('../module/automation/scripts/combat/attack/costs.js');
+    const { defendKiCost093 } = await import('../module/rules/defenses-v093.mjs');
+    const { kiCostTier } = await import('../module/rules/v093.mjs');
+    const encounter = {};
+    const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
+      race:'earthling', level:5, rulesVersion:'0.9.3', combatTabState:{resourceUsage:{encounter}}
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), {system, items:[]});
+    const prepare = current => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      assert.deepEqual([system.level,system.baseTier,system.tier,kiCostTier(system)], [5,2,current,2]);
+      const movement = calculateMovement({...system, status:{normalSpeed:2,boostedSpeed:4}}, {squares:3,rapid:true});
+      assert.equal(movement.cost,10);
+      assert.equal(defendKiCost093({...system,aspectEffects:{powerHighLevel:1}},'guard',1),20);
+      system.kiPool.value = system.status.maxCapacity = 50;
+      const attack = checkAttackCosts(actor, {tier:current,selection:{calledShot:true},source:{kiCost:6}}, {wager:0,draining:true});
+      assert.equal(attack.attackKiCost,14);
+    };
+    prepare(2);
+    encounter.breakthrough = '1';
+    prepare(3);
+    prepare(3);
+    encounter.breakthrough = 2;
+    prepare(4);
+    system.customBuffs = [
+      {active:true, effect:'ToP (Breakthrough)', flat:1},
+      {active:true, effect:'Ki Point Cost Attacks', T:1}
+    ];
+    prepare(4);
+    assert.equal(system.aptitudes.kiCostAttacks,2);
+    delete encounter.breakthrough;
+    prepare(3);
+    system.customBuffs = [];
+    prepare(2);
+    assert.equal(kiCostTier({tier:4,baseTier:2}),4);
+  });
+
   await t.test('Balanced Warrior caps its bonus on equal scores, stacking with Technician once', () => {
     const system = Object.assign(new CharacterModel(), initial(CharacterModel.defineSchema()), {
       race:'earthling', level:1, rulesVersion:'0.9.3', racialTraits:['r093_mutation_technician'], talents:[]

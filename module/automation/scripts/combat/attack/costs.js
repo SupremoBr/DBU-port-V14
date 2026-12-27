@@ -1,11 +1,12 @@
 import { channeledChaosAttackEffects093 } from "../../../../rules/chaos-die-v093.mjs";
 import { effectiveCondition } from "../../../../rules/attack-conditions-v093.mjs";
-import { uses093 } from "../../../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../../../rules/v093.mjs";
 import { maximumWager093 } from "../../../../rules/techniques-v093.mjs";
 
 // Payment stays on the revealed card. Reject unaffordable attacks before updating the tracker.
 export function checkAttackCosts(actor, choice, modifiers) {
-  const { tier, selection, source } = choice;
+  const { selection, source } = choice;
+  const tier = kiCostTier(actor.system, choice.tier);
   const { wager, draining } = modifiers;
   const chaos = channeledChaosAttackEffects093(actor, choice.combat);
   const attackKiCost = chaos.freeKi ? 0 : (selection.lastResort ? 0 : Math.max(0, Number(source.kiCost || 0))) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)

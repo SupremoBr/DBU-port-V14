@@ -11,7 +11,7 @@ import { getAreaSpec } from "../../automation/scripts/area-attack.js";
 import { surgingCharge093, surgingTargetsAllowed093, ragingBotch } from "../../rules/states-v093.mjs";
 import { createHiddenTrackerCard, privateRollJournal } from "../../automation/scripts/core/private-rolls.js";
 import { defendKiCost093 } from "../../rules/defenses-v093.mjs";
-import { uses093 } from "../../rules/v093.mjs";
+import { uses093, kiCostTier } from "../../rules/v093.mjs";
 import { pinpointInsight093, PROFILES_093, profileRoll093, rollLinked093, validFoundation } from "../../rules/profiles-v093.mjs";
 import { tokenForActor } from "../../automation/scripts/core/token-identity.js";
 import { initiateDuel, initiateClash } from "../../helpers/duel.mjs";
@@ -506,7 +506,7 @@ export const combatTrackerMethods = {
     const woundTag = woundCritRoll ? ` ${critTag(woundCritRoll)}` : (woundBotch ? ` ${botchTag()}` : "");
 
     const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-    const kiCost = chaos.freeKi ? 0 : (action.dbuLastResort ? 0 : (sd.kiCost || 0)) + (action.dbuCalledShot ? 2 * sysTier : 0);
+    const kiCost = chaos.freeKi ? 0 : (action.dbuLastResort ? 0 : (sd.kiCost || 0)) + (action.dbuCalledShot ? 2 * kiCostTier(this.actor.system) : 0);
 
     // ---- HIDDEN content: EVERYTHING except the attack name is masked —
     // profile/foundation, damage category, EC, cost, wager, buffs, CTs
@@ -942,8 +942,7 @@ export const combatTrackerMethods = {
     const round = (cts.rounds || []).find(r => r.roundNumber === roundNum);
     const action = round?.actions?.[actionIndex];
     const initAttackCost = Math.max(0, Number(action?.feintAttackCost) || 0);
-    const tier = this.actor.system.tier || 1;
-    const feintCost = 2 * tier;
+    const feintCost = 2 * kiCostTier(this.actor.system);
     // Pay the Feint's 2(T) KP now (whisper remaining to GM + owners)
     const ki = this.actor.system.kiPool?.value ?? 0;
     await this.actor.update({ "system.kiPool.value": Math.max(0, ki - feintCost) });
@@ -1073,7 +1072,7 @@ export const combatTrackerMethods = {
     const action = round.actions[actionIndex];
     action.defendOption = el.value;
     const opt = (this._defendCatalog || []).find(d => d.key === el.value);
-    action.kiCost = opt ? opt.costT * (this.actor.system.tier || 1) : 0;
+    action.kiCost = opt ? opt.costT * kiCostTier(this.actor.system) : 0;
     action.description = opt ? `Defend: ${opt.name}` : "";
     await this.actor.update({ "system.combatTabState": cts });
   },

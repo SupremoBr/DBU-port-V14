@@ -15,6 +15,11 @@ export const RULE_SOURCES = Object.freeze({
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const int = value => Math.max(0, Math.trunc(n(value)));
 export function uses093(system) { return system?.rulesVersion === RULES_VERSION; }
+// Breakthrough (Core Rules): temporary Tier increases never raise Ki costs.
+export function kiCostTier(system, fallback = 1) {
+  return Math.max(1, (uses093(system) && Number(system.baseTier)) || Number(system?.tier) || Number(fallback) || 1);
+}
+
 export function isLegacyLimitBreakType(type) {
   return /^limit[ _-]*break$/i.test(String(type ?? '').trim());
 }

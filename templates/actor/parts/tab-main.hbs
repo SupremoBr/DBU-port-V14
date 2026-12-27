@@ -93,6 +93,21 @@
     </section>
     {{/if}}
 
+    {{#if rules093}}
+    <section class="dbu-gravity dbu-gravity-main dbu-breakthrough" aria-label="Tier temporário">
+      <label><i class="fas fa-bolt"></i> Breakthrough
+        <select name="system.combatTabState.resourceUsage.encounter.breakthrough" data-dtype="Number" title="Aumento temporário limitado a +2 Tiers no total. Desative quando o efeito terminar." {{#unless editable}}disabled{{/unless}}>
+          <option value="0">Desligado</option>
+          <option value="1" {{#if (eq system.breakthrough 1)}}selected{{/if}}>+1 Tier</option>
+          <option value="2" {{#if (eq system.breakthrough 2)}}selected{{/if}}>+2 Tiers</option>
+        </select>
+      </label>
+      <span>Base <b>T{{system.baseTier}}</b></span>
+      <span>Atual <b>T{{system.tier}}</b></span>
+      <span>Custo de Ki <b>T{{system.baseTier}}</b></span>
+    </section>
+    {{/if}}
+
     {{!-- ATTRIBUTES --}}
     <div class="section attributes-section">
       <div class="section-header">Attributes</div>

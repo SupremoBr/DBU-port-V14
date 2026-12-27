@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.139] — Breakthrough
+
+- Na aba Main, escolha +1 ou +2 Tiers temporários e desligue ao terminar o efeito. O novo encontro limpa a escolha. O bônus combinado respeita o limite de dois Tiers acima da base.
+- O aumento temporário mantém os custos de Ki no Tier base, inclusive em Movement, Called Shot, Guard e habilidades únicas.
+
 ## [1.0.12-rules093-alpha.138] — Favored Element
 
 - A opção de usar Force no lugar de Magic saiu de Traços e agora aparece no topo de Attack Reference e Técnicas. As duas abas compartilham a escolha já salva na ficha.

@@ -1,3 +1,4 @@
+import { kiCostTier } from '../../rules/v093.mjs';
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 import { listenRequests, sendRequest } from "./core/authorized-request.js";
 import { AUTOMATION_SOCKET, readAutomationFlag } from "../package.mjs";
@@ -184,17 +185,13 @@ function auraCostUnits(preparedAura, kind = "activation") {
 function actualCost(actor, preparedAura, kind = "activation") {
   const units = auraCostUnits(preparedAura, kind);
   if (!AURA_COSTS_USE_TIER) return units;
-  const tier = Math.max(1, Number(actor?.system?.tier || 1));
+  const tier = kiCostTier(actor?.system);
   return Math.max(0, units * tier);
 }
 
 function costText(actor, preparedAura, kind = "activation") {
   const units = auraCostUnits(preparedAura, kind);
-  const tier = Math.max(1, Number(actor?.system?.tier || 1));
-  const actual = actualCost(actor, preparedAura, kind);
-  return tier > 1
-    ? `${units}(T) = ${actual} KP`
-    : `${units}(T) = ${actual} KP`;
+  return `${units}(T) = ${actualCost(actor, preparedAura, kind)} KP`;
 }
 
 function capacitySnapshot(actor) {

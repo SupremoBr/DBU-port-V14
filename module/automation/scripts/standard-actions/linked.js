@@ -1,7 +1,7 @@
 import { drain093, turnId093 } from '../../../rules/priority-maneuvers-v093.mjs';
-import { uses093 } from '../../../rules/v093.mjs';
+import { uses093, kiCostTier } from '../../../rules/v093.mjs';
 import { standardActionBudget, actorInActiveCombat, currentRoundData } from '../action-economy.js';
-import { currentGrapple, grappleActor, tier, roundUses, esc, capacity } from './core.js';
+import { currentGrapple, grappleActor, roundUses, esc, capacity } from './core.js';
 import { costUpdate, ask } from './priority.js';
 
 function minions(actor) {
@@ -75,7 +75,7 @@ async function blockade(token, targetToken, movementId, { gridDistanceSquares, r
   if (!row || row.finished || row.tokenUuid !== targetToken.document.uuid || row.originX !== targetToken.document.x || row.originY !== targetToken.document.y || !movementId || row.moveId !== movementId || row.moveTurn !== turnId093() || row.blockers?.includes(actor.uuid))
     throw Error('Movimento indisponível ou já contestado por este personagem.');
   if (gridDistanceSquares(token,targetToken) > actor.system.status.normalSpeed) throw Error('Alvo fora da velocidade normal.');
-  const cost = costUpdate(actor,'blockade','Blockade',1,2*tier(actor),'counter');
+  const cost = costUpdate(actor,'blockade','Blockade',1,2 * kiCostTier(actor.system),'counter');
   const roll = a => new Roll('1d10 + @impulsive',{impulsive:a.system.savingThrows.impulsive.bonus}).evaluate();
   const [mine,theirs] = await Promise.all([roll(actor),roll(target)]);
   if (!await actor.update(cost)) return;

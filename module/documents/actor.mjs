@@ -286,7 +286,12 @@ export class DBUActor extends Actor {
 
     // ---- Custom buff: ToP (Breakthrough) — adds flat tier bumps ----
     const breakthroughBuff = this._getBuffTotal(system, "ToP (Breakthrough)");
-    if (breakthroughBuff !== 0) {
+    if (uses093(system)) {
+      const selected = Number(system.combatTabState?.resourceUsage?.encounter?.breakthrough);
+      system.breakthrough = [1, 2].includes(selected) ? selected : 0;
+      tier = Math.max(1, Math.min(baseTier + 2, tier + breakthroughBuff + system.breakthrough));
+      system.tier = tier;
+    } else if (breakthroughBuff !== 0) {
       tier += breakthroughBuff;
       system.tier = tier;
     }
@@ -379,6 +384,7 @@ export class DBUActor extends Actor {
 
     // ---- Regular Fusion / Fission Bonuses ----
     this._applyRegularFusionBonuses(system, tier, baseTier);
+    if (uses093(system)) tier = system.tier;
 
     // ---- Racial proficient save ----
     // Fusion: use stored multi-save from composite races. Possession: host race. Normal: own race.
@@ -2614,7 +2620,8 @@ export class DBUActor extends Actor {
         fusion._sameRaceBonus = boostBT;
         // Breakthrough: same race+subrace → +1 Tier
         if (allSameSubrace && !fusion._fusionBreakthrough) {
-          system.tier = (system.tier || tier) + 1;
+          const boosted = (system.tier || tier) + 1;
+          system.tier = uses093(system) ? Math.min(baseTier + 2, boosted) : boosted;
           fusion._fusionBreakthrough = true;
         }
       }
@@ -3735,11 +3742,13 @@ export class DBUActor extends Actor {
     const baseTier = system.baseTier || 1;
     const key = buffEffectKey(effectName);
     if (!key) return 0;
+    const kiCost = uses093(system) && effectName.startsWith("Ki Point Cost ");
     let total = 0;
     for (const buffs of [system.customBuffs, system._linkedCustomBuffs ?? linkedCatalogBuffs(this, system), system._derivedBuffs]) {
       for (const buff of buffs || []) {
         if (buff.active && !conditionalBuff(buff) && buffEffectKey(buff.effect) === key) {
-          total += buffAmount(buff, tier, baseTier);
+          const scale = kiCost && buff.T > 0 ? baseTier : tier;
+          total += buffAmount(buff, scale, baseTier);
         }
       }
     }

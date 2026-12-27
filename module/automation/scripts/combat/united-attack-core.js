@@ -1,3 +1,4 @@
+import { kiCostTier } from '../../../rules/v093.mjs';
 import { technicianUnited093 } from "../../../rules/techniques-v093.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { coordinatesCard, playerHost } from "../core/combat-coordinator.js";
@@ -354,7 +355,7 @@ async function dbuRunUnitedAttackJoin(message) {
   );
   const profileCost = Math.max(
     0,
-    profileBaseCost * Number(supporter.system.tier || 1)
+    profileBaseCost * kiCostTier(supporter.system)
   );
 
   const choice = await Dialog.wait({
