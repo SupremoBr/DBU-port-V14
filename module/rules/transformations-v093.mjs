@@ -1,6 +1,13 @@
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { isNullStage093 } from "./majin-transformations-v093.mjs";
+import { limitedMartialPower } from "./path-to-power-v093.mjs";
+
+export function kiMultiplierEligible093(system, form) {
+  return !!form?.active && ["form_alternate", "form_legendary"].includes(form.transformationType)
+    && form.catalogKey !== "full_suppression" && !isNullStage093(form) && !limitedMartialPower(system);
+}
+
 export function legendRealizedKey093(transformation) {
   if (isNullStage093(transformation)) return null;
   if (!['form_alternate','form_legendary'].includes(transformation?.transformationType)) return null;

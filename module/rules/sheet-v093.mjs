@@ -16,7 +16,7 @@ import { attackWeapon093 } from '../helpers/weapon-state.mjs';
 import { applyCatalogDescriptions, editCatalogDescription } from './catalog-descriptions.mjs';
 import { SUPER_PROFILES_093 } from "./super-profiles-v093.mjs";
 import { defendKiCost093 } from "./defenses-v093.mjs";
-import { applyLegendRealized093, newLevelOfPower093, requiresTransformationReview093 } from "./transformations-v093.mjs";
+import { applyLegendRealized093, kiMultiplierEligible093, newLevelOfPower093, requiresTransformationReview093 } from "./transformations-v093.mjs";
 import { Dialog } from '../helpers/foundry-compat.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093, awakeningLimits, validateTransformationStack, fullAwakeningRecovery, stackedStressRequirement } from './v093.mjs';
@@ -391,6 +391,9 @@ export function installRulesSheet093(Sheet) {
   wrap('getData', async function(original, ...args) {
     const context = await original(...args);
     context.racialResources093 = racialResourceView093(this.actor);
+    const kiMultiplierIndex = (this.actor.system.transformations || [])
+      .findIndex(form => kiMultiplierEligible093(this.actor.system, form));
+    if (kiMultiplierIndex >= 0) context.kiMultiplierControl093 = {index: kiMultiplierIndex};
     context.spiritChoices093 = awakeningAbilities093(this.actor.system).slots;
     context.geneticSaves093 = geneticSaves093(this.actor.system);
     context.shinjinFocus093 = shinjinFocus093(this.actor.system);
@@ -600,7 +603,13 @@ export function installRulesSheet093(Sheet) {
   wrap('_onTransformationCheckChange', async function(original, event) {
     const index = Number(event.currentTarget?.dataset?.transIndex), field = event.currentTarget?.dataset?.field;
     const rows = structuredClone(this.actor.system.transformations || []);
+    if (field === 'kiMultiplierSetting093') {
+      if (!this.isEditable || !kiMultiplierEligible093(this.actor.system, rows[index])) return;
+      rows[index].kiMultiplierSetting093 = event.currentTarget.checked ? 'on' : 'off';
+      return this.actor.update({'system.transformations': rows});
+    }
     if (rows[index] && field === 'active') {
+      if (rows[index].active !== event.currentTarget.checked) rows[index].kiMultiplierSetting093 = '';
       if (rows[index].transformationType === 'manifested_power' && !event.currentTarget.checked) return warn('Awakenings são permanentes e ficam ativas enquanto possuídas.');
       rows[index].active = event.currentTarget.checked;
       const validation = transformationCanActivate093(this.actor, rows);
@@ -617,6 +626,7 @@ export function installRulesSheet093(Sheet) {
     if (!rows[index]) return;
     if (rows[index].active) return;
     rows[index].active = true;
+    rows[index].kiMultiplierSetting093 = '';
     if (aspects) {
       rows[index].preludeActive = aspects.preludeActive;
       rows[index].higherScales = aspects.higherScales;

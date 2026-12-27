@@ -265,7 +265,7 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     });
     const actor = Object.assign(new CONFIG.Actor.documentClass(), {system, items:[]});
     const Sheet = actorSheets.find(entry => entry.options.types.includes('character')).sheet;
-    const sheet = Object.assign(new Sheet(), {actor});
+    const sheet = Object.assign(new Sheet(), {actor, isEditable:true});
     actor.update = async fields => {
       if (fields['system.transformations']) system.transformations = fields['system.transformations'];
       const saved = fields['system.transformationMeta.enteredViaManeuver093'];
@@ -287,6 +287,14 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     await toggle(true);
     const [ki, capacity] = prepare();
     assert.equal(system.transformationRules.kiMultiplierActive,false);
+    const multiplier = checked => sheet._onTransformationCheckChange({currentTarget:{
+      dataset:{transIndex:'0',field:'kiMultiplierSetting093'},checked
+    }});
+    await multiplier(true);
+    assert.deepEqual(prepare(),[ki*2, Math.floor(capacity*1.5)]);
+    assert.deepEqual(system.transformationMeta.enteredViaManeuver093,[]);
+    await multiplier(false);
+    assert.deepEqual(prepare(),[ki, capacity]);
     await toggle(false);
     assert.ok(await sheet._activateTransformationAtIndex(0));
     assert.deepEqual(system.transformationMeta.enteredViaManeuver093,[34]);

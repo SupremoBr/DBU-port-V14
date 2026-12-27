@@ -22,10 +22,21 @@
       <label>Null Weakening</label>
       <input type="checkbox" name="system.transformationMeta.nullWeakening" {{checked system.transformationMeta.nullWeakening}} />
     </div>
-    <div class="tf-header-item">
-      <label title="Na 0.9.3, use a Transformation Maneuver para dobrar o Ki máximo e aumentar a Capacity máxima em 50%.">Ki Mult. Override</label>
-      <input type="text" name="system.transformationMeta.kiMultOverride" value="{{system.transformationMeta.kiMultOverride}}" placeholder="--" />
-    </div>
+    {{#if rules093}}
+      {{#if kiMultiplierControl093}}
+      <div class="tf-header-item">
+        <label for="dbu-ki-multiplier-{{actor.id}}" title="Ki máximo ×2 e Capacity máxima +50%">Ki Multiplier</label>
+        <input id="dbu-ki-multiplier-{{actor.id}}" type="checkbox" class="tf-check"
+          data-trans-index="{{kiMultiplierControl093.index}}" data-field="kiMultiplierSetting093"
+          {{checked transformationRules.kiMultiplierActive}} {{#unless editable}}disabled{{/unless}} />
+      </div>
+      {{/if}}
+    {{else}}
+      <div class="tf-header-item">
+        <label>Ki Mult. Override</label>
+        <input type="text" name="system.transformationMeta.kiMultOverride" value="{{system.transformationMeta.kiMultOverride}}" placeholder="--" />
+      </div>
+    {{/if}}
   </div>
 
   {{!-- Active Rules Indicators --}}

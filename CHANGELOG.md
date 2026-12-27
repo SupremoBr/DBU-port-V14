@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.148] — Controle de Ki Multiplier
+
+- A aba Transformações oferece uma caixa de Ki Multiplier para a Form ativa elegível. A escolha vale pela ativação atual da Form. Null Stage continua sem multiplicador.
+
 ## [1.0.12-rules093-alpha.147] — Ki Multiplier da Pure Form
 
 - O sistema salva a entrada por Transformation Maneuver no esquema da ficha. Isso habilita Ki máximo ×2 e Capacity máxima +50% na Pure Form e nas outras Forms elegíveis da 0.9.3.

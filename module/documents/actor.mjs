@@ -1,3 +1,4 @@
+import { kiMultiplierEligible093 } from "../rules/transformations-v093.mjs";
 import { holdingBackStacks } from "../rules/holding-back-v093.mjs";
 import { minionChoices093, additionBonuses093 } from '../rules/additions-v093.mjs';
 import { racialEffectEnabled093 } from '../rules/runtime-v093.mjs';
@@ -1236,7 +1237,14 @@ export class DBUActor extends Actor {
       if (!trans.active || isNullStage093(trans)) continue;
       const tt = trans.transformationType || "";
       if (tt === "form_alternate" || tt === "form_legendary") {
-        if (trans.catalogKey !== "full_suppression" && (!uses093(system) || meta.enteredViaManeuver093?.includes(trans.id))) kiMultActive = true;
+        if (uses093(system)) {
+          const automatic = meta.kiMultOverride !== "off" && meta.kiMultOverride !== "0"
+            && meta.enteredViaManeuver093?.includes(trans.id);
+          if (kiMultiplierEligible093(system, trans)
+            && (trans.kiMultiplierSetting093 === "on" || (trans.kiMultiplierSetting093 !== "off" && automatic))) kiMultActive = true;
+        } else if (trans.catalogKey !== "full_suppression") {
+          kiMultActive = true;
+        }
         const trMatch = String(trans.tierRequirement || "").match(/(\d+)/);
         if (trMatch) stepByStepReduction = Math.max(stepByStepReduction, parseInt(trMatch[1]));
       }
@@ -1249,7 +1257,7 @@ export class DBUActor extends Actor {
     }
 
     // Allow user override (e.g., "off" disables Ki Multiplier, or via Surging Strength)
-    if (meta.kiMultOverride === "off" || meta.kiMultOverride === "0" || limitedMartialPower(system)) kiMultActive = false;
+    if (!uses093(system) && (meta.kiMultOverride === "off" || meta.kiMultOverride === "0")) kiMultActive = false;
 
     // Store base KP max before Ki Multiplier (for DKP calculation)
     const superSaiyanForm = uses093(system) && allActiveTransForRules.some(trans =>

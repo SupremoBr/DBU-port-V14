@@ -211,6 +211,7 @@ function transformationField() {
     awakeningAbilities: new ObjectField(),
     formChoices093: new ObjectField(),
     grantedMajinTraitId: new StringField({ initial: "", blank: true }),
+    kiMultiplierSetting093: new StringField({ initial: "", choices: ["", "on", "off"] }),
     pureFormTraitId: new StringField({ initial: "", blank: true }),
     masteryLevel: new NumberField({ initial: null, nullable: true, integer: true, min: 0, max: 4 }),
     ignoreBulky: new BooleanField({ initial: false }),
