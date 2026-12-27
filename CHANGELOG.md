@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.138] — Favored Element
+
+- A opção de usar Force no lugar de Magic saiu de Traços e agora aparece no topo de Attack Reference e Técnicas. As duas abas compartilham a escolha já salva na ficha.
+
 ## [1.0.12-rules093-alpha.137] — Contraste na aba Main
 
 - O valor de Aclimatação usa texto claro sobre fundo escuro, inclusive quando a ficha está bloqueada. O campo ganha contorno ciano ao receber foco pelo teclado.

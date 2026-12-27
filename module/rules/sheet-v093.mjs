@@ -199,6 +199,17 @@ export function installRulesSheet093(Sheet) {
   });
   wrap('activateListeners', function(original, html) {
     original(html); if (!this.isEditable) return;
+    // Both tabs share one boolean. Named duplicates would submit an array.
+    html.on('change', '[data-favored-force]', async event => {
+      const checked = event.currentTarget.checked;
+      const inputs = html.find('[data-favored-force]');
+      inputs.prop('checked', checked).prop('disabled', true);
+      try {
+        await this.actor.update({ 'system.talentSelections.favoredForce': checked });
+      } finally {
+        inputs.prop('checked', !!this.actor.system.talentSelections?.favoredForce).prop('disabled', false);
+      }
+    });
     html.on('click', '[data-adversary-instant]', async event => {
       const button = event.currentTarget;
       if (button.disabled) return;

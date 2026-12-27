@@ -1,4 +1,7 @@
 <div class="techniques-container" data-dbu-fold-list>
+  {{#if rules093}}
+  <label class="dbu-favored-force"><input type="checkbox" data-favored-force {{#unless editable}}disabled{{/unless}} {{checked system.talentSelections.favoredForce}}> Usar Force no lugar de Magic nos ataques com Favored Element</label>
+  {{/if}}
 
   {{#if showEnergyControl}}
   <div class="ec-talent-row">
