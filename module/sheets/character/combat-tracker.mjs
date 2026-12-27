@@ -1,4 +1,5 @@
-import { offenseStacks } from '../../rules/character-options-v093.mjs';
+import { roundKey } from "../../rules/racial-resources-v093.mjs";
+import { offenseStacks, defenseCritical } from '../../rules/character-options-v093.mjs';
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { channeledChaosAttackEffects093 } from "../../rules/chaos-die-v093.mjs";
 import { homingRanks093 } from "../../automation/scripts/combat/homing.js";
@@ -1148,10 +1149,12 @@ export const combatTrackerMethods = {
       const roll = new Roll(formula);
       await roll.evaluate();
       const nat = roll.dice[0]?.results?.[0]?.result ?? "?";
-      const isCrit = nat !== "?" && nat >= rollCT;
+      const kind = isParry ? "strike" : "wound";
+      const crit = defenseCritical(this.actor.system, kind, nat, rollCT, roundKey(this.actor, game.combat));
+      Object.assign(updates, crit.updates);
       const isBotch = nat <= (isParry ? ragingBotch(this.actor.system) : weatherBotchThreshold(this.actor.system));
       let critRoll = null;
-      if (isCrit) { critRoll = new Roll(this._critExtraFormula(tier)); await critRoll.evaluate(); }
+      if (crit.critical) { critRoll = new Roll(this._critExtraFormula(tier, kind)); await critRoll.evaluate(); }
       const botchPenalty = 2 * baseTier;
       const total = roll.total + (critRoll?.total || 0) - (isBotch ? botchPenalty : 0);
       const tag = critRoll
@@ -1198,7 +1201,7 @@ export const combatTrackerMethods = {
             <span class="dbu-roll-label">${opt.name}</span>
             <span class="dbu-roll-main">
               <code class="dbu-roll-formula">${formula}</code>
-              <span class="dbu-roll-sub">Nat ${nat} · CT ${rollCT}+</span>${tag}
+              <span class="dbu-roll-sub">Nat ${nat} · CT ${rollCT}+${crit.label}</span>${tag}
               ${rollBreakdownHTML([roll, critRoll], total)}
             </span>
             <span class="dbu-roll-total">${total}</span>
@@ -1293,11 +1296,6 @@ export const combatTrackerMethods = {
     const dodgeNum = (Number(cts.roundDodgeCount) || 0) + 1;
     const perStack = Math.ceil(sysBaseTier / 2);
     const dimDefensePen = (dodgeNum - 1) * perStack;
-    await this.actor.update({
-      "system.combatTabState.roundDodgeCount": dodgeNum,
-      "system.tracking.diminishingDefense": dodgeNum - 1
-    });
-
     const formula = dimDefensePen > 0 ? `${td.formula}-${dimDefensePen}` : td.formula;
     const roll = new Roll(formula);
     await roll.evaluate();
@@ -1306,10 +1304,15 @@ export const combatTrackerMethods = {
     // (raises the effective die face: affects total AND crit check; a raw 1 still botches)
     const natBonus = Number(this.actor.system._bestialDodgeNaturalBonus) || 0;
     const nat = rawNat === "?" ? "?" : Math.min(10, rawNat + natBonus);
-    const isCrit = nat !== "?" && nat >= td.ct;
+    const crit = defenseCritical(this.actor.system, "dodge", nat, td.ct, roundKey(this.actor, game.combat));
     const isBotch = rawNat <= ragingBotch(this.actor.system);
     let critRoll = null;
-    if (isCrit) { critRoll = new Roll(this._critExtraFormula(sysTier)); await critRoll.evaluate(); }
+    if (crit.critical) { critRoll = new Roll(this._critExtraFormula(sysTier, "dodge")); await critRoll.evaluate(); }
+    await this.actor.update({
+      ...crit.updates,
+      "system.combatTabState.roundDodgeCount": dodgeNum,
+      "system.tracking.diminishingDefense": dodgeNum - 1
+    });
     const botchPenalty = 2 * sysBaseTier;
     const natGain = (nat !== "?" && rawNat !== "?") ? (nat - rawNat) : 0;
     const total = roll.total + natGain + (critRoll?.total || 0) - (isBotch ? botchPenalty : 0);
@@ -1328,7 +1331,7 @@ export const combatTrackerMethods = {
           <span class="dbu-roll-label">Dodge</span>
           <span class="dbu-roll-main">
             <code class="dbu-roll-formula">${formula}</code>
-            <span class="dbu-roll-sub">Nat ${natGain > 0 ? `${rawNat}→${nat} (Alt. Sight)` : nat} · CT ${td.ct}+</span>${tag}
+            <span class="dbu-roll-sub">Nat ${natGain > 0 ? `${rawNat}→${nat} (Alt. Sight)` : nat} · CT ${td.ct}+${crit.label}</span>${tag}
             ${rollBreakdownHTML([roll, critRoll], total)}
           </span>
           <span class="dbu-roll-total">${total}</span>

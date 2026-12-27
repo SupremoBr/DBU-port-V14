@@ -79,7 +79,7 @@
       "hash": "3b5a1d306d6f1cdfa541f13233685397bb6797d4452f65c3a49fef4f07ecfa44",
       "length": 1,
       "async": false,
-      "rules093Hash": "efcf2f31838b4189d9fd6043fdca40e63755d12cbe45e6ccf0644cb0a8d649c0"
+      "rules093Hash": "e7a3813fee917f64acbfbb34bde908c412562d73c8dc4d8d67b36d81612fc485"
     },
     "_scaleDiceByTier": {
       "hash": "9b15cdf90f5508ac7b034199a8439691196abdbceb5f7ae4b384176488f7fcc1",
@@ -1716,13 +1716,13 @@
       "hash": "10d73c04f6b5244472d89e34fc945a44cd20bbdc0a2a6876da73e29a829b4c3e",
       "length": 1,
       "async": true,
-      "rules093Hash": "781ade3496b6d0904f4c036a9f847d8561a5c24121393c3f66082b1958b75183"
+      "rules093Hash": "e53265144792f4967fb1012d99975d14b1e349436f04ed08bd85d88a2652d256"
     },
     "_onRollTrackerDodge": {
       "hash": "e16373383d1b0f3bc1b8700d0bfa661f2b8643d72a1747815a7b83acb6c063c4",
       "length": 1,
       "async": true,
-      "rules093Hash": "cdb0a45c144807377d1beff7f3611a689d9676ec0fe7c96ae234949e83a69446"
+      "rules093Hash": "47920e0b6c56ee5cb40b0216a84211dc15eeb817c295f1a1c85ffcb0f7cded4d"
     },
     "_onCombatFilter": {
       "hash": "fbc32190f8ef5800ed2f5e464abafb0cec3e45854f085cd26483673b3b3dafe5",

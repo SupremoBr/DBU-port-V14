@@ -1,4 +1,4 @@
-import { focused, talentActive, foundationModifiers } from '../../rules/character-options-v093.mjs';
+import { criticalTalents, focused, talentActive, foundationModifiers } from '../../rules/character-options-v093.mjs';
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { hasImpediment093, superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
@@ -43,7 +43,7 @@ export const combatMathMethods = {
    * already gated to Mindful-State-only in actor.mjs).
    */
   _critExtraFormula(tier, kind = null) {
-    const talent = kind === "strike" ? "r093_artful_strike" : kind === "wound" ? "r093_bruising_wound" : null;
+    const talent = criticalTalents[kind]?.id;
     const mindfulBonus = this.actor?.system?.aptitudes?.criticalExtraDiceCatBonus || 0;
     return this._diceCategoryFormula(Math.max(1, Number(tier) || 1) + mindfulBonus + Number(!!talent && talentActive(this.actor?.system, talent)));
   },

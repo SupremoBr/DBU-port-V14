@@ -246,3 +246,49 @@ test('Technique restrictions consider granted areas, incompatible shapes, ranks 
   system.skills.bluff.rank=2;
   assert.equal(issues(),'');
 });
+
+test('Dodge, Parry and Power Flare share the corresponding attack triggers, never spending them on a normal critical', async t => {
+  const { createDefenseCore } = await import('../module/automation/scripts/combat/defense-core.js');
+  const system = { ...base(), tier:1, combatTabState:{currentRound:1}, rules093State:{attackUses:{}},
+    talents:['r093_artful_strike','r093_bruising_wound','r093_cunning_dodge'] };
+  const actor = { system, items:[], async update(changes) {
+    for (const [key,value] of Object.entries(changes)) {
+      if (key.startsWith('system.rules093State.attackUses.')) system.rules093State.attackUses[key.split('.').at(-1)] = value;
+    }
+  }};
+  const sheet = {...combatMathMethods, actor, _trackerDodge:{formula:'1d10',ct:9}, _calcCombatCTs:()=>({strikeCT:9,woundCT:9})};
+  const { dbuRollDodge, dbuRollDefend } = createDefenseCore({ dbuPrepareSheet:async()=>sheet, dbuRecordDefend:async()=>1 });
+  const old = globalThis.Roll;
+  t.after(()=>{globalThis.Roll=old;});
+  let natural = 9;
+  globalThis.Roll = class {
+    constructor(formula) {
+      this.formula=formula;
+      this.total=formula==='1d10' ? natural : 3;
+      this.dice=[{results:[{result:this.total}]}];
+    }
+    async evaluate(){return this;}
+    toJSON(){return {formula:this.formula,total:this.total};}
+  };
+  const dodge = () => dbuRollDodge(actor,{silent:true});
+  const defend = kind => dbuRollDefend(actor,kind,{},0,{silent:true});
+  assert.equal((await dodge()).rollData[1].formula,'1d8');
+  assert.deepEqual(system.rules093State.attackUses,{});
+  natural = 7;
+  assert.equal((await dodge()).critical,false);
+  natural = 8;
+  assert.equal((await dodge()).label,' · Cunning Dodge');
+  assert.equal((await dodge()).critical,false);
+  assert.equal((await defend('parry')).label,' · Artful Strike');
+  assert.equal((await defend('powerFlare')).label,' · Bruising Wound');
+  assert.equal(nearCritical(system,'strike',8,9,'sheet:1'),false);
+  assert.equal(nearCritical(system,'wound',8,9,'sheet:1'),false);
+  system.combatTabState.currentRound++;
+  system.rules093State.attackUses.strike='sheet:2';
+  assert.equal((await defend('parry')).rollData.length,1);
+  assert.equal((await dodge()).critical,true);
+  system.effectTracking={enabledPassives:{talent_r093_cunning_dodge_2:false}};
+  system.combatTabState.currentRound++;
+  assert.equal((await dodge()).critical,false);
+  assert.equal(sheet._critExtraFormula(1,'dodge'),'1d8');
+});

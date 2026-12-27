@@ -1,4 +1,4 @@
-import { monsterOptions } from '../../../rules/character-options-v093.mjs';
+import { monsterOptions, defenseCritical } from '../../../rules/character-options-v093.mjs';
 import { playerHost } from "../core/combat-coordinator.js";
 import { createLocalRollCard, sendLocalRoll } from "../../../helpers/roll-origin.mjs";
 import { roundUses } from "../standard-actions/context.js";
@@ -59,7 +59,7 @@ export function createDefenseCore(deps = {}) {
     dbuRecordDefend
   } = deps;
 
-async function dbuCritRoll(actor, sheet) {
+async function dbuCritRoll(actor, sheet, kind) {
   if (
     typeof sheet._critExtraFormula !== "function"
   ) {
@@ -73,7 +73,7 @@ async function dbuCritRoll(actor, sheet) {
   let formula = null;
 
   try {
-    formula = sheet._critExtraFormula(tier);
+    formula = sheet._critExtraFormula(tier, kind);
   } catch {
     try {
       formula = sheet._critExtraFormula();
@@ -94,7 +94,7 @@ async function dbuCritRoll(actor, sheet) {
 // DODGE
 // ============================================================
 
-async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false, slashingId } = {}) {
+async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false, round = roundKey(defender, globalThis.game?.combat), slashingId } = {}) {
   const sheet = await dbuPrepareSheet(defender);
 
   const td = sheet._trackerDodge || {
@@ -142,18 +142,15 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
     rawNatural + naturalBonus
   );
 
-  const critical =
-    natural >= Number(td.ct || 10);
+  const kind = "dodge";
+  const { critical, label, updates } = defenseCritical(defender.system, kind, natural, Number(td.ct || 10), round);
 
   const botch = rawNatural <= ragingBotch(defender.system);
 
   let critRoll = null;
 
   if (critical) {
-    critRoll = await dbuCritRoll(
-      defender,
-      sheet
-    );
+    critRoll = await dbuCritRoll(defender, sheet, kind);
   }
 
   const total =
@@ -163,6 +160,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
     - (botch ? 2 * baseTier : 0);
 
   await defender.update({
+    ...updates,
     "system.combatTabState.roundDodgeCount":
       dodgeNum,
 
@@ -196,7 +194,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
               </code>
 
               <span class="dbu-roll-sub">
-                Nat ${natural} · CT ${td.ct}+
+                Nat ${natural} · CT ${td.ct}+${label}
               </span>
               ${rollBreakdownHTML([roll, critRoll], total)}
             </span>
@@ -212,6 +210,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
 
   return {
     total,
+    label,
     localRoll: roll,
     rollData: [roll, critRoll].filter(Boolean).map(die => die.toJSON()),
     breakdown: defenseRollBreakdown([roll, critRoll].filter(Boolean), total),
@@ -345,16 +344,15 @@ async function dbuRollDefend(
       ?.result || 0
   );
 
-  const critical = natural >= rollCT;
+  const kind = isParry ? "strike" : "wound";
+  const round = roundKey(defender, sceneCombat(attack.attackerRef?.sceneId));
+  const { critical, label, updates } = defenseCritical(defender.system, kind, natural, rollCT, round);
   const botch = natural <= (isParry ? ragingBotch(defender.system) : weatherBotchThreshold(defender.system));
 
   let critRoll = null;
 
   if (critical) {
-    critRoll = await dbuCritRoll(
-      defender,
-      sheet
-    );
+    critRoll = await dbuCritRoll(defender, sheet, kind);
   }
 
   const total =
@@ -362,6 +360,7 @@ async function dbuRollDefend(
     + Number(critRoll?.total || 0)
     - (botch ? 2 * baseTier : 0);
 
+  if (label) await defender.update(updates);
   const name = isParry
     ? "Parry"
     : "Power Flare";
@@ -395,7 +394,7 @@ async function dbuRollDefend(
               </code>
 
               <span class="dbu-roll-sub">
-                Nat ${natural} · CT ${rollCT}+
+                Nat ${natural} · CT ${rollCT}+${label}
               </span>
               ${rollBreakdownHTML([roll, critRoll], total)}
             </span>
@@ -411,6 +410,7 @@ async function dbuRollDefend(
 
   return {
     total,
+    label,
     localRoll: roll,
     rollData: [roll, critRoll].filter(Boolean).map(die => die.toJSON()),
     breakdown: defenseRollBreakdown([roll, critRoll].filter(Boolean), total),
@@ -835,7 +835,7 @@ async function rollDefense(
 
   // DODGE
   if (defenseType === "dodge") {
-    const roll = await dbuRollDodge(defender, { silent: deferReveal,
+    const roll = await dbuRollDodge(defender, { silent: deferReveal, round: blueprintRound,
       slashingId: attack.profileRules093 && (attack.profile === "Elemental (Wind)" || attack.weaponCategory === "slashing")
         ? attack.originalAttackMessageId || attack.messageId : undefined,
       doubleDiminishing: attack.fighter === "strike", bonus: (instinct ? 2 * defender.system.tier : 0) + bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility || instinct });
@@ -848,7 +848,7 @@ async function rollDefense(
       await dbuDefenseResult(
         defender,
         "dodge",
-        "Dodge",
+        "Dodge" + roll.label,
         roll.total,
         "Strike",
         strike,
@@ -872,7 +872,7 @@ async function rollDefense(
         : `❌ Dodge — ${roll.total} vs ${strike}`,
       hiddenOutcome: deferReveal ? {
         incomingDamage,
-        defenseType: "dodge", rollData: roll.rollData, breakdown: roll.breakdown, name: "Dodge", total: roll.total,
+        defenseType: "dodge", rollData: roll.rollData, breakdown: roll.breakdown, name: "Dodge" + roll.label, total: roll.total,
         targetLabel: "Strike", target: strike, success,
         extra: blueprintAgility ? "Combat Blueprint · Diminishing Defense ignorada" : "",
         damageDefense: success ? null : "none"
@@ -897,7 +897,7 @@ async function rollDefense(
       await dbuDefenseResult(
         defender,
         "parry",
-        "Parry",
+        "Parry" + roll.label,
         roll.total,
         "Strike",
         strike,
@@ -921,7 +921,7 @@ async function rollDefense(
         : `❌ Parry — ${roll.total} vs ${strike}`,
       hiddenOutcome: deferReveal ? {
         incomingDamage,
-        defenseType: "parry", rollData: roll.rollData, breakdown: roll.breakdown, name: "Parry", total: roll.total,
+        defenseType: "parry", rollData: roll.rollData, breakdown: roll.breakdown, name: "Parry" + roll.label, total: roll.total,
         targetLabel: "Strike", target: strike, success, extra: "",
         damageDefense: success ? null : "none"
       } : null
@@ -1000,7 +1000,7 @@ async function rollDefense(
       await dbuDefenseResult(
         defender,
         "powerFlare",
-        "Power Flare",
+        "Power Flare" + roll.label,
         roll.total,
         "Wound",
         wound,
@@ -1024,7 +1024,7 @@ async function rollDefense(
         : `❌ Power Flare — ${roll.total} vs ${wound}`,
       hiddenOutcome: deferReveal ? {
         incomingDamage,
-        defenseType: "powerFlare", rollData: roll.rollData, breakdown: roll.breakdown, name: "Power Flare", total: roll.total,
+        defenseType: "powerFlare", rollData: roll.rollData, breakdown: roll.breakdown, name: "Power Flare" + roll.label, total: roll.total,
         targetLabel: "Wound", target: wound, success,
         extra: `Cost ${cost} KP / Capacity`,
         damageDefense: success ? null : "none"

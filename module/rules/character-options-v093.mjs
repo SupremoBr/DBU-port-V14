@@ -132,9 +132,24 @@ export function foundationModifiers(system, attack, tier) {
     force: element && !!system.talentSelections?.favoredForce };
 }
 
+export const criticalTalents = {
+  strike: { id: 'r093_artful_strike', name: 'Artful Strike' },
+  wound: { id: 'r093_bruising_wound', name: 'Bruising Wound' },
+  dodge: { id: 'r093_cunning_dodge', name: 'Cunning Dodge' }
+};
+
+export function defenseCritical(system, kind, natural, target, round) {
+  const triggered = nearCritical(system, kind, natural, target, round);
+  return {
+    critical: natural >= target || triggered,
+    label: triggered ? ' · ' + criticalTalents[kind].name : '',
+    updates: triggered ? { [`system.rules093State.attackUses.${kind}`]: round } : {}
+  };
+}
+
 export function nearCritical(system, kind, natural, target, round) {
-  const talent = kind === 'strike' ? 'r093_artful_strike' : 'r093_bruising_wound';
-  return !!round && natural === target - 1 && talentActive(system, talent, 2)
+  const talent = criticalTalents[kind]?.id;
+  return !!talent && !!round && natural > 0 && natural === target - 1 && talentActive(system, talent, 2)
     && system.rules093State?.attackUses?.[kind] !== round;
 }
 

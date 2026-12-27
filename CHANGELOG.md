@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.140] — Críticos de defesa
+
+- Cunning Dodge aumenta a categoria do dado extra de crítico de Dodge e transforma o primeiro natural exatamente 1 abaixo do CT em crítico a cada rodada.
+- Parry e Power Flare aplicam Artful Strike e Bruising Wound, respectivamente. Cada talento compartilha seu limite entre ataque e defesa. O card indica o gatilho na revelação.
+
 ## [1.0.12-rules093-alpha.139] — Breakthrough
 
 - Na aba Main, escolha +1 ou +2 Tiers temporários e desligue ao terminar o efeito. O novo encontro limpa a escolha. O bônus combinado respeita o limite de dois Tiers acima da base.
