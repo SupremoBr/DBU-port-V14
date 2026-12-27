@@ -99,3 +99,40 @@ test('defender sends only the selection and waits for confirmation from the chos
   assert.deepEqual(await requestDefense(message,'target','dodge',{bonus:3}),{delegated:true});
   assert.equal(listener,null);
 });
+
+test('Block uses an equipped shield and a Counter Action, sends a win to the shield, and loses on a tie', async () => {
+  const { finishDefense } = await import('../module/automation/scripts/core/private-rolls.js');
+  globalThis.game = {user:{isGM:true}};
+  globalThis.ui = {notifications:{warn(){}}};
+  globalThis.ChatMessage = {getSpeaker:()=>({}),create:async()=>{}};
+  const shield = {id:'shield',name:'Shield',type:'equipment',
+    system:{equipmentType:'weapon',weaponCategory:'shield',worn:true,weaponSize:'standard'},
+    async update(fields){this.system.weaponLPDamage=fields['system.weaponLPDamage'];}};
+  const defender = {system:{rulesVersion:'0.9.3',tier:2,baseTier:1,lifePoints:{value:30}},items:[shield]};
+  defender.sheet = {_prepareAttackRefData(preview,system){
+    assert.equal(system.attackRefs[0].weaponEquipped,shield.id);
+    preview.attackRefs=[{strikeFormula:'1d10+4',strikeCT:10}];
+  }};
+  const costs=[];
+  const core=createDefenseCore({dbuPrepareSheet:async()=>defender.sheet,
+    dbuRecordDefend:async(actor,type)=>costs.push(type)});
+  const attack={strikeTotal:9,woundTotal:15};
+  globalThis.Roll=class {
+    constructor(formula){assert.equal(formula,'1d10+4');this.total=10;this.dice=[{faces:10,results:[{result:6}]}];}
+    async evaluate(){return this;}
+    toJSON(){return {};}
+  };
+  const resolve = () => core.dbuResolveDefense(defender,attack,'block',
+    {deferReveal:true,submitted:{shieldId:shield.id}});
+  const result=await resolve();
+  assert.deepEqual(costs,['block']);
+  assert.equal(result.hiddenOutcome.damageDefense,'block');
+  assert.equal(shield.system.weaponLPDamage,undefined);
+  assert.equal(finishDefense({...attack,strikeTotal:10},result.hiddenOutcome,true).damageDefense,'none');
+  await core.dbuApplyDamage(defender,attack,'block',result.hiddenOutcome.incomingDamage);
+  assert.equal(shield.system.weaponLPDamage,9);
+  assert.equal(defender.system.lifePoints.value,30);
+  shield.system.worn=false;
+  assert.equal((await resolve()).cancelled,true);
+  assert.deepEqual(costs,['block']);
+});

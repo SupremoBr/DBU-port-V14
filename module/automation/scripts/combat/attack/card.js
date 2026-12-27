@@ -1,3 +1,4 @@
+import { blockShields093 } from "../../../../helpers/weapon-state.mjs";
 import { sealRoll } from "../../core/private-rolls.js";
 import { magnitudeLabel } from "../../area-attack.js";
 import { participantReference } from "../../core/token-identity.js";
@@ -69,6 +70,9 @@ export async function prepareDefenseCard({ actor, choice, targets, modifiers, co
             <i class="fas fa-shield-alt"></i> Parry
           </button>
 
+          ${blockShields093(defender).length ? `<button type="button" class="dbu-pay-btn" data-dbu-defense-v5="block" data-defender-id="${targetKey}">
+            <i class="fas fa-shield-alt"></i> Block
+          </button>` : ""}
           <button type="button" class="dbu-pay-btn" data-dbu-defense-v5="directHit" data-defender-id="${targetKey}">
             <i class="fas fa-bullseye"></i> Direct Hit
           </button>

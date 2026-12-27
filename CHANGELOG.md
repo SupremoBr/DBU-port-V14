@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.144] — Block com escudo
+
+- O card do ataque e o painel de pendências oferecem Block quando o defensor tem um escudo empunhado. A manobra custa 1 Counter Action. Se o Strike do escudo superar o Strike do ataque, o golpe atinge o equipamento e aplica a redução de dano da arma.
+
 ## [1.0.12-rules093-alpha.143] — Turno individual do demônio
 
 - Demonic Power, Demonic Fatigue e a redução de dano de Demonic Resilience agora expiram no evento de início do turno do próprio combatente. A atualização geral das fichas na virada da rodada renova os limites de Pressure Check sem limpar esses efeitos.

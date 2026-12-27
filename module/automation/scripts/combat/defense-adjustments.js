@@ -1,7 +1,7 @@
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 
 const categories = ["standard", "direct", "lethal"];
-const rollDefenses = ["dodge", "parry", "powerFlare", "crossCounter"];
+const rollDefenses = ["dodge", "parry", "powerFlare", "crossCounter", "block"];
 
 function rollsCombatDice(type) {
   return type === "dodge" || type === "parry" || type === "powerFlare";
@@ -24,6 +24,7 @@ export function defenseAdjustments(value = {}) {
 export function submittedDefense(value, type, maxWager) {
   const clean = defenseAdjustments(value);
   if (!rollDefenses.includes(type)) clean.bonus = 0;
+  if (type === "block") clean.shieldId = typeof value.shieldId === "string" ? value.shieldId : "";
   clean.wager = type === "powerFlare" ? boundedInteger(value.wager, 0, maxWager) : 0;
   clean.adaptRoll = rollsCombatDice(type) ? boundedInteger(value.adaptRoll, 0, 999) : 0;
   clean.adaptHit = boundedInteger(value.adaptHit, 0, 999);
@@ -32,7 +33,7 @@ export function submittedDefense(value, type, maxWager) {
   return clean;
 }
 
-export async function promptDefenseAdjustments({ title, type, category, maxWager, adaptation = 0, blueprint }) {
+export async function promptDefenseAdjustments({ title, type, category, maxWager, adaptation = 0, blueprint, shields = [] }) {
   const numberField = (id, label, min = 0, max = 999) => `
     <div class="form-group dbua-dialog-field">
       <label for="dbu-defense-${id}">${label}</label>
@@ -43,6 +44,9 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
   return Dialog.wait({
     title,
     content: `<div class="dbua-sheet-content">
+      ${shields.length ? `<label for="dbu-defense-shield">Escudo</label>
+        <select id="dbu-defense-shield">${shields.map(item => `<option value="${foundry.utils.escapeHTML(item.id)}">${foundry.utils.escapeHTML(item.name)}</option>`).join("")}</select>
+        <p>1 Counter Action · 0 Ki. Se vencer o Strike do ataque, o escudo recebe o golpe.</p>` : ""}
       <h3>Modificadores situacionais</h3>
       ${rollDefenses.includes(type) ? numberField("bonus", "Bônus de defesa", -999) : ""}
       ${type === "powerFlare" ? numberField("wager", "Ki Wager", 0, maxWager) : ""}
@@ -73,6 +77,7 @@ export async function promptDefenseAdjustments({ title, type, category, maxWager
           } : {}),
           ...(blueprint === "Genetic Survivor" && html.find("#dbu-defense-blueprint-survivor").prop("checked") ? { blueprintSurvivor: true } : {}),
           ...(blueprint === "Genetic Agility" && type === "dodge" && html.find("#dbu-defense-blueprint-agility").prop("checked") ? { blueprintAgility: true } : {}),
+          ...(type === "block" ? {shieldId: value("shield")} : {}),
           wager: boundedInteger(value("wager"), 0, maxWager ?? 0)
         };
       } },

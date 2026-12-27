@@ -51,7 +51,7 @@ export async function resolveDefenseRequest(packet, sender, { getState, resolve,
   const { messageId, defenderId, defenseType, adjustments } = packet;
   const message = game.messages.get(messageId);
   if (!game.user.isGM || !message?.author?.isGM || !message.getFlag("world", "dbuGMDefense") ||
-      !["dodge", "parry", "powerFlare", "directHit", "guard", "crossCounter"].includes(defenseType) ||
+      !["dodge", "parry", "powerFlare", "directHit", "guard", "crossCounter", "block"].includes(defenseType) ||
       !adjustments || typeof adjustments !== "object" || message.getFlag("world", "dbuCombatRevealed")) return;
   const attack = message.getFlag("world", "dbuAttackData");
   if (!attack?.sealedRoll || !attackTargetKeys(attack).includes(defenderId) ||

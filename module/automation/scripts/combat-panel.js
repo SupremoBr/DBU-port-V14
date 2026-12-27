@@ -1,3 +1,4 @@
+import { blockShields093 } from "../../helpers/weapon-state.mjs";
 import { attackFollowUpData, hasPendingAttackFollowUp } from "./combat/attack-follow-up.js";
 import { pendingSteadfast093 } from "../../rules/health-thresholds-v093.mjs";
 import { promptSteadfast } from "../../rules/sheet-v093.mjs";
@@ -262,6 +263,7 @@ async function chooseDefense(message,actor){
     counter:{label:"Cross Counter",callback:()=>"crossCounter"},
     guard:{label:"Guard",callback:()=>"guard"}
   };
+  if (blockShields093(actor).length) buttons.block={label:"Block",callback:()=>"block"};
   if(canDuelPending(actor,attack))buttons.duel={label:"Duel Clash",callback:()=>"duelClash"};
   buttons.cancel={label:"Cancelar",callback:()=>null};
   const result=await Dialog.wait({title:`${actor.name} — Defender`,content:`<div class="dbu-auto-window"><div class="dbu-auto-section"><div class="dbu-auto-section-title green"><span>🛡 Defesa</span></div><div class="dbu-auto-section-body"><div class="dbu-auto-chip-row" style="margin-bottom:8px"><span class="dbu-auto-chip">${esc(attack.attackerName||"Atacante")}</span><span class="dbu-auto-chip">${esc(attack.attackName||"Ataque")}</span><span class="dbu-auto-chip">${esc(attack.foundation||"")} / ${esc(attack.profile||"")}</span></div><p style="color:var(--dbua-muted);font-size:10px">Escolha a mesma defesa que aparece no card do chat. Duel só aparece quando o ataque atende aos requisitos da 0.9.2.</p></div></div></div>`,buttons,close:()=>null},{width:560,classes:["dbu-auto-defense-dialog"]});

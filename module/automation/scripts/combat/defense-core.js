@@ -1,3 +1,5 @@
+import { finishDefense } from "../core/private-rolls.js";
+import { blockShields093, applyShieldImpact093 } from "../../../helpers/weapon-state.mjs";
 import { monsterOptions, defenseCritical } from '../../../rules/character-options-v093.mjs';
 import { playerHost } from "../core/combat-coordinator.js";
 import { createLocalRollCard, sendLocalRoll } from "../../../helpers/roll-origin.mjs";
@@ -229,7 +231,7 @@ async function dbuRollDefend(
   type,
   attack,
   wager = 0,
-  { silent = false, bonus = 0 } = {}
+  { silent = false, bonus = 0, shield } = {}
 ) {
   const sheet = await dbuPrepareSheet(defender);
 
@@ -262,9 +264,16 @@ async function dbuRollDefend(
     );
   }
 
-  const rollCT = isParry
-    ? strikeCT
-    : woundCT;
+  const isStrike = isParry || !!shield;
+  let shieldStrike;
+  if (shield) {
+    const preview = {};
+    sheet._prepareAttackRefData(preview, {...defender.system, attackRefs:[
+      { name: shield.name, foundation: "Physical", profile: "Simple", weaponEquipped: shield.id }
+    ]});
+    shieldStrike = preview.attackRefs[0];
+  }
+  const rollCT = shieldStrike?.strikeCT ?? (isStrike ? strikeCT : woundCT);
 
   const penaltyRanks = isParry
     ? Math.max(
@@ -291,7 +300,7 @@ async function dbuRollDefend(
         "1d10"
       );
 
-  let formula = String(baseFormula);
+  let formula = String(shieldStrike?.strikeFormula || baseFormula);
 
   if (penalty > 0) {
     formula = `(${formula})-${penalty}`;
@@ -344,10 +353,10 @@ async function dbuRollDefend(
       ?.result || 0
   );
 
-  const kind = isParry ? "strike" : "wound";
+  const kind = isStrike ? "strike" : "wound";
   const round = roundKey(defender, sceneCombat(attack.attackerRef?.sceneId));
   const { critical, label, updates } = defenseCritical(defender.system, kind, natural, rollCT, round);
-  const botch = natural <= (isParry ? ragingBotch(defender.system) : weatherBotchThreshold(defender.system));
+  const botch = natural <= (isStrike ? ragingBotch(defender.system) : weatherBotchThreshold(defender.system));
 
   let critRoll = null;
 
@@ -361,9 +370,7 @@ async function dbuRollDefend(
     - (botch ? 2 * baseTier : 0);
 
   if (label) await defender.update(updates);
-  const name = isParry
-    ? "Parry"
-    : "Power Flare";
+  const name = shield ? "Block" : isParry ? "Parry" : "Power Flare";
 
   if (!silent) await sendLocalRoll(roll, {
     speaker: ChatMessage.getSpeaker({
@@ -429,6 +436,14 @@ async function dbuApplyDamage(
   defense = "none",
   adjustments
 ) {
+  if (defense === "block") {
+    const damage = await applyShieldImpact093(defender, adjustments?.shieldId, attack.woundTotal);
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: defender }),
+      content: `<div class="dbu-attack-roll"><b>Block</b> · Escudo recebe ${damage} de dano.</div>`
+    });
+    return;
+  }
   const { soak, reduction: extraReduction, category: categoryOverride } = defenseAdjustments(adjustments);
   const sheet = defender.sheet;
 
@@ -795,15 +810,20 @@ async function rollDefense(
     maxWager = Math.max(0, Math.trunc(Number(sheet._trackerDefend?.maxFlareWager ?? fallback) || 0));
   }
   const labels = { dodge: "Dodge", parry: "Parry", powerFlare: "Power Flare",
-    crossCounter: "Cross Counter", guard: "Guard", directHit: "Direct Hit" };
+    crossCounter: "Cross Counter", guard: "Guard", directHit: "Direct Hit", block: "Block" };
   if (!Object.hasOwn(labels, defenseType)) return { cancelled: true };
   const blueprintRound = roundKey(defender, sceneCombat(attack.attackerRef?.sceneId));
+  const shields = defenseType === "block" ? blockShields093(defender) : [];
+  if (defenseType === "block" && !shields.length) {
+    ui.notifications.warn("Block exige um escudo equipado e em condições de uso.");
+    return {cancelled:true};
+  }
   const adjustments = context.submitted && game.user.isGM
     ? submittedDefense(context.submitted, defenseType, maxWager)
     : await promptDefenseAdjustments({
       title: `${defender.name} — ${labels[defenseType]}`, type: defenseType, maxWager,
       category: attack.damageCategory || attack.damageCat, adaptation: adaptationView093(defender.system)?.points,
-      blueprint: combatBlueprint093(defender.system, blueprintRound)
+      blueprint: combatBlueprint093(defender.system, blueprintRound), shields
     });
   if (!adjustments) return { cancelled: true };
   const { bonus: extraBonus, wager, adaptRoll = 0, adaptHit = 0, blueprintAgility, blueprintSurvivor, ...incomingDamage } = adjustments;
@@ -926,6 +946,25 @@ async function rollDefense(
         damageDefense: success ? null : "none"
       } : null
     };
+  }
+
+  if (defenseType === "block") {
+    const shield = blockShields093(defender).find(item => item.id === adjustments.shieldId);
+    if (!shield) return {cancelled:true};
+    const roll = await dbuRollDefend(defender, "block", attack, 0, {silent:true, bonus, shield});
+    if (!await commitAdaptationRoll()) return {cancelled:true};
+    const outcome = finishDefense(attack, {
+      defenseType: "block", name: "Block" + roll.label, total: roll.total, targetLabel: "Strike",
+      breakdown: roll.breakdown, rollData: roll.rollData, incomingDamage: {...incomingDamage, shieldId: shield.id}
+    }, true);
+    if (!deferReveal) {
+      await dbuDefenseResult(defender, "block", outcome.name, roll.total, "Strike", strike,
+        outcome.success, outcome.extra, [], roll.breakdown, roll.localRoll);
+      await dbuApplyDamage(defender, attack, outcome.damageDefense, outcome.incomingDamage);
+    }
+    return {localRoll:deferReveal ? roll.localRoll : null, status:outcome.success ? "defended" : "hit",
+      text:`Block · ${roll.total} vs ${strike} · ${outcome.success ? "Escudo atingido" : "Impacto"}`,
+      hiddenOutcome:deferReveal ? outcome : null};
   }
 
   // DIRECT HIT

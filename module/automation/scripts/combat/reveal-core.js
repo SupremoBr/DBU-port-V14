@@ -75,6 +75,7 @@ function dbuDefenseChoiceLabel(type, fallback = "Defesa") {
   const labels = {
     dodge: "Dodge",
     parry: "Parry",
+    block: "Block",
     directHit: "Direct Hit",
     powerFlare: "Power Flare",
     crossCounter: "Cross Counter",

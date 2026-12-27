@@ -103,6 +103,11 @@ export function finishDefense(attack, outcome, system093) {
   const type = outcome.defenseType;
   const strike = attack.strikeTotal, wound = attack.woundTotal;
   const target = ["powerFlare", "guard", "directHit"].includes(type) ? wound : strike;
+  if (type === "block") {
+    const success = outcome.total > strike && !(attack.determined && system093);
+    return { ...outcome, success, target, damageDefense: success ? "block" : "none",
+      extra: success ? "O escudo recebe o golpe." : "" };
+  }
   let success = false;
   if (type === "dodge" || type === "parry") success = outcome.total >= strike;
   else if (type === "crossCounter") success = outcome.total > strike;

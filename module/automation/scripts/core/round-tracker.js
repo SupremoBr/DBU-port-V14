@@ -46,6 +46,7 @@ export async function dbuRecordDefend(
 
   const names = {
     parry: "Parry",
+    block: "Block",
     directHit: "Direct Hit",
     powerFlare: "Power Flare",
     crossCounter: "Cross Counter",

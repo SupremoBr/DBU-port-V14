@@ -16,6 +16,25 @@ export function weaponBroken(system, weapon) {
     && (weapon.weaponLPDamage || 0) >= weaponLifeMax(system.level, weapon, uses093(system));
 }
 
+export function blockShields093(actor) {
+  if (!uses093(actor.system) || actor.system.minion?.enabled) return [];
+  return Array.from(actor.items || []).filter(item =>
+    item.system?.weaponCategory === 'shield' &&
+    attackWeapon093(actor, { weaponEquipped: item.id, foundation: 'Physical' }).item === item);
+}
+
+export async function applyShieldImpact093(actor, shieldId, wound) {
+  const shield = Array.from(actor.items || []).find(item => item.id === shieldId && item.system?.weaponCategory === 'shield');
+  if (!shield || shield.system.qualities?.some(q => q.qualityKey === 'unbreakable')) return 0;
+  const max = weaponLifeMax(actor.system.level, shield.system, true);
+  const prior = Number(shield.system.weaponLPDamage) || 0;
+  const damage = Math.max(0, Math.floor((Number(wound) || 0) - 6 * (actor.system.baseTier || 1)));
+  const next = Math.min(max, prior + damage);
+  if (next <= prior) return 0;
+  await shield.update({ 'system.weaponLPDamage': next });
+  return next - prior;
+}
+
 export function wieldedWeapons(system, items) {
   return Array.from(items)
     .filter(item => item.type === 'equipment' && item.system?.equipmentType === 'weapon' && item.system.worn)
