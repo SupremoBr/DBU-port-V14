@@ -611,14 +611,21 @@ export function installRulesSheet093(Sheet) {
     }
     return original(event);
   });
-  wrap('_activateTransformationAtIndex', async function(original, index, deactivate = []) {
+  wrap('_activateTransformationAtIndex', async function(original, index, deactivate = [], aspects) {
     const rows = structuredClone(this.actor.system.transformations || []);
     for (const i of deactivate) if (rows[i]) rows[i].active = false;
     if (!rows[index]) return;
+    if (rows[index].active) return;
     rows[index].active = true;
+    if (aspects) {
+      rows[index].preludeActive = aspects.preludeActive;
+      rows[index].higherScales = aspects.higherScales;
+    }
     const validation = transformationCanActivate093(this.actor, rows);
     if (!validation.ok) return warn(validation.reason);
-    const entered = [...new Set([...(this.actor.system.transformationMeta?.enteredViaManeuver093 || []), rows[index].id])];
+    const activeIds = new Set(rows.filter(row => row.active).map(row => row.id));
+    const prior = this.actor.system.transformationMeta?.enteredViaManeuver093 || [];
+    const entered = [...new Set([...prior.filter(id => activeIds.has(id)), rows[index].id])];
     await this.actor.update({ 'system.transformations': rows, 'system.transformationMeta.enteredViaManeuver093': entered });
     return true;
   });
@@ -689,6 +696,6 @@ export function installRulesSheet093(Sheet) {
   });
   wrap('_onCombatNewEncounter', async function(original, event) {
     await original(event);
-    await this.actor.update({ 'system.rules093State': {}, 'system.transformationMeta.enteredViaManeuver093': [], ...racialEncounterReset093(this.actor.system) });
+    await this.actor.update({ 'system.rules093State': {}, ...racialEncounterReset093(this.actor.system) });
   });
 }

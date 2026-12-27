@@ -254,6 +254,62 @@ test('the real system init installs the current catalogs, schema, sheet adapter 
     assert.equal(system.skills.use_magic, undefined);
   });
 
+  await t.test('Pure Form saves maneuver entry through the schema and doubles only maximum Ki', async () => {
+    const form = CONFIG.DBU.transformationsCatalog.r093_pure_form_pure_form;
+    const schema = CharacterModel.defineSchema();
+    const system = Object.assign(new CharacterModel(), initial(schema), {
+      race:'majin', level:5, rulesVersion:'0.9.3', transformations:[{
+        id:34, name:form.name, active:false, catalogKey:form.id, transformationType:form.category,
+        tierRequirement:form.tierRequirement, stressTest:form.stressTest, attrBonuses:form.attrBonuses, aspects:form.aspects
+      }]
+    });
+    const actor = Object.assign(new CONFIG.Actor.documentClass(), {system, items:[]});
+    const Sheet = actorSheets.find(entry => entry.options.types.includes('character')).sheet;
+    const sheet = Object.assign(new Sheet(), {actor});
+    actor.update = async fields => {
+      if (fields['system.transformations']) system.transformations = fields['system.transformations'];
+      const saved = fields['system.transformationMeta.enteredViaManeuver093'];
+      if (saved && Object.hasOwn(schema.transformationMeta.definition,'enteredViaManeuver093')) {
+        system.transformationMeta.enteredViaManeuver093 = structuredClone(saved);
+      }
+      return actor;
+    };
+    const prepare = () => {
+      system.prepareDerivedData();
+      actor._prepareCharacterData(system);
+      return [system.kiPool.max, system.capacity.max];
+    };
+    system.kiPool.value = 23;
+    prepare();
+    // The active form may have its own stat modifiers. Compare with the same
+    // form toggled on manually, which doesn't qualify for Ki Multiplier.
+    const toggle = checked => sheet._onTransformationCheckChange({currentTarget:{dataset:{transIndex:'0',field:'active'},checked}});
+    await toggle(true);
+    const [ki, capacity] = prepare();
+    assert.equal(system.transformationRules.kiMultiplierActive,false);
+    await toggle(false);
+    assert.ok(await sheet._activateTransformationAtIndex(0));
+    assert.deepEqual(system.transformationMeta.enteredViaManeuver093,[34]);
+    assert.deepEqual(prepare(),[ki*2, Math.floor(capacity*1.5)]);
+    assert.equal(system.kiPool.value,23);
+    assert.deepEqual(prepare(),[ki*2, Math.floor(capacity*1.5)]);
+    await toggle(false);
+    assert.deepEqual(system.transformationMeta.enteredViaManeuver093,[]);
+    prepare();
+    assert.equal(system.transformationRules.kiMultiplierActive,false);
+
+    const legendary = CONFIG.DBU.transformationsCatalog.r093_lovely_formation_lovely_formation;
+    system.transformations = [{
+      id:35, name:legendary.name, catalogKey:legendary.id, transformationType:legendary.category,
+      tierRequirement:legendary.tierRequirement, stressTest:12, attrBonuses:legendary.attrBonuses, aspects:legendary.aspects
+    }];
+    await toggle(true);
+    const [baseKi, baseCapacity] = prepare();
+    await toggle(false);
+    assert.ok(await sheet._activateTransformationAtIndex(0));
+    assert.deepEqual(prepare(), [baseKi*2, Math.floor(baseCapacity*1.5)]);
+  });
+
   await t.test('Internalized Chaos boosts Tenacity without a Ki Multiplier or ongoing Stress', () => {
     const { id, category, tierRequirement, stressTest, attrBonuses, aspects } =
       CONFIG.DBU.transformationsCatalog.r093_chaotic_majin_internalized_chaos;

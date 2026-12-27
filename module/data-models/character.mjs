@@ -593,6 +593,8 @@ export default class DBUCharacterData extends foundry.abstract.TypeDataModel {
       transformationMeta: new SchemaField({
         nullWeakening: new BooleanField({ initial: false }),
         kiMultOverride: new StringField({ initial: "" }),
+        // Entry provenance for Ki Multiplier and Legend Realized in 0.9.3.
+        enteredViaManeuver093: new ArrayField(new NumberField({ integer: true })),
         legendaryTraits: new StringField({ initial: "" }),
         // Combat-encounter tracking for transformation rules
         burstLimitUsed: new BooleanField({ initial: false }),

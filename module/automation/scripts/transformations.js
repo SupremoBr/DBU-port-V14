@@ -700,7 +700,7 @@ function kiMultiplierTypeKey(trans) {
 function kiMultiplierEntryState(actor, trans) {
   const type = kiMultiplierTypeKey(trans);
   const combatId = encounterKey();
-  const eligible = !!type && String(trans?.catalogKey || "") !== "full_suppression" && !!combatId && !limitedMartialPower(actor.system);
+  const eligible = !!type && String(trans?.catalogKey || "") !== "full_suppression" && !!combatId && !limitedMartialPower(actor.system) && !uses093(actor.system);
   const data = readAutomationFlag(actor, KI_MULT_ENCOUNTER_FLAG) || {};
   const used = !!(eligible && data.combatId === combatId && data.types?.[type]);
   return { eligible, type, used, available: eligible && !used };

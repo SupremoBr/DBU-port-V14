@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.147] — Ki Multiplier da Pure Form
+
+- O sistema salva a entrada por Transformation Maneuver no esquema da ficha. Isso habilita Ki máximo ×2 e Capacity máxima +50% na Pure Form e nas outras Forms elegíveis da 0.9.3.
+- A origem da ativação permanece registrada enquanto a Form estiver ativa, inclusive ao começar outro encontro. A recuperação antiga de Ki aparece apenas na versão de regras à qual pertence.
+
 ## [1.0.12-rules093-alpha.146] — Lucky, Holding Back e Surge
 
 - Lucky oferece a escolha de rerrolar um d10 antes de resolver ataques, defesas, Stress Tests e outros testes integrados. O uso é compartilhado por rodada.
