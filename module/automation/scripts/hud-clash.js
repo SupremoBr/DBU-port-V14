@@ -1,3 +1,4 @@
+import { requestRoll } from "./core/roll-request.js";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -56,8 +57,20 @@ export async function rollHudClash(actor, token) {
     }
   }, { width: 410, height: "auto", classes: ["dbua-hud-clash-dialog"] });
   if (!chosen) return;
-  const { kind, skill, save } = chosen;
   const extra = Number.isFinite(chosen.extra) ? Math.trunc(Math.max(-999, Math.min(999, chosen.extra))) : 0;
+  const choice = {kind:chosen.kind, save:chosen.save, extra, skill:chosen.skill?.key, specialty:chosen.skill?.specialty};
+  return requestRoll(actor, "clash", choice, token) ?? resolveHudClash(actor, choice, token);
+}
+
+export function checkedSkill(actor, choice) {
+  return skillOptions(actor.system).find(row => row.key === choice.skill && (row.specialty || "") === (choice.specialty || ""));
+}
+
+export async function resolveHudClash(actor, choice, token) {
+  const { kind, save, extra } = choice;
+  if (!["skill","save","might","manual"].includes(kind) || !Number.isSafeInteger(extra) || Math.abs(extra) > 999) return;
+  const esc = foundry.utils.escapeHTML;
+  const skill = kind === "skill" && checkedSkill(actor,choice);
   if (kind === "skill") {
     if (!skill || typeof actor.sheet?._onRollSkill !== "function") return;
     return actor.sheet._onRollSkill({

@@ -1,3 +1,4 @@
+import { requestRoll } from "../../automation/scripts/core/roll-request.js";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
@@ -369,6 +370,10 @@ export const progressionSkillsMethods = {
     if (uses093(this.actor.system) && skillDef?.required093 && bd.rankNum < 1) {
       ui.notifications.warn(`${skillDef.name}: falha automática sem pelo menos 1 rank.`);
       return;
+    }
+    if (!activity && !Number.isFinite(event.clashExtra)) {
+      const request = requestRoll(this.actor, "skill", {skill:skillKey, specialty});
+      if (request) return request;
     }
     const attrKey = bd.attrKey;
     const unique = uniqueSkillPassives093(this.actor, skillKey);

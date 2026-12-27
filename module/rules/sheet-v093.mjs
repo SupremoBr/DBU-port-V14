@@ -1,3 +1,4 @@
+import { rollGM } from "../automation/scripts/core/roll-request.js";
 import { formFields093, savior, sword, superGenetic, geneticForm } from './additions-v093.mjs';
 import { monsterOptions } from './character-options-v093.mjs';
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
@@ -81,7 +82,7 @@ export async function promptSteadfast(actor, key) {
       close: () => null
     }, { classes: ['dbu-old', 'sheet', 'dbua-system-dialog'], width: 420 });
     if (!choice || actor.system.thresholds[key].steadfast !== pending) return;
-    const owner = resolutionOwner(actor);
+    const owner = (choice === "roll" && rollGM()) || resolutionOwner(actor);
     if (owner && owner.id !== game.user.id) {
       await sendRequest("racial-resolution", { kind: "steadfast", actorUuid: actor.uuid, key, pending, choice }, owner.id);
     } else await resolveSteadfast(actor, key, pending, choice);
@@ -118,11 +119,13 @@ export function registerRacialRequests() {
   listenRequests("racial-resolution", async (data, sender) => {
     if (typeof data.actorUuid !== "string") return;
     const actor = await fromUuid(data.actorUuid);
-    if (actor?.documentName !== "Actor" || resolutionOwner(actor)?.id !== game.user.id ||
-        (!sender.isGM && !actor.testUserPermission(sender, "OWNER"))) return;
+    if (actor?.documentName !== "Actor" || !sender?.active || (!sender.isGM && !actor.testUserPermission(sender, "OWNER"))) return;
+    const roller = ((data.kind === "pressure" || data.choice === "roll") && rollGM()) || resolutionOwner(actor);
+    if (roller?.id !== game.user.id) return;
     if (data.kind === "pressure") {
-      if (data.round !== roundKey(actor, game.combat) || data.turn !== (game.combat?.turn ?? null)) return;
-      await rollPressure093(actor, data.source, data.options || {}, game.combat);
+      const combat = data.combatId ? game.combats?.get(data.combatId) : game.combat;
+      if ((data.combatId && !combat) || data.round !== roundKey(actor, combat) || data.turn !== (combat?.turn ?? null)) return;
+      await rollPressure093(actor, data.source, data.options || {}, combat);
       return;
     }
     if (data.kind !== "steadfast" || !["bruised","injured","critical"].includes(data.key) ||

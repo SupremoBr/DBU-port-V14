@@ -1,3 +1,4 @@
+import { rollGM, requestRoll } from "../automation/scripts/core/roll-request.js";
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { adaptationPath093 } from './bio-android-v093.mjs';
 import { rollBreakdownHTML } from "../helpers/roll-breakdown.mjs";
@@ -168,10 +169,10 @@ export async function promptPressureCheck093(actor, source, combat = globalThis.
     close: () => null
   }, { classes: ['dbua-system-dialog'], width: 420 }) : { trigger: source, options: {} };
   if (!selection) return;
-  const owner = resolutionOwner(actor);
+  const owner = rollGM() || resolutionOwner(actor);
   if (owner && owner.id !== game.user.id) {
     return sendRequest("racial-resolution", { kind: "pressure", actorUuid: actor.uuid,
-      source: selection.trigger, options: selection.options, round: roundKey(actor, combat), turn: combat?.turn ?? null }, owner.id);
+      source: selection.trigger, options: selection.options, combatId: combat?.id, round: roundKey(actor, combat), turn: combat?.turn ?? null }, owner.id);
   }
   const result = await rollPressure093(actor, selection.trigger, selection.options, combat);
   if (!result) ui.notifications.warn('Pressure Check indisponível neste turno ou rodada.');
@@ -257,6 +258,8 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
 export async function rollPhantomSteadfast093(actor) {
   const system = actor.system;
   if (!has(system, 'Fallen Idol', 3)) return;
+  const request = requestRoll(actor, 'phantom', {});
+  if (request) return request;
   const { steadfast } = racialResourceBonuses093(system, system.tier || 1);
   const bonus = (system.aptitudes?.steadfastBonus ?? steadfast)
     + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);

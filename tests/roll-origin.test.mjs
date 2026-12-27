@@ -187,3 +187,76 @@ test("intervening edits and changes to the speaker or dice cannot inherit an att
     assert.match(label(doc), /Sem validação/);
   }
 });
+
+test("Player Healing Surge, Cognitive Clash and Pressure roll only on the GM and preserve ownership and usage checks", async () => {
+  setup();
+  const { registerSheetRolls } = await import("../module/automation/scripts/sheet-rolls.js");
+  const { registerRacialRequests } = await import("../module/rules/sheet-v093.mjs");
+  const { rollHudClash } = await import("../module/automation/scripts/hud-clash.js");
+  const { combatResourcesMethods } = await import("../module/sheets/character/combat-resources.mjs");
+  const { promptPressureCheck093 } = await import("../module/rules/racial-resources-v093.mjs");
+  const { CATALOGS_093 } = await import("../module/rules/catalogs-v093.mjs");
+  const hooks = [];
+  globalThis.Hooks = {on(name,cb){ if(name==="createChatMessage") hooks.push(cb); }};
+  registerSheetRolls();
+  registerRacialRequests();
+  const gm = {...game.user,active:true}, player = {id:"player",active:true}, other={id:"other",active:true};
+  game.users = new Map([gm,player,other].map(user=>[user.id,user]));
+  const actor = {id:"a",uuid:"Actor.a",name:"Azrath",documentName:"Actor",type:"character",isOwner:true,
+    testUserPermission:user=>user===player,
+    system:{rulesVersion:"0.9.3",tier:1,race:"demon",status:{healingSurge:"2d10+4"},
+      lifePoints:{value:43,max:68},savingThrows:{cognitive:{bonus:9}},
+      racialTraits:[CATALOGS_093.racialTraits.demon.find(row=>row.name==="Demonic Pressure").id]},
+    async update(fields) {
+      for(const [path,value] of Object.entries(fields)) {
+        const parts=path.split("."), field=parts.pop();
+        parts.reduce((obj,k)=>obj[k]??={},this)[field]=value;
+      }
+      return this;
+    }};
+  actor.sheet={actor,...combatResourcesMethods};
+  game.actors=new Map([[actor.id,actor]]);
+  globalThis.fromUuid=async id=>id===actor.uuid?actor:null;
+  globalThis.foundry={utils:{escapeHTML:String}};
+  globalThis.CONFIG={DBU:{skillsData:[]}};
+  globalThis.Dialog={wait:async()=>({kind:"save",save:"cognitive",extra:0})};
+  const dice=[];
+  globalThis.Roll=class {
+    constructor(formula,data) {
+      dice.push([game.user.id,formula,data?.bonus]);
+      this.dice=roll.dice;
+      this.total=8+(data?.bonus||0);
+    }
+    async evaluate(){return this;}
+    toMessage(data){return ChatMessage.create({...data,rolls:[this]});}
+  };
+  game.user=player;
+  const heal=await actor.sheet._onUseSurge({preventDefault(){},currentTarget:{dataset:{surgeType:"healing"}}});
+  const clash=await rollHudClash(actor);
+  const pressure=await promptPressureCheck093(actor,"attack");
+  assert.deepEqual(dice,[]);
+  game.user=gm;
+  async function deliver(message,sender=player) {
+    message.getFlag=(scope,key)=>message.flags[scope][key];
+    message.delete=async()=>{};
+    for(const hook of hooks) await hook(message,{},sender.id);
+  }
+  await deliver(heal,other);
+  await deliver(clash,other);
+  await deliver(pressure,other);
+  assert.deepEqual(dice,[]);
+  await deliver(heal);
+  await deliver(heal);
+  assert.equal(actor.system.lifePoints.value,51);
+  await deliver(clash);
+  await deliver(pressure);
+  assert.deepEqual(dice,[[gm.id,"2d10+4",undefined],[gm.id,"1d10 + @bonus",9],[gm.id,"1d10",undefined]]);
+  assert.equal(actor.system.rules093State.racialResources.demonicPower,1);
+  for(const message of [...game.messages.values()].slice(-3)) assert.equal(label(message),"✓ Rolado neste GM");
+  game.user=player;
+  gm.active=false;
+  const local=await rollHudClash(actor);
+  assert.equal(dice.at(-1)[0],player.id);
+  game.user=gm;
+  assert.equal(label(local),"◇ Sem validação local");
+});

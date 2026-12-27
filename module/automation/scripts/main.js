@@ -1,3 +1,4 @@
+import { registerSheetRolls } from "./sheet-rolls.js";
 import { getAutomationPackage } from "../package.mjs";
 import { MODULE_ID } from "./core/module-id.js";
 import { initializeDBUAutomation } from "./initializer.js";
@@ -398,6 +399,7 @@ export async function boot() {
 
     await initializeDBUAutomation();
     registerAttackRequests();
+    registerSheetRolls();
     initializeSignatureAuraAutomation();
     initializeTransformationAutomation();
     initializeCombatPanelAutomation();

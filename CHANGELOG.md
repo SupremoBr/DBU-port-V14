@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.142] — Mais rolagens no cliente do mestre
+
+- O mestre conectado rola Healing Surge, Pressure Check, Clash rápido, perícias comuns e Steadfast com dados. As escolhas ficam no cliente do jogador. Sem mestre, a rolagem continua local.
+- O selo continua restrito ao mestre que rolou os dados durante a sessão. Ações sem dados e resultados declarados manualmente não recebem confirmação de rolagem.
+
 ## [1.0.12-rules093-alpha.141] — Alcance e vantagens no ataque
 
 - A janela de ataque permite marcar Long Range e adicionar ranks de vantagens concedidas apenas para aquela rolagem. O mestre recalcula as escolhas e o card identifica os ajustes manuais.
