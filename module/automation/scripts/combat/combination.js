@@ -26,7 +26,7 @@ export async function rollCombination(attack, targetsAndDefenses, extraCrit) {
             strikeBotchThreshold: attack.strikeBotchThreshold, targetingBonus: attack.targetingBonus });
           if (extraCrit?.promote("strike", result.natural, attack.strikeCT)) result.critical = true;
           return result;
-        });
+        }, roll => extraCrit?.reroll?.(roll, "Strike") ?? roll);
       if (strike.critical) extraStrikeCritical = true;
       const total = strike.total + (setup.strikeFlatAdjustment || 0);
       const rolls = [strike.roll, strike.criticalRoll, strike.extra].filter(Boolean);
@@ -44,7 +44,8 @@ export async function rollCombination(attack, targetsAndDefenses, extraCrit) {
   const kata = !attack.strikeCritical && extraStrikeCritical && extraCrit?.kata;
   const wound = await rollScore(setup.woundFormula + (kata ? "+" + kata : ""), setup.woundLinkMode, setup.woundExtra, woundSetup,
     natural => ({ natural, critical: natural >= attack.woundCT || !!extraCrit?.promote("wound", natural, attack.woundCT),
-      botch: attack.woundBotchThreshold > 0 && natural <= attack.woundBotchThreshold }));
+      botch: attack.woundBotchThreshold > 0 && natural <= attack.woundBotchThreshold }),
+    roll => extraCrit?.reroll?.(roll, "Wound") ?? roll);
   return {
     attackData: {
       ...(extraStrikeCritical ? { extraStrikeCritical } : {}), combinationTargets: targets, baseWoundTotal: wound.total, woundNatural: wound.natural,

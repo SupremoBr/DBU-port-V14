@@ -179,7 +179,7 @@ export function chaosDieView093(actor, combat = globalThis.game?.combat) {
   const history = participating ? roundRollHistory(system, state) : [];
   const canReroll = participating && !!history.length && hasReroll && !encounter?.rerolled;
   let rerollHint = 'Internalized Chaos · 1 rerrolagem por encontro.';
-  if (!hasReroll) rerollHint = 'Rerrolar exige Internalized Chaos ativo.';
+  if (!hasReroll) rerollHint = 'Rerrolar o Chaos Die exige Internalized Chaos ativo. Lucky só afeta d10.';
   else if (encounter?.rerolled) rerollHint = 'Rerrolagem já usada neste encontro.';
   const canAdjust = canControl && dieActive && points > 0 && spendUses.some(use => use.id === 'adjust');
   const rollHistory = history.map((entry, index) => {

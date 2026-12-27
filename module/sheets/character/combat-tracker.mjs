@@ -1,3 +1,4 @@
+import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { offenseStacks, defenseCritical } from '../../rules/character-options-v093.mjs';
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
@@ -292,7 +293,7 @@ export const combatTrackerMethods = {
    * auto-deducts Ki (cost + wager), and whispers the remaining KP to the GM
    * and the actor's owner. Reveal logic lives in dbu-old.mjs (renderChatMessage).
    */
-  async _onRollTrackerAttack(event, { prepareOnly = false, sourceOverride, deferCombination = prepareOnly, focusCharge = 0, chaosEffects } = {}) {
+  async _onRollTrackerAttack(event, { prepareOnly = false, sourceOverride, deferCombination = prepareOnly, focusCharge = 0, chaosEffects, combat } = {}) {
     event.preventDefault();
     const btn = event.currentTarget;
     const roundNum = Number(btn.dataset.round);
@@ -439,9 +440,9 @@ export const combatTrackerMethods = {
     // keep the lowest.
     const strikeLinkMode = sd.twinLinked === "strike" ? "high" : sd.deadLinked === "strike" ? "low" : "";
     const woundLinkMode = sd.twinLinked === "wound" ? "high" : sd.deadLinked === "wound" ? "low" : "";
-    const strikeLinked = await rollLinked093(strikeFormulaRaw, strikeLinkMode);
+    const strikeLinked = await rollLinked093(strikeFormulaRaw, strikeLinkMode, roll => luckyRoll(this.actor, roll, "Strike", combat));
     const combinationPending = deferCombination && uses093(this.actor.system) && sd.profile === "Combination";
-    const woundLinked = combinationPending ? {} : await rollLinked093(woundFormula, woundLinkMode);
+    const woundLinked = combinationPending ? {} : await rollLinked093(woundFormula, woundLinkMode, roll => luckyRoll(this.actor, roll, "Wound", combat));
     const strikeRoll = strikeLinked.roll;
     const woundRoll = woundLinked.roll;
 
@@ -824,6 +825,7 @@ export const combatTrackerMethods = {
     // the roll is a plain 1d10 + 1 + Stress Bonus with no crit/botch handling.
     const roll = new Roll(`1d10 + 1 + ${stressBonus + equipDiceBonus}`);
     await roll.evaluate();
+    await luckyRoll(this.actor, roll, "Stress Test");
     const success = roll.total >= required;
 
     if (success) await this._activateTransformationAtIndex(idx, calc.replacedIndices, calc.aspects);
@@ -1150,6 +1152,7 @@ export const combatTrackerMethods = {
 
       const roll = new Roll(formula);
       await roll.evaluate();
+      await luckyRoll(this.actor, roll, isParry ? "Strike" : "Wound");
       const nat = roll.dice[0]?.results?.[0]?.result ?? "?";
       const kind = isParry ? "strike" : "wound";
       const crit = defenseCritical(this.actor.system, kind, nat, rollCT, roundKey(this.actor, game.combat));
@@ -1301,6 +1304,7 @@ export const combatTrackerMethods = {
     const formula = dimDefensePen > 0 ? `${td.formula}-${dimDefensePen}` : td.formula;
     const roll = new Roll(formula);
     await roll.evaluate();
+    await luckyRoll(this.actor, roll, "Dodge");
     const rawNat = roll.dice[0]?.results?.[0]?.result ?? "?";
     // Alternate Sight (bestial trait): +1 Natural Result on Dodge Rolls
     // (raises the effective die face: affects total AND crit check; a raw 1 still botches)

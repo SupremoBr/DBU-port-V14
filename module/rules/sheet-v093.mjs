@@ -1,3 +1,4 @@
+import { luckyRoll } from "../automation/scripts/core/lucky-roll.js";
 import { rollGM } from "../automation/scripts/core/roll-request.js";
 import { formFields093, savior, sword, superGenetic, geneticForm } from './additions-v093.mjs';
 import { monsterOptions } from './character-options-v093.mjs';
@@ -37,6 +38,7 @@ async function resolveSteadfast(actor, key, pending, choice) {
   const bonus = Number(!!monsterOptions(system).unrelenting) + (system.aptitudes?.steadfastBonus || 0)
     + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);
   const roll = choice === 'roll' ? await new Roll('1d10 + @bonus', { bonus }).evaluate() : null;
+  if (roll) await luckyRoll(actor, roll, 'Steadfast');
   const passed = roll ? roll.total >= 6 : choice === 'success';
   const updates = {
     [`system.thresholds.${key}.checked`]: passed,

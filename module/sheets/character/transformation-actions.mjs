@@ -1,3 +1,4 @@
+import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
@@ -162,6 +163,7 @@ export const transformationActionsMethods = {
     const totalBonus = stressBonus + equipDiceBonus;
     const roll = new Roll("1d10 + 1 + @bonus", { bonus: totalBonus });
     await roll.evaluate();
+    await luckyRoll(this.actor, roll, "Stress Test");
 
     const success = combinedST > 0 ? roll.total >= combinedST : true;
     const equipNote = equipDiceBonus ? ` + ${equipDiceBonus} Equipment` : "";
@@ -190,6 +192,7 @@ export const transformationActionsMethods = {
     const totalBonus = stressBonus + equipDiceBonus;
     const roll = new Roll("1d10 + 1 + @bonus", { bonus: totalBonus });
     await roll.evaluate();
+    await luckyRoll(this.actor, roll, "Stress Test");
 
     const success = combinedST > 0 ? roll.total >= combinedST : true;
     const equipNote = equipDiceBonus ? ` + ${equipDiceBonus} Equipment` : "";

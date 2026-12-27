@@ -1,3 +1,4 @@
+import { luckyRoll } from "./core/lucky-roll.js";
 import { requestRoll } from "./core/roll-request.js";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
@@ -86,6 +87,7 @@ export async function resolveHudClash(actor, choice, token) {
   const label = kind === "might" ? "Might Clash" : saveData ? `Clash de ${saves[save]}` : "Clash manual";
   const base = Number(kind === "might" ? (system.status?.mightForClashes ?? system.status?.might) : saveData?.bonus) || 0;
   const roll = await new Roll("1d10 + @bonus", { bonus: base + extra }).evaluate();
+  await luckyRoll(actor, roll, "Clash");
   const natural = roll.dice[0]?.results?.[0]?.result;
   let critical;
   let botch = 0;

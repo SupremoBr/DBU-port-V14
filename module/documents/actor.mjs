@@ -1,3 +1,4 @@
+import { holdingBackStacks } from "../rules/holding-back-v093.mjs";
 import { minionChoices093, additionBonuses093 } from '../rules/additions-v093.mjs';
 import { racialEffectEnabled093 } from '../rules/runtime-v093.mjs';
 import { monsterOptions, talentActive } from '../rules/character-options-v093.mjs';
@@ -290,6 +291,8 @@ export class DBUActor extends Actor {
       const selected = Number(system.combatTabState?.resourceUsage?.encounter?.breakthrough);
       system.breakthrough = [1, 2].includes(selected) ? selected : 0;
       tier = Math.max(1, Math.min(baseTier + 2, tier + breakthroughBuff + system.breakthrough));
+      const stacks = holdingBackStacks(system);
+      tier = stacks >= baseTier ? 1 : Math.max(1, tier - stacks);
       system.tier = tier;
     } else if (breakthroughBuff !== 0) {
       tier += breakthroughBuff;
@@ -384,7 +387,10 @@ export class DBUActor extends Actor {
 
     // ---- Regular Fusion / Fission Bonuses ----
     this._applyRegularFusionBonuses(system, tier, baseTier);
-    if (uses093(system)) tier = system.tier;
+    if (uses093(system)) {
+      if (holdingBackStacks(system) >= baseTier) system.tier = 1;
+      tier = system.tier;
+    }
 
     // ---- Racial proficient save ----
     // Fusion: use stored multi-save from composite races. Possession: host race. Normal: own race.
@@ -555,6 +561,8 @@ export class DBUActor extends Actor {
     // ---- Talent Automation ----
     applyTalentBonuses(system, tier, baseTier);
     applyCatalogPassives093(system, tier, baseTier, this.items);
+    system.aptitudes.slowStarterKiReduction = talentActive(system, "slow_starter", 2)
+      && holdingBackStacks(system) > 0 ? tier : 0;
     applyRacialResources093(system, tier, racialResources);
 
     // ---- Damage Reduction Finalizer ----
@@ -2111,7 +2119,8 @@ export class DBUActor extends Actor {
     // "Combat Rolls" buff applies to all three (Strike, Dodge, Wound).
     // "Strike (All)" / "Wound (All)" are the catalog dropdown's names for the
     // plain Strike/Wound buffs — accept both (the (All) forms did nothing).
-    const combatRollsBuff = this._getBuffTotal(system, "Combat Rolls") + supportBonus093(this);
+    const combatRollsBuff = this._getBuffTotal(system, "Combat Rolls") + supportBonus093(this)
+      - (uses093(system) && holdingBackStacks(system) >= baseTier ? baseTier : 0);
     if (rapidMovement093(system)) system.aptitudes.rapidMovementBonus = tier;
     else system.aptitudes.rapidMovementBonus = 0;
     system.aptitudes.strikeBuffTotal = this._getBuffTotal(system, "Strike") + system.aptitudes.rapidMovementBonus + combatRollsBuff - fissionCRPenalty - thresholdCRPenalty + (racialBonuses.strike || 0);

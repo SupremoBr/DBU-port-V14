@@ -1,3 +1,4 @@
+import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { requestRoll } from "../../automation/scripts/core/roll-request.js";
 import { racialPassiveBonuses093 } from "../../rules/racial-passives-v093.mjs";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
@@ -293,6 +294,7 @@ export const combatResourcesMethods = {
       const formula = system.status.healingSurge || `${2 * (system.tier || 1)}d10`;
       roll = new Roll(formula);
       await roll.evaluate();
+      await luckyRoll(this.actor, roll, "Healing Surge");
       const lpMax = system.lifePoints.max;
       const lpBefore = system.lifePoints.value ?? lpMax;
       const healed = Math.max(0, roll.total);

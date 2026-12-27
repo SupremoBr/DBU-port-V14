@@ -1,3 +1,4 @@
+import { registerLuckyRolls } from "./core/lucky-roll.js";
 import { registerSheetRolls } from "./sheet-rolls.js";
 import { getAutomationPackage } from "../package.mjs";
 import { MODULE_ID } from "./core/module-id.js";
@@ -400,6 +401,7 @@ export async function boot() {
     await initializeDBUAutomation();
     registerAttackRequests();
     registerSheetRolls();
+    registerLuckyRolls();
     initializeSignatureAuraAutomation();
     initializeTransformationAutomation();
     initializeCombatPanelAutomation();

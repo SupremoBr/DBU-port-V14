@@ -1,3 +1,4 @@
+import { luckyRoll } from "../automation/scripts/core/lucky-roll.js";
 import { rollGM, requestRoll } from "../automation/scripts/core/roll-request.js";
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
 import { adaptationPath093 } from './bio-android-v093.mjs';
@@ -210,6 +211,7 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
     const denizen = !!options.denizen && has(actor.system, 'Denizen of the Demon Realm');
     const makyan = !!options.makyan && has(actor.system, 'Demons of the Makyo Star', 4);
     const roll = await new Roll(creative ? '2d10kh' : '1d10').evaluate();
+    await luckyRoll(actor, roll, 'Pressure Check', combat);
     if (key !== roundKey(actor, combat) || turn !== combat?.combatant?.id || !pressureAvailable(actor, source, combat)) return null;
 
     const live = resources(actor.system);
@@ -264,6 +266,7 @@ export async function rollPhantomSteadfast093(actor) {
   const bonus = (system.aptitudes?.steadfastBonus ?? steadfast)
     + (system.talentBonuses?.totals?.steadfast || 0) + (system.legendaryTraitBonuses?.totals?.steadfast || 0) - weatherSteadfastPenalty(system);
   const roll = await new Roll('1d10 + @bonus', { bonus }).evaluate();
+  await luckyRoll(actor, roll, 'Steadfast');
   return sendLocalRoll(roll, { speaker: ChatMessage.getSpeaker({ actor }),
     flavor: `Steadfast · Fallen Idol +${steadfast} · alvo 6+` });
 }
@@ -322,6 +325,9 @@ export function racialEncounterReset093(system) {
     pressureRound: '', attackChecks: 0, defenseChecks: 0, steadfastCheckUsed: false,
     creativeRound: '', creativeUses: 0, makyanPowerRound: '', makyanPowerUses: 0
   }) : {};
+  for (const key of ["holdingBackRound", "luckyRound"]) {
+    if (system.rules093State?.[key]) updates[`system.rules093State.${key}`] = "";
+  }
   if (system.rules093State?.adaptation) updates[adaptationPath093] = null;
   if (system.rules093State?.fighter) updates['system.rules093State.fighter'] = null;
   if (system.rules093State?.attackUses) updates['system.rules093State.attackUses'] = null;

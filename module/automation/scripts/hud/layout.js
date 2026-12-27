@@ -237,6 +237,9 @@ export function hudContent(actor, token) {
           <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
             <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
           </button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="surge" aria-haspopup="dialog" title="Healing Surge ou Power Surge">
+            <i class="fas fa-meteor" aria-hidden="true"></i> Surge
+          </button>
           <button type="button" class="dbua-v2-utility" data-dbu-hud-action="combat-states" aria-haspopup="dialog" title="Estados de combate">
             <i class="fas fa-sliders" aria-hidden="true"></i> Estados
           </button>

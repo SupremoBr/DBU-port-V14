@@ -6,7 +6,6 @@ import {
   actorFromContext, canControl, currentGrapple, esc, inActiveCombat, num, powerUpUseCount,
   tokenFromContext
 } from "./core.js";
-import { actorInActiveCombat } from "./economy.js";
 import { powerUpRules } from "./power-up.js";
 
 function modeLabel(mode) {
@@ -88,17 +87,8 @@ export async function openManeuverCategoryPreview(type, context = {}) {
     </div>`;
 
   if (normalized === "instant") {
-    const inEncounter = actorInActiveCombat(actor);
     const gr = currentGrapple(actor);
     const rows = [
-      row({
-        icon: "fas fa-heart-pulse",
-        label: "Surge",
-        detail: `${inEncounter ? "Disponível pelo handler nativo da ficha" : "Somente em Encounter ativo"} · o DBU nativo controla usos extras concedidos por outros efeitos.`,
-        action: "surge",
-        disabled: !inEncounter,
-        badge: "REUSO"
-      }),
       row({icon:"fas fa-chess-king",label:"Command",detail:"Ceda ações aos seus Minions.",action:"command"}),
       row({
         icon: "fas fa-hand-rock",
@@ -129,7 +119,6 @@ export async function openManeuverCategoryPreview(type, context = {}) {
             dialog.close();
             try {
               const api = globalThis.DBUAutomation;
-              if (action === "surge") return resolve(await api?.surge?.({ ...context, actor }));
               if (action === "command") return resolve(await runManeuverAction("command",{...context,actor}));
               if (action === "terrainLift") return resolve(await api?.terrainLift?.({ ...context, actor }));
               if (action === "transformation") return resolve(await api?.transform?.({ ...context, actor }));

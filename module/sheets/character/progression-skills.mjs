@@ -1,3 +1,6 @@
+import { holdingBackStacks } from "../../rules/holding-back-v093.mjs";
+import { talentActive } from "../../rules/character-options-v093.mjs";
+import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { requestRoll } from "../../automation/scripts/core/roll-request.js";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
@@ -289,7 +292,9 @@ export const progressionSkillsMethods = {
     const gs = system.aptitudes?.giftedStudentSkillBonus || 0;
     const equip = equipmentSkillBonus(system, skillKey, attrKey);
     const unique = uniqueSkillPassives093(this.actor, skillKey);
-    const traits = (skillKey === "perception"
+    const concealment = uses093(system) && skillKey === "concealment" ? Math.min(3, holdingBackStacks(system)) : 0;
+    const slowStarter = ["clairvoyance", "concealment"].includes(skillKey) && talentActive(system,"slow_starter") ? 2 : 0;
+    const traits = concealment + slowStarter + (skillKey === "perception"
       ? (Number(system._bestialPerceptionBonus) || 0) + (Number(system.aptitudes?.perceptionBonus) || 0) : 0)
       + (skillKey === "stealth" ? (Number(system._cyberStealthBonus) || 0) : 0)
       + (skillKey === "intimidation" ? Number(system.aptitudes?.intimidationRacialBonus093 || 0) : 0);
@@ -429,6 +434,7 @@ export const progressionSkillsMethods = {
     // Roll Base Die (d10) + bonus
     const roll = new Roll(`1d10 + ${bonus}`);
     await roll.evaluate();
+    await luckyRoll(this.actor, roll, "Perícia");
 
     // Skill Checks apply Criticals/Botches differently (skills.txt:29-32):
     // Botch = flat -2 penalty. Critical = 1d4 Extra Dice, scaled by Tier of

@@ -1,3 +1,4 @@
+import { holdingBackAvailable, promptHoldingBack } from "../../../rules/holding-back-v093.mjs";
 import { shinjinFocus093 } from "../../../rules/bio-android-v093.mjs";
 import { uses093 } from "../../../rules/v093.mjs";
 import { readAutomationFlag } from "../../package.mjs";
@@ -34,6 +35,7 @@ const BASE_STANDARD_ACTIONS = [
   { key: "throw", type: "standard", actionCost: 1, attacking: true, icon: "fas fa-people-arrows-left-right", label: "Throw", cost: "1 Action", limit: "1/Round", mode: "automated", available: a => !conditionActive(a, "pinned"), detail: a => getTerrainLiftState(a) ? `Terrain Lift: H${getTerrainLiftState(a).hardness}` : "Feature/Item/Weapon", run: throwManeuver },
   { key: "thrust", type: "standard", actionCost: 1, icon: "fas fa-arrows-alt-h", label: "Thrust", cost: "1 Action", limit: "1/Round", mode: "automated", run: thrust },
   { key: "movement", type: "standard", actionCost: 1, movement: true, icon: "fas fa-running", label: "Movement", cost: "1 Action", limit: "2/Round", mode: "assisted", available: a => !conditionActive(a, "pinned"), run: movement },
+  { key:"holdingBack", type:"instant", actionCost:0, icon:"fas fa-hand", label:"Se contendo", limit:"1/Round", mode:"automated", available:holdingBackAvailable, run:c=>promptHoldingBack(c.actor) },
   { key:"command", type:"instant", actionCost:0, icon:"fas fa-chess-king", label:"Command", cost:"1 ação cedida por Minion", limit:"Minions próprios", mode:"automated", run:command },
   { key:"disarm", type:"standard", actionCost:1, icon:"fas fa-hand", label:"Disarm", cost:"1 Action", limit:"1/Round", mode:"automated", available:a=>uses093(a.system), run:disarm },
   { key:"powerDrain", type:"standard", actionCost:1, icon:"fas fa-droplet", label:"Power Drain", cost:"1–3 ações", limit:"1/Round", mode:"contextual", available:a=>uses093(a.system) && currentGrapple(a)?.role==="grappler", run:c=>linked(c,"powerDrain") },

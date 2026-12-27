@@ -55,10 +55,10 @@ export function profileRoll093(profileName, { strikeNatural, targetingBonus = 0,
   return { natural, targetingAdjustment: adjusted - Number(strikeNatural), strikeAdjustment: natural - Number(strikeNatural), critical, botch, damageCat: category };
 }
 
-export async function rollLinked093(formula, mode) {
-  const first = await new Roll(formula).evaluate();
+export async function rollLinked093(formula, mode, inspect = async roll => roll) {
+  const first = await inspect(await new Roll(formula).evaluate());
   if (!mode) return { roll: first, discarded: null };
-  const second = await new Roll(formula).evaluate();
+  const second = await inspect(await new Roll(formula).evaluate());
   const keepSecond = (second.total > first.total) === (mode === "high");
   return keepSecond ? { roll: second, discarded: first } : { roll: first, discarded: second };
 }

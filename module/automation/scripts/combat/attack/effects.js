@@ -1,3 +1,4 @@
+import { luckyRoll } from "../../core/lucky-roll.js";
 import { ignite } from '../../../../rules/elemental-fire-v093.mjs';
 import { monsterOptions, focused, talentActive, nearCritical } from '../../../../rules/character-options-v093.mjs';
 import { roundPools093 } from '../../../../rules/actions-v093.mjs';
@@ -21,9 +22,11 @@ export function fighterAttack(actor, targets) {
 export function followUpCriticals(attack) {
   const actor = resolveParticipant(attack.attackerRef?.key || attack.attackerId, attack);
   if (!actor || !attack.profileRules093 || !(game.user.isGM || actor.isOwner)) return null;
-  const round = roundKey(actor, game.combats?.get?.(attack.combatId) || game.combat);
+  const combat = game.combats?.get?.(attack.combatId) || game.combat;
+  const round = roundKey(actor, combat);
   const used = new Set();
   return {
+    reroll: (roll, label) => luckyRoll(actor, roll, label, combat),
     promote(kind, natural, target) {
       if (used.has(kind) || !nearCritical(actor.system, kind, natural, target, round)) return false;
       used.add(kind);

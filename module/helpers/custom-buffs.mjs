@@ -43,7 +43,7 @@ export function shiftAttackDamageCategory(category, stages) {
 }
 
 export function attackKiWithBuffs(cost, minimum, aptitudes = {}, perfectKiControl = 0) {
-  const adjusted = cost + (aptitudes.kiCostAttacks || 0) - (aptitudes.allManeuverKiReduction || 0);
+  const adjusted = cost + (aptitudes.kiCostAttacks || 0) - (aptitudes.allManeuverKiReduction || 0) - (aptitudes.slowStarterKiReduction || 0);
   const floor = perfectKiControl ? Math.min(minimum, 2 * perfectKiControl) : minimum;
   const afterFloor = Math.max(floor, adjusted - perfectKiControl);
   return Math.floor(Math.max(0, afterFloor + (aptitudes.kiCostAttacksNoCap || 0)));

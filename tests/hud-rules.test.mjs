@@ -347,12 +347,12 @@ test('the resources panel opens the native Saiyan allocation only for Born for B
 
 test('the Actions tab combines categories and supports type filtering and accentless searches', () => {
   const render = options => hudV2Panel({ tab: 'actions', ...options });
-  for (const [type, id] of [['Padrão','attack'], ['Counter','defend'], ['Instant','surge']]) {
+  for (const [type, id] of [['Padrão','attack'], ['Counter','defend'], ['Instant','holdingBack']]) {
     assert.match(render({ type }), new RegExp('data-hud-id="' + id + '"'));
     assert.match(render({ query: type.normalize('NFD').replace(/\p{M}/gu, '') }), new RegExp('data-hud-id="' + id + '"'));
   }
   assert.doesNotMatch(render({ type: 'Counter' }), /data-hud-id="attack"/);
-  assert.doesNotMatch(render({ type: 'Instant', query: 'surge', available: () => false }), /data-hud-action="hud-run"/);
+  assert.doesNotMatch(render({ type: 'Instant' }), /data-hud-id="surge"/);
   assert.match(hudV2Tabs('actions', 2), /AÇÕES<\/span><b>2<\/b>/);
   assert.match(hudV2Tabs('unique'), /HABILIDADES<br>ÚNICAS/);
   const blocked = render({ selected: 'defend', detailOpen: true,
@@ -414,4 +414,37 @@ test('legacy maneuver favorites merge once and can be removed from the HUD', asy
   assert.match(panel, /data-dbu-hud-action="hud-run" data-hud-id="maneuver:command"/);
   await toggleHudFavorite(actor, null, command, legacy);
   assert.deepEqual(hudFavorites(actor, null, legacy), ['special:absorb', 'energy']);
+});
+
+test('Lucky replaces one d10 before resolution and shares its use between rolls', async () => {
+  const { luckyRoll } = await import('../module/automation/scripts/core/lucky-roll.js');
+  const { promptHoldingBack } = await import('../module/rules/holding-back-v093.mjs');
+  globalThis.game = {user:{id:'p',isGM:false},combat:null};
+  const system = {rulesVersion:'0.9.3',baseTier:3,talents:['r093_lucky','slow_starter'],rules093State:{},
+    combatTabState:{currentRound:1},tracking:{holdingBackStacks:0}};
+  const actor = {system,isOwner:true,async update(fields) {
+    for (const [path,value] of Object.entries(fields)) {
+      const keys=path.split('.'), name=keys.pop();
+      keys.reduce((parent,key)=>parent[key],this)[name]=value;
+    }
+  }};
+  let choice = 0, prompts = 0;
+  globalThis.Dialog = {wait: async () => { prompts++; return choice; }};
+  globalThis.Roll = class { async evaluate(){return {total:7};} };
+  const makeRoll = (faces, values) => ({
+    dice:[{faces,results:values.map(result=>({result,active:true}))}],
+    _evaluateTotal(){return this.dice[0].results.reduce((n,r)=>n+r.result, 2);}
+  });
+  const first = await luckyRoll(actor,makeRoll(10,[3,8]),'Strike');
+  assert.deepEqual(first.dice[0].results.map(r=>r.result),[7,8]);
+  assert.equal(first._total,17);
+  await luckyRoll(actor,makeRoll(10,[2]),'Stress Test');
+  system.combatTabState.currentRound++;
+  await luckyRoll(actor,makeRoll(6,[2]),'Chaos Die');
+  assert.equal(prompts,1);
+  await luckyRoll(actor,makeRoll(10,[2]),'Stress Test');
+  assert.equal(prompts,2);
+  choice=2;
+  await promptHoldingBack(actor);
+  assert.equal(system.tracking.holdingBackStacks,2);
 });

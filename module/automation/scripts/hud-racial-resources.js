@@ -1,3 +1,5 @@
+import { holdingBackAvailable, holdingBackStacks, holdingBackCap, promptHoldingBack } from "../../rules/holding-back-v093.mjs";
+import { talentActive } from "../../rules/character-options-v093.mjs";
 import { adaptationView093, adjustAdaptation093, hasUncannyMonster093 } from "../../rules/bio-android-v093.mjs";
 import { CATALOGS_093 } from "../../rules/catalogs-v093.mjs";
 import { battleBornCaps093 } from "../../rules/runtime-v093.mjs";
@@ -24,13 +26,28 @@ export function hudRacialResources(actor) {
     add(key + "-add", "+1 " + label, count < max, () => adjustRacialResource093(actor, key, 1));
   }
 
+  if (talentActive(system, "slow_starter") || holdingBackStacks(system) > 0) {
+    const add = group("holding-back", "Se contendo", [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`],
+      "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
+    add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
+  }
   if (view.hasAttackCheck || view.pressure) {
     const counters = [];
     if (view.pressure) counters.push(`Power ${view.power}`, `Fatigue ${view.fatigue}`);
-    if (view.hasAttackCheck) counters.push(`Ataque ${view.attackChecks}/3`);
+    if (talentActive(system, "slow_starter") || holdingBackStacks(system) > 0) {
+    const add = group("holding-back", "Se contendo", [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`],
+      "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
+    add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
+  }
+  if (view.hasAttackCheck) counters.push(`Ataque ${view.attackChecks}/3`);
     const add = group("demonic-pressure", "Demonic Pressure", counters,
       "Ao atacar no seu turno, faça um Pressure Check. Sucesso dá Power e falha dá Fatigue. Os usos voltam a cada rodada. Os stacks expiram no início do seu próximo turno.", demonSource);
-    if (view.hasAttackCheck) add("pressure-attack", "Rolar ataque", view.canAttack, () => promptPressureCheck093(actor, "attack"));
+    if (talentActive(system, "slow_starter") || holdingBackStacks(system) > 0) {
+    const add = group("holding-back", "Se contendo", [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`],
+      "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
+    add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
+  }
+  if (view.hasAttackCheck) add("pressure-attack", "Rolar ataque", view.canAttack, () => promptPressureCheck093(actor, "attack"));
     if (view.pressure) {
       tracker(add, "demonicPower", "Power", view.power);
       tracker(add, "demonicFatigue", "Fatigue", view.fatigue);

@@ -1,3 +1,4 @@
+import { luckyRoll } from "../core/lucky-roll.js";
 import { finishDefense } from "../core/private-rolls.js";
 import { blockShields093, applyShieldImpact093 } from "../../../helpers/weapon-state.mjs";
 import { monsterOptions, defenseCritical } from '../../../rules/character-options-v093.mjs';
@@ -128,6 +129,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
   const roll = new Roll(formula);
   await roll.evaluate();
 
+  await luckyRoll(defender, roll, "Dodge");
   const rawNatural = Number(
     roll.dice?.[0]
       ?.results?.[0]
@@ -347,6 +349,7 @@ async function dbuRollDefend(
   const roll = new Roll(formula);
   await roll.evaluate();
 
+  await luckyRoll(defender, roll, isStrike ? "Strike" : "Wound", sceneCombat(attack.attackerRef?.sceneId));
   const natural = Number(
     roll.dice?.[0]
       ?.results?.[0]

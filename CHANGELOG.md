@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.146] — Lucky, Holding Back e Surge
+
+- Lucky oferece a escolha de rerrolar um d10 antes de resolver ataques, defesas, Stress Tests e outros testes integrados. O uso é compartilhado por rodada.
+- Se contendo permite ajustar stacks de Holding Back pelo HUD. O Surge fica na barra inferior junto a Estados, Condição e Gastar Ki.
+
 ## [1.0.12-rules093-alpha.145] — Estados no HUD
 
 - O botão Estados edita os estados de combate, níveis e Focus de Surging direto pelo HUD.

@@ -1,3 +1,4 @@
+import { surge } from "../maneuvers.js";
 import { convertStandardToCounter093 } from "../../../rules/actions-v093.mjs";
 import { uses093 } from "../../../rules/v093.mjs";
 import { adventureActionsForHud, runAdventureActivity } from "../../../sheets/character/adventure.mjs";
@@ -114,6 +115,7 @@ export async function dispatchHudAction(button, actor, token, controls) {
   if (action === "spend-ki") return promptHudKi(actor);
   if (action === "hud-clash") return rollHudClash(actor, token);
   if (action === "add-condition") return promptSelfCondition(actor);
+  if (action === "surge") return surge({actor, token});
   if (action === "combat-states") return promptCombatStates(actor);
   if (action === "weather-details") return openBattleWeatherDetails(actor);
   if (action === "convert-counter" && canControl(actor) && uses093(actor.system) && standardActionBudget(actor).inCombat) {

@@ -107,7 +107,7 @@ export const uniquePowersMethods = {
           + (system.aptitudes?.kiCostUnique || 0)
           + (uaType === "Magical" || (!data.source && /magical/i.test(uaType)) ? (system.aptitudes?.kiCostUniqueMagical || 0) : 0)
           + (uaType === "Technical" || (!data.source && /technical/i.test(uaType)) ? (system.aptitudes?.kiCostUniqueTechnical || 0) : 0)
-          - (system.aptitudes?.allManeuverKiReduction || 0));
+          - (system.aptitudes?.allManeuverKiReduction || 0) - (system.aptitudes?.slowStarterKiReduction || 0));
       }
       const isSustained = data.source
         ? !!data.isSustained : /pay the (KP|Ki Point) Cost/i.test(data.effect || "");

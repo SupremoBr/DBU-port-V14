@@ -34,7 +34,7 @@ export async function rollHoming(attack, targetsAndDefenses, extraCrit) {
           const result = profileRoll093(attack.profile, options);
           return extraCrit?.promote("strike", result.natural, attack.strikeCT)
             ? profileRoll093(attack.profile, { ...options, strikeCT: attack.strikeCT - 1 }) : result;
-        });
+        }, roll => extraCrit?.reroll?.(roll, "Strike") ?? roll);
       const bonus = miss * attack.attackerTier;
       const pinpoint = setup.pinpointBase || 0;
       const total = result.total + (setup.strikeFlatAdjustment || 0) + bonus + (result.critical ? pinpoint : 0);
