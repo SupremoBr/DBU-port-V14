@@ -1,3 +1,4 @@
+import { stressBaseDie } from "../../rules/holding-back-effects-v093.mjs";
 import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { roundKey } from "../../rules/racial-resources-v093.mjs";
 import { offenseStacks, defenseCritical } from '../../rules/character-options-v093.mjs';
@@ -819,11 +820,12 @@ export const combatTrackerMethods = {
     // "ignoring any Health Threshold Penalties" — add back the stress penalty
     // that _calculateCombatStats subtracted from the Stress Bonus.
     const ignoredPen = calc.ignoredPenalty;
-    const stressBonus = this._getStressBonus() + ignoredPen;
+    const stressBonus = this._getStressBonus() + ignoredPen + (Number(action.holdingStressBonus) || 0);
     const equipDiceBonus = Number(system.equipmentFlags?.stressTestDiceBonus) || 0;
     // The 1d10 for a Stress Test cannot Botch or Crit (transformation-rules.txt:41);
     // the roll is a plain 1d10 + 1 + Stress Bonus with no crit/botch handling.
-    const roll = new Roll(`1d10 + 1 + ${stressBonus + equipDiceBonus}`);
+    const baseDie = stressBaseDie(system);
+    const roll = new Roll(`${baseDie} + 1 + ${stressBonus + equipDiceBonus}`);
     await roll.evaluate();
     await luckyRoll(this.actor, roll, "Stress Test");
     const success = roll.total >= required;
@@ -842,7 +844,7 @@ export const combatTrackerMethods = {
           </div>
           <div class="dbu-roll-row">
             <span class="dbu-roll-label">Stress</span>
-            <span class="dbu-roll-main"><code class="dbu-roll-formula">1d10+1+${stressBonus + equipDiceBonus}</code><span class="dbu-roll-sub">vs ${required}</span>${rollBreakdownHTML([roll], roll.total)}</span>
+            <span class="dbu-roll-main"><code class="dbu-roll-formula">${baseDie}+1+${stressBonus + equipDiceBonus}</code><span class="dbu-roll-sub">vs ${required}</span>${rollBreakdownHTML([roll], roll.total)}</span>
             <span class="dbu-roll-total">${roll.total}</span>
           </div>
           <div class="dbu-defend-guide">${success

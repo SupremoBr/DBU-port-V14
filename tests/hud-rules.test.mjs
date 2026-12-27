@@ -448,3 +448,28 @@ test('Lucky replaces one d10 before resolution and shares its use between rolls'
   await promptHoldingBack(actor);
   assert.equal(system.tracking.holdingBackStacks,2);
 });
+
+test('Holding Back reactions use actual stack transitions, Patience caps and Form restrictions', async () => {
+  const {holdingForms, holdingEntryIssue, holdingFormEntryUpdates, holdingRoundUpdates,
+    holdingTransition, holdingTurnUpdates, effectiveHoldingCount} = await import('../module/rules/holding-back-effects-v093.mjs');
+  const sys = {rulesVersion:'0.9.3',baseTier:2,tier:1,talents:['slow_starter','r093_reserved_combatant','r093_warm_up'],
+    tracking:{holdingBackStacks:2,patienceStacks:9},kiPool:{value:5,max:60},
+    transformations:[{id:1,active:true,catalogKey:holdingForms.restrained}],
+    rules093State:{holdingEffects:{warmTurns:2}}};
+  assert.equal(effectiveHoldingCount(sys),0);
+  assert.equal(holdingTurnUpdates(sys,'end')['system.rules093State.holdingEffects.warmTurns'],1);
+  assert.equal(holdingRoundUpdates(sys,'c:1')['system.tracking.patienceStacks'],10);
+  assert.equal(holdingTurnUpdates(sys,'start')['system.kiPool.value'],13);
+  assert.match(holdingEntryIssue(sys,{catalogKey:holdingForms.relaxed}),/zero stacks/);
+  assert.match(holdingEntryIssue(sys,{catalogKey:holdingForms.suppressed,gradeOrStacks:'3/5'}),/Grade/);
+  assert.equal(holdingTransition(sys,1,sys.transformations,true)['system.kiPool.value'],undefined);
+  const lost = holdingTransition(sys,0);
+  assert.equal(lost['system.transformations'][0].active,false);
+  assert.equal(lost['system.kiPool.value'],41);
+  assert.equal(lost['system.rules093State.holdingEffects.legendPending'],true);
+  assert.equal(lost['system.rules093State.holdingEffects.restrainedPending'],true);
+  assert.equal(holdingFormEntryUpdates(sys,[{id:2,active:true,catalogKey:holdingForms.allOut}])['system.tracking.holdingBackStacks'],0);
+  sys.talents.push('conserving_strength');
+  assert.equal(holdingRoundUpdates(sys,'c:2')['system.tracking.patienceStacks'],10);
+  assert.equal(holdingTransition(sys,0)['system.rules093State.holdingEffects.patiencePending'],true);
+});

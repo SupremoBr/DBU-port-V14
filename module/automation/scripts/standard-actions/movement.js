@@ -21,7 +21,7 @@ export function calculateMovement(system, { squares, rapid = false, discount = 0
   const boostedMovement = distance > normal;
   const speedCost = boostedMovement ? (currentRules ? 3 * tier : 3 * (distance - normal)) : 0;
   const rapidCost = currentRules && rapid ? 2 * tier : 0;
-  const cost = valid ? Math.max(0, speedCost + rapidCost - count(discount)) : null;
+  const cost = valid ? Math.max(0, speedCost + rapidCost - count(discount) - count(system?.aptitudes?.slowStarterKiReduction)) : null;
   return { normal, boosted, distance, valid, boostedMovement, rapidCost, cost };
 }
 

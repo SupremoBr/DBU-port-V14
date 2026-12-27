@@ -1,3 +1,4 @@
+import { holdingEntryIssue, holdingFormEntryUpdates } from "./holding-back-effects-v093.mjs";
 import { luckyRoll } from "../automation/scripts/core/lucky-roll.js";
 import { rollGM } from "../automation/scripts/core/roll-request.js";
 import { formFields093, savior, sword, superGenetic, geneticForm } from './additions-v093.mjs';
@@ -148,7 +149,8 @@ export function transformationCanActivate093(actor, rows) {
   for (const row of rows.filter(t => t.active)) {
     if (row.catalogKey === savior && (actor.system.race !== 'saiyan' || (row.masteryLevel >= 3 && actor.system.baseTier < 4)))
       return {ok:false,reason:'Savior from Heaven exige Saiyan e Tier base 4+ para a terceira maestria.'};
-    const reason = bioAndroidFormIssue093(actor.system, row);
+    const wasActive = actor.system.transformations?.some(old=>old.id === row.id && old.active);
+    const reason = (!wasActive && holdingEntryIssue(actor.system, row)) || bioAndroidFormIssue093(actor.system, row);
     if (reason) return { ok: false, reason };
   }
   const stacking = validateTransformationStack(rows);
@@ -615,7 +617,7 @@ export function installRulesSheet093(Sheet) {
       const validation = transformationCanActivate093(this.actor, rows);
       if (!validation.ok) return warn(validation.reason);
       // A current Form cannot enter through the legacy conjunction dialog.
-      await this.actor.update({ 'system.transformations': rows, 'system.transformationMeta.enteredViaManeuver093': (this.actor.system.transformationMeta?.enteredViaManeuver093 || []).filter(id => id !== rows[index].id) });
+      await this.actor.update({ 'system.transformations': rows, ...holdingFormEntryUpdates(this.actor.system, rows), 'system.transformationMeta.enteredViaManeuver093': (this.actor.system.transformationMeta?.enteredViaManeuver093 || []).filter(id => id !== rows[index].id) });
       return;
     }
     return original(event);
@@ -636,7 +638,7 @@ export function installRulesSheet093(Sheet) {
     const activeIds = new Set(rows.filter(row => row.active).map(row => row.id));
     const prior = this.actor.system.transformationMeta?.enteredViaManeuver093 || [];
     const entered = [...new Set([...prior.filter(id => activeIds.has(id)), rows[index].id])];
-    await this.actor.update({ 'system.transformations': rows, 'system.transformationMeta.enteredViaManeuver093': entered });
+    await this.actor.update({ 'system.transformations': rows, ...holdingFormEntryUpdates(this.actor.system, rows), 'system.transformationMeta.enteredViaManeuver093': entered });
     return true;
   });
   wrap('_computeTransformManeuver', function(original, index, action = {}) {

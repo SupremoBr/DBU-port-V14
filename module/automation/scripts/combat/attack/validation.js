@@ -1,3 +1,4 @@
+import { explosiveCharge093 } from "../../../../rules/holding-back-effects-v093.mjs";
 import { fighterAttack } from "./effects.js";
 import { leadUpIssue } from "./lead-up.js";
 import { attackOptions } from '../../../../rules/character-options-v093.mjs';
@@ -65,7 +66,9 @@ export function resolveAttackModifiers(actor, choice, targets) {
       combatBlueprint093(actor.system, blueprintRound) !== "Genetic Aggressor")) {
     return ui.notifications.warn("Combat Blueprint exige 2 ou mais Adaptation Points em Strike e está limitado a um uso por rodada.");
   }
-  const extra = focusCharge + concentratedCharge + blueprintCharge + (choice.use?.charges || 0);
+  const explosive = selection.explosiveCharge ? explosiveCharge093(actor,blueprintRound) : 0;
+  if (selection.explosiveCharge && !explosive) return ui.notifications.warn("Explosive Power já foi usado nesta rodada.");
+  const extra = explosive + focusCharge + concentratedCharge + blueprintCharge + (choice.use?.charges || 0);
   const bonusCharges = uses093(actor.system) && source.key?.startsWith("tech_")
     ? Math.min(extra, Math.max(0, chargeLimit093(actor.system, source.key, source.profile) - (source.energyCharges || 0))) : extra;
   let calledStrikePenalty = 0;

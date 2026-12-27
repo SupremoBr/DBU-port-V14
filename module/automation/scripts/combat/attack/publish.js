@@ -1,3 +1,4 @@
+import { availableRevealed, holdingPath, holdingState } from "../../../../rules/holding-back-effects-v093.mjs";
 import { createLocalRollCard } from "../../../../helpers/roll-origin.mjs";
 import { adaptationPath093, adaptationView093, blueprintUsePath093, combatBlueprint093, hasUncannyMonster093, spendAdaptation093 } from "../../../../rules/bio-android-v093.mjs";
 import { roundKey } from "../../../../rules/racial-resources-v093.mjs";
@@ -11,6 +12,9 @@ export async function publishAttack(actor, choice, modifiers, tracker, card, str
   const previous = actor.system.rules093State;
   const previousBlueprint = previous?.adaptation?.blueprintUseRound ?? null;
   const previousDrain = previous?.drainingAttackRound ?? null;
+  const revealed = choice.selection?.revealed || 0;
+  const beforeRevealed = {...holdingState(actor.system)};
+  let revealedPaid = false;
   let charged = false;
   let published = false;
   try {
@@ -26,9 +30,23 @@ export async function publishAttack(actor, choice, modifiers, tracker, card, str
       });
       if (!charged) return ui.notifications.warn("Saldo ou uso por rodada indisponível. Abra o ataque novamente.");
     }
+    if (revealed) {
+      if (roundKey(actor,choice.combat) !== blueprintRound || revealed > availableRevealed(actor,blueprintRound))
+        throw new Error("Revealed já usado ou insuficiente.");
+      const remaining = Number(holdingState(actor.system).revealed) - revealed;
+      const update = {[holdingPath+".revealed"]:remaining,[holdingPath+".revealedSpendRound"]:blueprintRound};
+      if (!remaining) update[holdingPath+".revealedFreeRound"] = blueprintRound;
+      if (!await actor.update(update)) throw new Error("Não foi possível descontar Revealed.");
+      revealedPaid = true;
+    }
     if (!await createLocalRollCard(strikeRoll, card, { keepId: true })) throw new Error("Criação do card de ataque cancelada.");
     published = true;
   } catch (error) {
+    if (revealedPaid) await actor.update({
+      [holdingPath+".revealed"]:beforeRevealed.revealed,
+      [holdingPath+".revealedSpendRound"]:beforeRevealed.revealedSpendRound ?? "",
+      [holdingPath+".revealedFreeRound"]:beforeRevealed.revealedFreeRound ?? ""
+    });
     if (charged) {
       const view = adaptationView093(actor.system);
       await actor.update({

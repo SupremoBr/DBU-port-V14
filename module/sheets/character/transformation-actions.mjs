@@ -1,3 +1,4 @@
+import { stressBaseDie } from "../../rules/holding-back-effects-v093.mjs";
 import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { limitedMartialPower } from "../../rules/path-to-power-v093.mjs";
@@ -161,7 +162,8 @@ export const transformationActionsMethods = {
     const equipDiceBonus = Number(system.equipmentFlags?.stressTestDiceBonus) || 0;
 
     const totalBonus = stressBonus + equipDiceBonus;
-    const roll = new Roll("1d10 + 1 + @bonus", { bonus: totalBonus });
+    const baseDie = stressBaseDie(system);
+    const roll = new Roll(`${baseDie} + 1 + @bonus`, { bonus: totalBonus });
     await roll.evaluate();
     await luckyRoll(this.actor, roll, "Stress Test");
 
@@ -169,7 +171,7 @@ export const transformationActionsMethods = {
     const equipNote = equipDiceBonus ? ` + ${equipDiceBonus} Equipment` : "";
     const flavor = `<div style="font-size:0.9rem">` +
       `<b><i class="fas fa-dice-d20"></i> Stress Test</b><br>` +
-      `Roll: <b>${roll.total}</b> (1d10+1 + ${stressBonus} Stress Bonus${equipNote})` +
+      `Roll: <b>${roll.total}</b> (${baseDie}+1 + ${stressBonus} Stress Bonus${equipNote})` +
       (combinedST > 0 ? `<br>Required: <b>${combinedST}</b>` : '') +
       `<br><span style="color:${success ? '#4caf50' : '#e94560'};font-weight:bold">` +
       `${success ? '&#10003; Success!' : '&#10007; Failed — Stress Exhaustion!'}</span>` +
@@ -190,7 +192,8 @@ export const transformationActionsMethods = {
     const equipDiceBonus = Number(system.equipmentFlags?.stressTestDiceBonus) || 0;
 
     const totalBonus = stressBonus + equipDiceBonus;
-    const roll = new Roll("1d10 + 1 + @bonus", { bonus: totalBonus });
+    const baseDie = stressBaseDie(system);
+    const roll = new Roll(`${baseDie} + 1 + @bonus`, { bonus: totalBonus });
     await roll.evaluate();
     await luckyRoll(this.actor, roll, "Stress Test");
 
@@ -198,7 +201,7 @@ export const transformationActionsMethods = {
     const equipNote = equipDiceBonus ? ` + ${equipDiceBonus} Equipment` : "";
     const flavor = `<div style="font-size:0.9rem">` +
       `<b><i class="fas fa-exclamation-triangle"></i> Turbulent Power — Start of Turn</b><br>` +
-      `Roll: <b>${roll.total}</b> (1d10+1 + ${stressBonus} Stress Bonus${equipNote})` +
+      `Roll: <b>${roll.total}</b> (${baseDie}+1 + ${stressBonus} Stress Bonus${equipNote})` +
       (combinedST > 0 ? `<br>Required: <b>${combinedST}</b>` : '') +
       `<br><span style="color:${success ? '#4caf50' : '#e94560'};font-weight:bold">` +
       `${success ? '&#10003; Remain in Transformation!' : '&#10007; Failed — Stress Exhaustion until end of next turn!'}</span>` +

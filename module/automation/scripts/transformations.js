@@ -1,3 +1,4 @@
+import { holdingState } from "../../rules/holding-back-effects-v093.mjs";
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 import { roundUses } from "./standard-actions/context.js";
 import { recordStandardAction } from "./action-economy.js";
@@ -561,7 +562,7 @@ async function registerTransformAction(actor, transIndex, options = {}) {
   const { cts, round } = getCurrentRound(actor);
   const trans = actor.system.transformations?.[transIndex];
   const longLv = longTransformationLevel(trans);
-  const actionCost = 1 + longLv;
+  const actionCost = (options.holdingFollowUp ? 0 : 1) + longLv;
 
   round.actions.push({
     type: "transform",
@@ -574,6 +575,8 @@ async function registerTransformAction(actor, transIndex, options = {}) {
     transformSkipTest: !!options.skipTest,
     transformReplace: options.replace !== false,
     transformPrelude: options.preludeActive,
+    holdingStressBonus: options.holdingFollowUp === "explosiveRelease"
+      ? Math.max(1, Math.floor(Number(holdingState(actor.system).explosiveRelease)/2)) : 0,
     transformHigherScales: options.higherScales,
     dbuAutomation: true,
     actionCost
@@ -972,7 +975,8 @@ async function activateTransformation(actor, transIndex, options = {}) {
     replace: options.replace !== false,
     skipTest,
     preludeActive: options.preludeActive,
-    higherScales: options.higherScales
+    higherScales: options.higherScales,
+    holdingFollowUp: options.holdingFollowUp
   });
 
   if (typeof sheet._onRollTrackerTransform !== "function") {
@@ -1217,9 +1221,14 @@ export async function transformation(context = {}) {
     return null;
   }
 
+  if (context.revertCatalogKey === "r093_explosive_power_explosive_power" && holdingState(actor.system).explosiveRelease) {
+    const index = (actor.system.transformations || []).findIndex(row=>row.active && row.catalogKey===context.revertCatalogKey);
+    if (index >= 0) return nativeDeactivate(actor,index);
+  }
   const prepared = await prepare(actor);
   const list = prepared.transformations.filter(t =>
-    !isManifestedPower(t) && (t.active || !isInternalizedChaos093(t) || hasChaoticMajin093(actor.system)));
+    (!context.holdingFollowUp || !t.active) &&
+    (!context.requiredCatalogKey || (!t.active && t.catalogKey === context.requiredCatalogKey)) && !isManifestedPower(t) && (t.active || !isInternalizedChaos093(t) || hasChaoticMajin093(actor.system)));
   if (!list.length) {
     ui.notifications.warn(`${actor.name}: nenhuma Transformation configurada na ficha.`);
     return null;
@@ -1543,6 +1552,8 @@ export async function transformation(context = {}) {
     }
     return activateTransformation(actor, result.index, {
       ...result,
+      holdingFollowUp: context.holdingFollowUp && holdingState(actor.system)[context.holdingFollowUp]
+        ? context.holdingFollowUp : "",
       __dbuaActionValidated: !!context?.__dbuaActionValidated,
       effectiveType: context?.effectiveType || "standard"
     });

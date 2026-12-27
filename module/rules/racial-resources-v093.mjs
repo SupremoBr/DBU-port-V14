@@ -328,6 +328,7 @@ export function racialEncounterReset093(system) {
   for (const key of ["holdingBackRound", "luckyRound"]) {
     if (system.rules093State?.[key]) updates[`system.rules093State.${key}`] = "";
   }
+  if (system.rules093State?.holdingEffects) updates['system.rules093State.holdingEffects'] = null;
   if (system.rules093State?.adaptation) updates[adaptationPath093] = null;
   if (system.rules093State?.fighter) updates['system.rules093State.fighter'] = null;
   if (system.rules093State?.attackUses) updates['system.rules093State.attackUses'] = null;

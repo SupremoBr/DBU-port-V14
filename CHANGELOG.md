@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.150] — Holding Back
+
+- Patience, Warm Up e as reações de Slow Starter estão integrados ao HUD e ao combate.
+- Forms que dependem de Holding Back ganham requisitos e efeitos de stacks. Explosive Power ganha recuperação, Energy Charges e contador de Power Explosion.
+- Recursos mostra apenas um controle Se contendo.
+
 ## [1.0.12-rules093-alpha.149] — Surge em uma janela
 
 - A janela do Surge oferece o custo quando acabam os usos do encontro. É possível escolher um Surge concedido por efeito sem ação ou registrar 1 Ação Padrão quando disponível no próprio turno.

@@ -25,7 +25,7 @@ function chooseDie(title, faces) {
 
 export function registerLuckyRolls() {
   listenRequests("lucky-choice", async ({id, title, faces}, sender) => {
-    if (!sender.isGM || !["Strike","Wound","Dodge","Stress Test","Perícia","Clash","Pressure Check","Healing Surge","Steadfast"].includes(title)
+    if (!sender.isGM || !["Strike","Wound","Dodge","Stress Test","Perícia","Clash","Pressure Check","Healing Surge","Steadfast","Legend Realized"].includes(title)
       || !Array.isArray(faces) || !faces.length || !faces.every(face=>Number.isInteger(face) && face>=1 && face<=10)) return;
     const choice = await chooseDie(title, faces);
     await sendRequest("lucky-answer", {id, choice}, sender.id);

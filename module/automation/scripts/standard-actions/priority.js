@@ -5,6 +5,7 @@ import { weatherSteadfastPenalty } from '../../../rules/region-environment-v093.
 import { clearConditions093, recoverable093, suddenStop093, turnId093 } from '../../../rules/priority-maneuvers-v093.mjs';
 
 export function costUpdate(actor, key, label, cost = 1, ki = 0, type = 'standard', extra = {}) {
+  if (key !== "movement") ki = Math.max(0, ki - (actor.system.aptitudes?.slowStarterKiReduction || 0));
   const budget = standardActionBudget(actor);
   if (budget.inCombat && type === 'counter' && !(budget.counter?.remaining > 0)) throw Error('Sem Counter disponível.');
   if (ki && (ki > actor.system.kiPool.value || ki > capacity(actor).left)) throw Error('Ki ou Capacity insuficiente.');

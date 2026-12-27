@@ -1,3 +1,4 @@
+import { availableRevealed } from "../../../../rules/holding-back-effects-v093.mjs";
 import { channeledChaosAttackEffects093 } from "../../../../rules/chaos-die-v093.mjs";
 import { effectiveCondition } from "../../../../rules/attack-conditions-v093.mjs";
 import { uses093, kiCostTier } from "../../../../rules/v093.mjs";
@@ -9,8 +10,17 @@ export function checkAttackCosts(actor, choice, modifiers) {
   const tier = kiCostTier(actor.system, choice.tier);
   const { wager, draining } = modifiers;
   const chaos = channeledChaosAttackEffects093(actor, choice.combat);
-  const attackKiCost = chaos.freeKi ? 0 : (selection.lastResort ? 0 : Math.max(0, Number(source.kiCost || 0))) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
+  let attackKiCost = chaos.freeKi ? 0 : (selection.lastResort ? 0 : Math.max(0, Number(source.kiCost || 0))) + (selection.calledShot ? 2 * tier : 0) + (draining ? 2 * tier : 0)
     + (uses093(actor.system) && effectiveCondition(actor.system, "drained")?.active ? 2 * tier : 0);
+  const revealed = selection.revealed || 0;
+  if (revealed) {
+    const perStack = 4 * (actor.system.baseTier || 1);
+    if (!Number.isSafeInteger(revealed) || revealed < 0 || revealed > availableRevealed(actor,choice.blueprintRound)
+        || revealed > Math.ceil(attackKiCost / perStack)) {
+      return ui.notifications.warn("Revise os stacks de Revealed usados para pagar o ataque.");
+    }
+    attackKiCost = Math.max(0, attackKiCost-revealed*perStack);
+  }
   const attackTotalCost = attackKiCost + Math.max(0, wager);
   if (uses093(actor.system)) {
     const technique = (actor.system.signatureTechniques || []).find(t => 'tech_'+t.id === source.key);

@@ -1,3 +1,4 @@
+import { hasHoldingForm, holdingCount, holdingState } from "./holding-back-effects-v093.mjs";
 import { talentActive } from './character-options-v093.mjs';
 import { hasUncannyMonster093 } from './bio-android-v093.mjs';
 import { racialPassiveBonuses093 } from "./racial-passives-v093.mjs";
@@ -27,6 +28,7 @@ export function attackPowerShot093(attack) {
 export function attackReferenceKiCost093(attack, system, aura, weapon) {
   const tier = system.baseTier || 1;
   const profileCost = (PROFILES_093[attack.profile]?.kpCost || 0) * tier;
+  if (hasHoldingForm(system,"connoisseur") && holdingCount(system) && !holdingState(system).revealed) return Math.floor(profileCost / 2);
   const tiring = (aura?.disadvantages || []).filter(row => row.name === 'Tiring')
     .reduce((total, row) => total + (row.ranks || 1), 0);
   const efficiency = grantedAdvantageRanks093(attack, 'Efficiency');

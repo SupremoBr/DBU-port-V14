@@ -1,4 +1,7 @@
-import { holdingBackAvailable, holdingBackStacks, holdingBackCap, promptHoldingBack } from "../../rules/holding-back-v093.mjs";
+import { roundKey } from "../../rules/racial-resources-v093.mjs";
+import { hasHoldingForm, holdingState } from "../../rules/holding-back-effects-v093.mjs";
+import { useHoldingFollowUp, useRevealedIgnore, useSlowStarterLegend, useStoredPatience, useWarmUp, releaseEnthusiast } from "./holding-back-actions.js";
+import { holdingBackAvailable, holdingBackStacks, holdingBackCap, promptHoldingBack, slowStarterOpening } from "../../rules/holding-back-v093.mjs";
 import { talentActive } from "../../rules/character-options-v093.mjs";
 import { adaptationView093, adjustAdaptation093, hasUncannyMonster093 } from "../../rules/bio-android-v093.mjs";
 import { CATALOGS_093 } from "../../rules/catalogs-v093.mjs";
@@ -26,28 +29,37 @@ export function hudRacialResources(actor) {
     add(key + "-add", "+1 " + label, count < max, () => adjustRacialResource093(actor, key, 1));
   }
 
-  if (talentActive(system, "slow_starter") || holdingBackStacks(system) > 0) {
-    const add = group("holding-back", "Se contendo", [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`],
+  const holding = holdingState(system);
+  const reserved = talentActive(system,"r093_reserved_combatant");
+  if (talentActive(system,"slow_starter") || holdingBackStacks(system) > 0 || reserved ||
+      holding.restrainedPending || holding.explosivePending || holding.relaxedPending || holding.explosiveRelease
+      || hasHoldingForm(system,"explosive") || hasHoldingForm(system,"connoisseur")) {
+    const counters = [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`];
+    if (reserved) counters.push(`Patience ${system.tracking?.patienceStacks || 0}`);
+    if (hasHoldingForm(system,"connoisseur")) counters.push(`Revealed ${holding.revealed || 0}`);
+    if (hasHoldingForm(system,"explosive")) counters.push(`Power Explosion ${holding.explosion || 0}`);
+    const add = group("holding-back", "Se contendo", counters,
       "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
     add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
+    if (slowStarterOpening(actor)) add("slow-starter-opening", "Slow Starter · Se contendo fora de sequência", true, () => promptHoldingBack(actor, {opening:true}));
+    if (talentActive(system,"r093_warm_up")) add("warm-up", "Warm Up · 1 Ação", !holding.warmUsed && holdingBackStacks(system)>0, () => useWarmUp(actor));
+    if (holding.patiencePending) add("patience", "Converter Patience em Ki", true, () => useStoredPatience(actor));
+    if (holding.legendPending) add("slow-legend", "Legend Realized", !holdingBackStacks(system), () => useSlowStarterLegend(actor));
+    if (holding.enthusiastOffer) add("enthusiast-release", "Combat Enthusiast · Soltar stacks", true, () => releaseEnthusiast(actor));
+    if (holding.revealedFreeRound && holding.revealedFreeRound === roundKey(actor, game.combat)) add("revealed-holding", "Revealed · Se contendo fora de sequência", true, () => promptHoldingBack(actor,{revealed:true}));
+    if (holding.revealedOffer) add("revealed-ignore", "Revealed · Ignorar Holding Back", true, () => useRevealedIgnore(actor));
+    for (const [key,label] of Object.entries({warmPending:"Warm Up", restrainedPending:"Unleash Your Power",
+      relaxedPending:"Relaxed Warrior", explosivePending:"Explosive Power", explosiveRelease:"Explosive Power · Liberar poder"})) {
+      if (holding[key]) add(key, label+" · Fora de sequência", true, () => useHoldingFollowUp(actor,key));
+    }
   }
   if (view.hasAttackCheck || view.pressure) {
     const counters = [];
     if (view.pressure) counters.push(`Power ${view.power}`, `Fatigue ${view.fatigue}`);
-    if (talentActive(system, "slow_starter") || holdingBackStacks(system) > 0) {
-    const add = group("holding-back", "Se contendo", [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`],
-      "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
-    add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
-  }
-  if (view.hasAttackCheck) counters.push(`Ataque ${view.attackChecks}/3`);
+    if (view.hasAttackCheck) counters.push(`Ataque ${view.attackChecks}/3`);
     const add = group("demonic-pressure", "Demonic Pressure", counters,
       "Ao atacar no seu turno, faça um Pressure Check. Sucesso dá Power e falha dá Fatigue. Os usos voltam a cada rodada. Os stacks expiram no início do seu próximo turno.", demonSource);
-    if (talentActive(system, "slow_starter") || holdingBackStacks(system) > 0) {
-    const add = group("holding-back", "Se contendo", [`${holdingBackStacks(system)}/${holdingBackCap(system)} stacks`],
-      "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
-    add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
-  }
-  if (view.hasAttackCheck) add("pressure-attack", "Rolar ataque", view.canAttack, () => promptPressureCheck093(actor, "attack"));
+    if (view.hasAttackCheck) add("pressure-attack", "Rolar ataque", view.canAttack, () => promptPressureCheck093(actor, "attack"));
     if (view.pressure) {
       tracker(add, "demonicPower", "Power", view.power);
       tracker(add, "demonicFatigue", "Fatigue", view.fatigue);

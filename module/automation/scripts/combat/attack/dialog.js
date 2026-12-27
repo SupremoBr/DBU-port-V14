@@ -1,3 +1,4 @@
+import { availableRevealed, explosiveCharge093 } from "../../../../rules/holding-back-effects-v093.mjs";
 import { applyAttackRange, savedRange, temporaryAttack } from "./temporary.js";
 import { CATALOGS_093 } from "../../../../rules/catalogs-v093.mjs";
 import { attackKiWithBuffs } from "../../../../helpers/custom-buffs.mjs";
@@ -273,6 +274,8 @@ export async function promptAttack(actor, context, targetTokens, options) {
           temporary: Array.from(html.find("#dbu-temp-list [data-grant]"), el => el.dataset.grant),
           linkWound: html.find("#dbu-link-roll").val() === "Wound",
           quickMaster: html.find("#dbu-quick-master").val() || "",
+          revealed: Number(html.find("#dbu-revealed").val()) || 0,
+          explosiveCharge: !!html.find("#dbu-explosive-charge").prop("checked"),
           amplifier: !!html.find("#dbu-amplifier").prop("checked"),
           technicianIgnore: !!html.find("#dbu-tech-ignore").prop("checked"),
           lastResort: !!html.find("#dbu-lastResort").prop("checked"),
@@ -325,6 +328,11 @@ export async function promptAttack(actor, context, targetTokens, options) {
           `<label><input type="checkbox" id="dbu-${key}"> ${title}${key === "lastResort" ? "" : " · 1/rodada"}</label>`).join("");
         const source = sources[Number(sourceSelect?.value)]?.source;
         const gate = signatureTriggers093(actor.system, source, roundKey(actor, game.combat));
+        const explosiveCharge = explosiveCharge093(actor, roundKey(actor,game.combat));
+        if (explosiveCharge) triggers.innerHTML += `<label><input type="checkbox" id="dbu-explosive-charge"> Explosive Power · +${explosiveCharge} EC · 1/rodada</label>`;
+        const revealed = availableRevealed(actor, roundKey(actor,game.combat));
+        if (revealed) triggers.innerHTML += `<label>Gastar Revealed · 4(bT) Ki por stack
+          <input id="dbu-revealed" type="number" min="0" max="${revealed}" step="1" value="0"></label>`;
         if (gate.amplifier) triggers.innerHTML += '<label><input type="checkbox" id="dbu-amplifier"> Signature Amplifier · +1 Energy Charge · 1/encontro</label>';
         if (gate.technician) triggers.innerHTML += '<span>Technician · ' + (gate.room > 0 ? '+1 Energy Charge' : 'limite de cargas') + '</span>';
         if (gate.ignore) triggers.innerHTML += '<label><input type="checkbox" id="dbu-tech-ignore"> Ignorar desvantagens · 1/encontro</label>';

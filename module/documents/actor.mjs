@@ -1,3 +1,4 @@
+import { effectiveHoldingCount, hasHoldingForm, holdingForms, holdingState } from "../rules/holding-back-effects-v093.mjs";
 import { kiMultiplierEligible093 } from "../rules/transformations-v093.mjs";
 import { holdingBackStacks } from "../rules/holding-back-v093.mjs";
 import { minionChoices093, additionBonuses093 } from '../rules/additions-v093.mjs';
@@ -292,7 +293,7 @@ export class DBUActor extends Actor {
       const selected = Number(system.combatTabState?.resourceUsage?.encounter?.breakthrough);
       system.breakthrough = [1, 2].includes(selected) ? selected : 0;
       tier = Math.max(1, Math.min(baseTier + 2, tier + breakthroughBuff + system.breakthrough));
-      const stacks = holdingBackStacks(system);
+      const stacks = effectiveHoldingCount(system);
       tier = stacks >= baseTier ? 1 : Math.max(1, tier - stacks);
       system.tier = tier;
     } else if (breakthroughBuff !== 0) {
@@ -389,7 +390,7 @@ export class DBUActor extends Actor {
     // ---- Regular Fusion / Fission Bonuses ----
     this._applyRegularFusionBonuses(system, tier, baseTier);
     if (uses093(system)) {
-      if (holdingBackStacks(system) >= baseTier) system.tier = 1;
+      if (effectiveHoldingCount(system) >= baseTier) system.tier = 1;
       tier = system.tier;
     }
 
@@ -562,6 +563,10 @@ export class DBUActor extends Actor {
     // ---- Talent Automation ----
     applyTalentBonuses(system, tier, baseTier);
     applyCatalogPassives093(system, tier, baseTier, this.items);
+    if (hasHoldingForm(system,"connoisseur") && holdingState(system).revealed > 0) {
+      for (const field of ["strikeBuffTotal","woundBuffTotal","dodgeBuffTotal"]) system.aptitudes[field] += baseTier;
+    }
+    system.aptitudes.holdingAttackDiscount = hasHoldingForm(system,"restrained") ? holdingBackStacks(system)*tier : 0;
     system.aptitudes.slowStarterKiReduction = talentActive(system, "slow_starter", 2)
       && holdingBackStacks(system) > 0 ? tier : 0;
     applyRacialResources093(system, tier, racialResources);
@@ -573,6 +578,7 @@ export class DBUActor extends Actor {
       + (system.status.dr || 0)
       + (system.talentBonuses?.totals?.dr || 0)
       + (racialResources.dr || 0) + (racialBonuses.dr || 0)
+      + (hasHoldingForm(system,"enthusiast") && holdingBackStacks(system) ? baseTier : 0)
       + (racialBonuses.drHalfInsight || 0) * Math.floor(Math.max(1, system.attributes.in?.totalScore ?? 0) / 2);
 
     // ---- Super Stack wound dice FINAL recompute (post-automation) ----
@@ -794,6 +800,8 @@ export class DBUActor extends Actor {
         const grade = parseInt(String(trans.gradeOrStacks || "").match(/(\d+)/)?.[1] || "0");
         const scaling = (currentRules ? !["sc", "in", "pe"].includes(key) : key !== "in") ? higherScales * tier : 0;
         let amb = larvaModifier093(system, trans, key) ?? DBUActor.parseAttrBonus(trans.attrBonuses?.[key], tier, system.baseTier, grade);
+        if (uses093(system) && [holdingForms.hidden, holdingForms.restrained].includes(trans.catalogKey)
+          && ["ag","fo","te","ma"].includes(key)) amb -= holdingBackStacks(system);
         if (currentRules) amb += scaling;
         if (preludeActive && amb > 0) amb = Math.max(tier, amb - tier);
         if (amb) modifier += awakeningAMB(system, trans, amb);
@@ -1388,6 +1396,10 @@ export class DBUActor extends Actor {
       + (!(system.transformations || []).some(row => row.active && /^(form|enhancement)/.test(row.transformationType || ''))
         ? talentPassiveBonus093(system, "normalStateSurgency", tier) : 0) + racialSurgency;
     if (uses093(system)) {
+      if (holdingBackStacks(system)) {
+        if (hasHoldingForm(system,"enthusiast")) surgency += 2*baseTier;
+        if (hasHoldingForm(system,"explosive")) surgency += tier;
+      }
       if (monsterOptions(system).unrelenting) {
         const limits = system._minionThresholdsNA ? [4] : [2, 4, 10];
         surgency += tier * limits.filter(n => system.lifePoints.value <= Math.floor(system.lifePoints.max / n)).length;
@@ -1850,7 +1862,8 @@ export class DBUActor extends Actor {
     const doubledPortion = basePortion * doubleBaseBuff;
     const baseSoak = basePortion + doubledPortion - brokenPenalty
       + this._getEquipmentSoakBonus() + godKiSoak + superStackSoak + customBuffSoak + fissionSoak
-      + (racialBonuses.soak || 0) + (racialResources.soak || 0);
+      + (racialBonuses.soak || 0) + (racialResources.soak || 0)
+      + (hasHoldingForm(system,"connoisseur") && holdingState(system).revealed > 0 ? baseTier : 0);
     // Damage & Recovery sets the 0.9.3 minimum to 1(bT).
     system.status.rawSoak = baseSoak;  // Pre-minimum value for Broken extra damage check
     system.status.soak = Math.max(uses093(system) ? baseTier : tier, baseSoak);
@@ -2128,7 +2141,10 @@ export class DBUActor extends Actor {
     // "Strike (All)" / "Wound (All)" are the catalog dropdown's names for the
     // plain Strike/Wound buffs — accept both (the (All) forms did nothing).
     const combatRollsBuff = this._getBuffTotal(system, "Combat Rolls") + supportBonus093(this)
-      - (uses093(system) && holdingBackStacks(system) >= baseTier ? baseTier : 0);
+      + (hasHoldingForm(system,"base") && !holdingBackStacks(system) ? tier : 0)
+      + (hasHoldingForm(system,"enthusiast") && !holdingBackStacks(system)
+        && system.lifePoints.value <= Math.floor(system.lifePoints.max / 4) ? tier : 0)
+      - (uses093(system) && effectiveHoldingCount(system) >= baseTier ? baseTier : 0);
     if (rapidMovement093(system)) system.aptitudes.rapidMovementBonus = tier;
     else system.aptitudes.rapidMovementBonus = 0;
     system.aptitudes.strikeBuffTotal = this._getBuffTotal(system, "Strike") + system.aptitudes.rapidMovementBonus + combatRollsBuff - fissionCRPenalty - thresholdCRPenalty + (racialBonuses.strike || 0);

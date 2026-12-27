@@ -1,3 +1,4 @@
+import { holdingState, holdingPath, holdingCount, hasHoldingForm, holdingTransition } from "../../../rules/holding-back-effects-v093.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { adaptationGain093 } from "../../../rules/bio-android-v093.mjs";
 import { ACTION_WINDOW_DIALOG_OPTIONS, renderActionWindow } from "../ui/action-windows.js";
@@ -76,7 +77,14 @@ export async function powerUp(context = {}) {
   const actor = actorFromContext(context);
   if (!actor || !canControl(actor)) return ui.notifications.warn("DBU Power Up: selecione seu personagem.");
   const { cts, round } = getCurrentRoundData(actor);
+  const free = ["warmPending","restrainedPending"].includes(context.holdingFollowUp) && holdingState(actor.system)[context.holdingFollowUp];
+  const costLabel = free ? "Fora de sequência · 0 Ações" : "1 Action";
   const rules = powerUpRules(actor);
+  const state = holdingState(actor.system);
+  const candidates = ["base","enthusiast"].filter(key => inActiveCombat(actor) && !holdingCount(actor.system)
+    && hasHoldingForm(actor.system,key) && !state[key+"PowerUsed"]);
+  const release = inActiveCombat(actor) && holdingCount(actor.system)>0
+    && hasHoldingForm(actor.system,"restrained") && !state.restrainedHealUsed;
   const useRows = inActiveCombat(actor)
     ? (round.actions || []).filter(a => !a?.dbuOutsideCombat && (a?.dbuPowerUpUse === true || (a?.type === "power-up" && !a?.dbuExtraPowerStack)))
     : [];
@@ -100,7 +108,7 @@ export async function powerUp(context = {}) {
     portrait:actor.img,type:"STANDARD MANEUVER",
     description:"Concentre seu poder e aumente temporariamente seus Power Stacks, respeitando os limites do personagem.",
     status: inActiveCombat(actor)?"Disponível durante Encounter":"Livre fora de Encounter",
-    statusTone:"green",cost:"1 Action",usage:usesText,conditions:"Max Power Stacks",
+    statusTone:"green",cost:costLabel,usage:usesText,conditions:"Max Power Stacks",
     current:[
       {label:"Power atual",value:`${stacks}/${rules.maxStacks}`,icon:"fas fa-signal"},
       {label:"Usos neste Round",value:usesText,icon:"fas fa-history"},
@@ -114,11 +122,13 @@ export async function powerUp(context = {}) {
     preview:[
       {label:"Power após executar",valueHTML:`<strong data-dbua-power-preview>${previewPower(atMax)}/${rules.maxStacks}</strong>`,tone:"orange",icon:"fas fa-angle-double-right"},
       {label:"Bônus total de Combat Rolls",valueHTML:`<strong data-dbua-power-rolls>+${previewPower(atMax)}(T)</strong>`,icon:"fas fa-dice-d20"},
-      {label:"Custo registrado",value:inActiveCombat(actor)?"1 Action":"Uso livre fora de Encounter",icon:"fas fa-hourglass-half"}
+      {label:"Custo registrado",value:inActiveCombat(actor)?costLabel:"Uso livre fora de Encounter",icon:"fas fa-hourglass-half"}
     ],
-    extra:canRefresh ? `<label class="dbua-aw-checkbox">
+    extra:(canRefresh ? `<label class="dbua-aw-checkbox">
       <input id="dbua-power-refresh" type="checkbox" ${atMax?"checked":""}>
-      Renovar duração: remover 1 stack antes de aplicar o Power Up</label>`:"",
+      Renovar duração: remover 1 stack antes de aplicar o Power Up</label>`:"")
+      + candidates.map(key=>`<label class="dbua-aw-checkbox"><input type="checkbox" id="dbua-power-holding-${key}"> ${key==="base" ? "Base Form" : "Combat Enthusiast"} · +1 Power · 1/encontro</label>`).join("")
+      + (release ? '<label class="dbua-aw-checkbox"><input type="checkbox" id="dbua-power-release"> Restrained Form · Soltar Holding Back e recuperar LP</label>' : ""),
     notes:[
       "Por stack: +¼ Max Capacity e +1(T) em Combat Rolls.",
       "Respeita o limite de usos por Round durante Encounter; livre fora de Encounter.",
@@ -141,7 +151,11 @@ export async function powerUp(context = {}) {
       updatePreview();
     },
     buttons: {
-      use: { icon: '<i class="fas fa-fire"></i>', label: "Power Up", callback: html => ({ refresh: !!html.find("#dbua-power-refresh").prop("checked") }) },
+      use: { icon: '<i class="fas fa-fire"></i>', label: "Power Up", callback: html => ({
+        refresh: !!html.find("#dbua-power-refresh").prop("checked"),
+        extraPower:candidates.filter(key=>html.find("#dbua-power-holding-"+key).prop("checked")),
+        release:release && !!html.find("#dbua-power-release").prop("checked")
+      }) },
       cancel: { label: "Cancelar", callback: () => null }
     },
     default: "use",
@@ -166,7 +180,9 @@ export async function powerUp(context = {}) {
   }
 
   const room = Math.max(0, rules.maxStacks - stacks);
-  const gain = Math.min(rules.gain, room);
+  const selectedPower = (result.extraPower || []).filter(key=>!holdingState(actor.system)[key+"PowerUsed"]
+    && hasHoldingForm(actor.system,key) && !holdingCount(actor.system));
+  const gain = Math.min(rules.gain + selectedPower.length, room);
   if (gain <= 0) return ui.notifications.warn(`${actor.name}: nenhuma stack de Power pode ser adicionada; marque a opção de renovar uma stack.`);
 
   const useId = foundry.utils.randomID(10);
@@ -179,7 +195,7 @@ export async function powerUp(context = {}) {
       dkpCost: 0,
       kiWager: 0,
       description: `Power Up${i ? " — stack adicional" : ""}`,
-      actionCost: i === 0 ? 1 : 0,
+      actionCost: i === 0 && !free ? 1 : 0,
       dbuStandardKey: "powerUp",
       ...roundTrackingMeta(actor),
       dbuPowerUpUse: i === 0,
@@ -202,8 +218,20 @@ export async function powerUp(context = {}) {
     T: newStacks,
     name: "Power (DBU Automation)"
   });
+  const holdingChanges = {};
+  for (const key of selectedPower.slice(0,Math.max(0,gain-rules.gain))) holdingChanges[holdingPath+"."+key+"PowerUsed"] = true;
+  if (result.release && holdingCount(actor.system) && hasHoldingForm(actor.system,"restrained")
+    && !holdingState(actor.system).restrainedHealUsed) {
+    const system = actor.system;
+    Object.assign(holdingChanges,holdingTransition(system,0),{
+      "system.tracking.holdingBackStacks":0,
+      "system.lifePoints.value":Math.min(system.lifePoints.max,system.lifePoints.value+2*(system.baseTier || 1)*holdingCount(system)),
+      [holdingPath+".restrainedHealUsed"]:true
+    });
+  }
   await actor.update({
     ...adaptationGain093(actor, "power"),
+    ...holdingChanges,
     "system.combatTabState": cts,
     "system.tracking.powerStacks": newStacks,
     "system.customBuffs": powerBuffs,
@@ -211,7 +239,7 @@ export async function powerUp(context = {}) {
   });
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-fire"></i> ${esc(actor.name)} — Power Up</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">Standard · 1 Action</span><span class="dbu-meta-chip">${inActiveCombat(actor) ? `${useRows.length + 1}/${rules.maxUses} Round` : "Fora de Encounter"}</span></div><div class="dbu-defend-guide"><b>Power ${newStacks}/${rules.maxStacks}</b> · Max Capacity +${newStacks * 25}% · Combat Rolls +${newStacks}(T).${result.refresh ? " Uma stack foi renovada antes do ganho." : ""}</div></div></div>`
+    content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-fire"></i> ${esc(actor.name)} — Power Up</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">${costLabel}</span><span class="dbu-meta-chip">${inActiveCombat(actor) ? `${useRows.length + 1}/${rules.maxUses} Round` : "Fora de Encounter"}</span></div><div class="dbu-defend-guide"><b>Power ${newStacks}/${rules.maxStacks}</b> · Max Capacity +${newStacks * 25}% · Combat Rolls +${newStacks}(T).${result.refresh ? " Uma stack foi renovada antes do ganho." : ""}</div></div></div>`
   });
   return { stacks: newStacks, gain, refreshed: !!result.refresh };
 }

@@ -574,13 +574,8 @@ async function dbuReconcileState(actor, state) {
 function dbuGetDefaultChargeCost(actor) {
   const baseTier = Number(actor.system.baseTier || 1);
 
-  // Practiced Charger L1: Energy Charge custa 1(bT).
-  if (dbuHasTalent(actor, "practiced_charger")) {
-    return baseTier;
-  }
-
-  // Regra base: 2(bT).
-  return 2 * baseTier;
+  const baseCost = dbuHasTalent(actor, "practiced_charger") ? baseTier : 2*baseTier;
+  return Math.max(0, baseCost - (actor.system.aptitudes?.slowStarterKiReduction || 0));
 }
 
 // Action Windows 2.0: presentation and live preview only. Payments, EC

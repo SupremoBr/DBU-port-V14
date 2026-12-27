@@ -1,3 +1,4 @@
+import { holdingRoundUpdates, holdingTurnUpdates } from "../rules/holding-back-effects-v093.mjs";
 import { combatBlueprintRound093 } from '../rules/bio-android-v093.mjs';
 import { areEnemies, getCombatantTeam } from "../automation/scripts/combat-teams.js";
 import { updateChaosDieRound093, clearChaosDieEncounter093 } from "../rules/chaos-die-v093.mjs";
@@ -115,12 +116,22 @@ export class DBUCombat extends Combat {
   // event, never a later lookup of combat.combatant after round updates.
   async _onStartTurn(combatant, context) {
     await super._onStartTurn(combatant, context);
-    await updateRacialTurn093(combatant?.actor, "start");
+    const actor = combatant?.actor;
+    await updateRacialTurn093(actor, "start");
+    if (actor) {
+      const updates = holdingTurnUpdates(actor.system,"start");
+      if (Object.keys(updates).length) await actor.update(updates);
+    }
   }
 
   async _onEndTurn(combatant, context) {
     await super._onEndTurn(combatant, context);
-    await updateRacialTurn093(combatant?.actor, "end");
+    const actor = combatant?.actor;
+    await updateRacialTurn093(actor, "end");
+    if (actor) {
+      const updates = holdingTurnUpdates(actor.system,"end");
+      if (Object.keys(updates).length) await actor.update(updates);
+    }
   }
 
   /**
@@ -136,7 +147,12 @@ export class DBUCombat extends Combat {
       if (!("round" in changes) || !isPrimaryGM()) return;
       if (combat.round > 0 && combat.active !== false) {
         const actors = new Set(Array.from(combat.combatants || [], row => row.actor).filter(Boolean));
-        await Promise.all([...actors].map(actor => combatBlueprintRound093(actor, `${combat.id}:${combat.round}`)));
+        await Promise.all([...actors].map(async actor => {
+          const key = `${combat.id}:${combat.round}`;
+          await combatBlueprintRound093(actor,key);
+          const updates = holdingRoundUpdates(actor.system,key);
+          if (Object.keys(updates).length) await actor.update(updates);
+        }));
       } else if (changes.round === 0) await clearCombatRacialResources093(combat);
     });
     Hooks.on("deleteCombat", async combat => {
