@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.143] — Turno individual do demônio
+
+- Demonic Power, Demonic Fatigue e a redução de dano de Demonic Resilience agora expiram no evento de início do turno do próprio combatente. A atualização geral das fichas na virada da rodada renova os limites de Pressure Check sem limpar esses efeitos.
+- O HUD e a ficha indicam a duração dos stacks.
+
 ## [1.0.12-rules093-alpha.142] — Mais rolagens no cliente do mestre
 
 - O mestre conectado rola Healing Surge, Pressure Check, Clash rápido, perícias comuns e Steadfast com dados. As escolhas ficam no cliente do jogador. Sem mestre, a rolagem continua local.

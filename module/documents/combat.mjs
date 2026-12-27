@@ -111,6 +111,18 @@ export class DBUCombat extends Combat {
     }
   }
 
+  // Foundry dispatches turn events on one GM. Use the combatant from that
+  // event, never a later lookup of combat.combatant after round updates.
+  async _onStartTurn(combatant, context) {
+    await super._onStartTurn(combatant, context);
+    await updateRacialTurn093(combatant?.actor, "start");
+  }
+
+  async _onEndTurn(combatant, context) {
+    await super._onEndTurn(combatant, context);
+    await updateRacialTurn093(combatant?.actor, "end");
+  }
+
   /**
    * Register hooks for re-evaluating Initiative Advantage
    * when combatants change.
@@ -121,14 +133,10 @@ export class DBUCombat extends Combat {
       if ("round" in changes || changes.active === true) {
         void updateChaosDieRound093(combat).catch(error => console.error("DBU | Chaos Die", error));
       }
-      if (!("turn" in changes || "round" in changes)) return;
-      if (!isPrimaryGM()) return;
-      if (combat.round > 0) {
-        if ("round" in changes && combat.active !== false) {
-          const actors = new Set(Array.from(combat.combatants || [], row => row.actor).filter(Boolean));
-          await Promise.all([...actors].map(actor => combatBlueprintRound093(actor, `${combat.id}:${combat.round}`)));
-        }
-        await updateRacialTurn093(combat);
+      if (!("round" in changes) || !isPrimaryGM()) return;
+      if (combat.round > 0 && combat.active !== false) {
+        const actors = new Set(Array.from(combat.combatants || [], row => row.actor).filter(Boolean));
+        await Promise.all([...actors].map(actor => combatBlueprintRound093(actor, `${combat.id}:${combat.round}`)));
       } else if (changes.round === 0) await clearCombatRacialResources093(combat);
     });
     Hooks.on("deleteCombat", async combat => {

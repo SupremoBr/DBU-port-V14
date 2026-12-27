@@ -139,7 +139,8 @@ test('turns clear the outgoing Overwhelm and incoming Demonic resources independ
   const combatant = { actor: demon };
   const combat = { previous: { round: 1, combatantId: 'a' }, current: { round: 1, combatantId: 'b' },
     combatant, combatants: new Map([['a', { actor: arcosian }], ['b', combatant]]) };
-  await updateRacialTurn093(combat);
+  await updateRacialTurn093(arcosian, 'end');
+  await updateRacialTurn093(demon, 'start');
   assert.equal(racialResourceView093(arcosian).overwhelm, 0);
   assert.equal(demon.system.rules093State.racialResources.demonicPower, 0);
   assert.equal(demon.system.rules093State.racialResources.demonicFatigue, 0);
@@ -189,7 +190,7 @@ test('defensive Pressure grants 2(T) per success up to 4(T) until the demon’s 
   combat.previous = { round: 2, combatantId: attacker.id };
   combat.current = { round: 2, combatantId: defender.id };
   combat.combatant = defender;
-  await updateRacialTurn093(combat);
+  await updateRacialTurn093(defender.actor, 'start');
   assert.equal(dr(), 0);
   assert.equal(await rollPressure093(demon, 'defense', {}, combat), null);
   combat.round++;
@@ -344,4 +345,51 @@ test('muscle talents use the exact Super Stack count and respect individual togg
   assert.equal(talentPassiveBonus093(system, 'dr'), 3);
   system.effectTracking.enabledPassives.talent_r093_steel_muscle_2 = false;
   assert.equal(talentPassiveBonus093(system, 'dr'), 0);
+});
+
+test('all sheets advance together but only the combatant starting a turn loses Demon stacks', async () => {
+  globalThis.Combat = class { async _onStartTurn() {} async _onEndTurn() {} };
+  const { DBUCombat } = await import('../module/documents/combat.mjs');
+  const { combatRoundsMethods } = await import('../module/sheets/character/combat-rounds.mjs');
+  const hooks = {};
+  globalThis.Hooks = {on(key,fn){hooks[key]=fn;}};
+  globalThis.game = {user:{isGM:true,id:'gm'},users:{activeGM:{id:'gm'}}};
+  globalThis.foundry = {utils:{deepClone:structuredClone}};
+  globalThis.ChatMessage = {getSpeaker:()=>({}),create:async()=>{}};
+  DBUCombat.registerHooks();
+  const combat = new DBUCombat();
+  const turns = ['first','second','last'].map(id=>{
+    const demon=actor('demon',['Demonic Pressure','Demonic Resilience'],{
+      demonicPower:3,demonicFatigue:1,resilienceSuccesses:1,pressureRound:'test:1',attackChecks:3,defenseChecks:2
+    });
+    demon.uuid='Actor.'+id;
+    demon.system.combatTabState={currentRound:1,rounds:[{roundNumber:1,actions:[]}]};
+    demon.update=async changes=>{
+      for(const [path,value] of Object.entries(changes)){
+        const keys=path.split('.'),last=keys.pop();
+        keys.reduce((obj,k)=>obj[k]??={},demon)[last]=value;
+      }
+    };
+    demon.sheet={actor:demon,...combatRoundsMethods,_getJusticeChargeContext:()=>({transforms:[]}),_battleBornGrantStack:async()=>{}};
+    return {id,actor:demon};
+  });
+  const [first,second,last]=turns;
+  Object.assign(combat,{id:'test',round:2,turn:0,combatant:last,previous:{combatantId:last.id,round:1,turn:2},
+    current:{round:2,turn:0,combatantId:first.id},combatants:new Collection(turns.map(t=>[t.id,t]))});
+  const totals=()=>turns.map(({actor})=>{
+    const v=racialResourceView093(actor,combat);
+    return [v.power,v.fatigue,v.dr,v.attackChecks,v.defenseChecks];
+  });
+  const kept=[3,1,4,0,0], cleared=[0,0,0,0,0];
+  await combat._onEndTurn(last,{});
+  await hooks.updateCombat(combat,{round:2,turn:0});
+  await Promise.all(turns.map(t=>t.actor.sheet._onCombatNewRound({preventDefault(){},dbuCombatRound:2})));
+  assert.deepEqual(turns.map(t=>t.actor.system.combatTabState.currentRound),[2,2,2]);
+  assert.deepEqual(totals(),[kept,kept,kept]);
+  await combat._onStartTurn(first,{});
+  assert.deepEqual(totals(),[cleared,kept,kept]);
+  await combat._onStartTurn(second,{});
+  assert.deepEqual(totals(),[cleared,cleared,kept]);
+  await combat._onStartTurn(last,{});
+  assert.deepEqual(totals(),[cleared,cleared,cleared]);
 });

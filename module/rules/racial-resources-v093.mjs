@@ -329,20 +329,10 @@ export function racialEncounterReset093(system) {
   return updates;
 }
 
-export async function updateRacialTurn093(combat) {
-  const previous = combat.previous;
-  const current = combat.current;
-  if (previous?.combatantId === current?.combatantId && previous?.round === current?.round && previous?.turn === current?.turn) return;
-  const outgoing = combat.combatants?.get(previous?.combatantId)?.actor;
-  const incoming = combat.combatant?.actor;
-  for (const actor of new Set([outgoing, incoming])) {
-    if (!actor) continue;
-    const updates = {
-      ...(actor === outgoing ? racialTurnReset093(actor.system, 'end') : {}),
-      ...(actor === incoming ? racialTurnReset093(actor.system, 'start') : {})
-    };
-    if (Object.keys(updates).length) await actor.update(updates);
-  }
+export async function updateRacialTurn093(actor, phase) {
+  if (!actor) return;
+  const updates = racialTurnReset093(actor.system, phase);
+  if (Object.keys(updates).length) await actor.update(updates);
 }
 
 export async function clearCombatRacialResources093(combat) {

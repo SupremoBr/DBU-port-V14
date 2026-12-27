@@ -29,7 +29,7 @@ export function hudRacialResources(actor) {
     if (view.pressure) counters.push(`Power ${view.power}`, `Fatigue ${view.fatigue}`);
     if (view.hasAttackCheck) counters.push(`Ataque ${view.attackChecks}/3`);
     const add = group("demonic-pressure", "Demonic Pressure", counters,
-      "Ao atacar no seu turno, faça um Pressure Check. A partir do segundo efeito do traço, sucesso dá Demonic Power e falha dá Demonic Fatigue.", demonSource);
+      "Ao atacar no seu turno, faça um Pressure Check. Sucesso dá Power e falha dá Fatigue. Os usos voltam a cada rodada. Os stacks expiram no início do seu próximo turno.", demonSource);
     if (view.hasAttackCheck) add("pressure-attack", "Rolar ataque", view.canAttack, () => promptPressureCheck093(actor, "attack"));
     if (view.pressure) {
       tracker(add, "demonicPower", "Power", view.power);
