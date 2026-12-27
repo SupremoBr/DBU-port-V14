@@ -12,7 +12,7 @@ import { hudRacialResources } from "../hud-racial-resources.js";
 import { hudV2Action } from "../hud-v2-menu.js";
 import { getStandardFavorites, openManeuverCategoryPreview, resolveManeuverAction } from "../standard-actions.js";
 import { selectHudTab, showHudDetail } from "./navigation.js";
-import { openBattleWeatherDetails, promptHudKi, promptSelfCondition } from "./shortcuts.js";
+import { openBattleWeatherDetails, promptCombatStates, promptHudKi, promptSelfCondition } from "./shortcuts.js";
 import { state } from "./state.js";
 import { canControl } from "./subject.js";
 
@@ -114,6 +114,7 @@ export async function dispatchHudAction(button, actor, token, controls) {
   if (action === "spend-ki") return promptHudKi(actor);
   if (action === "hud-clash") return rollHudClash(actor, token);
   if (action === "add-condition") return promptSelfCondition(actor);
+  if (action === "combat-states") return promptCombatStates(actor);
   if (action === "weather-details") return openBattleWeatherDetails(actor);
   if (action === "convert-counter" && canControl(actor) && uses093(actor.system) && standardActionBudget(actor).inCombat) {
     const result = await convertStandardToCounter093(actor);

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.145] — Estados no HUD
+
+- O botão Estados edita os estados de combate, níveis e Focus de Surging direto pelo HUD.
+
 ## [1.0.12-rules093-alpha.144] — Block com escudo
 
 - O card do ataque e o painel de pendências oferecem Block quando o defensor tem um escudo empunhado. A manobra custa 1 Counter Action. Se o Strike do escudo superar o Strike do ataque, o golpe atinge o equipamento e aplica a redução de dano da arma.

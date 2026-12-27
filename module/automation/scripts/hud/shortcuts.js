@@ -71,3 +71,40 @@ export async function promptSelfCondition(actor) {
     await sheet._addSelfConditions([selected]);
   }
 }
+
+export async function promptCombatStates(actor) {
+  if (!canControl(actor)) return;
+  const current = actor.system.combatStates || {};
+  const revised = actor.system.rulesVersion === "0.9.3";
+  const keys = [...(revised ? ["determined"] : []), "raging", "surging", "mindful", "superior", "undying"];
+  const levels = revised ? ["ragingLevel", "mindfulLevel"] : [];
+  const targets = (globalThis.canvas?.tokens?.placeables || [])
+    .filter(token => token.visible && token.actor && token.actor.uuid !== actor.uuid && token.document?.uuid)
+    .map(token => ({id: token.document.uuid, name: token.name}));
+  const focus = current.surgingFocus;
+  if (focus && !targets.some(target => target.id === focus)) targets.push({id:focus,name:"Focus fora da cena"});
+
+  const updates = await Dialog.wait({
+    title: "Estados de combate",
+    content: `<div class="dbua-system-dialog-content">
+      ${keys.map(key => `<div class="form-group"><label><input type="checkbox" id="dbua-state-${key}" ${current[key] ? "checked" : ""}> ${key[0].toUpperCase() + key.slice(1)}</label></div>`).join("")}
+      ${levels.map(key => `<div class="dbua-dialog-field"><label for="dbua-state-${key}">Nível ${key === "ragingLevel" ? "Raging" : "Mindful"}</label>
+        <select id="dbua-state-${key}">${[1,2,3].map(level => `<option ${level === (Number(current[key]) || 1) ? "selected" : ""}>${level}</option>`).join("")}</select></div>`).join("")}
+      ${revised ? `<div class="dbua-dialog-field"><label for="dbua-state-focus">Focus de Surging</label><select id="dbua-state-focus">
+        <option value="">Escolha o oponente</option>${targets.map(target => `<option value="${esc(target.id)}" ${target.id === focus ? "selected" : ""}>${esc(target.name)}</option>`).join("")}
+      </select></div>` : ""}
+    </div>`,
+    buttons: {
+      save: {label:"Salvar", callback: html => {
+        const fields = Object.fromEntries(keys.map(key => [`system.combatStates.${key}`, !!html.find(`#dbua-state-${key}`).prop("checked")]));
+        for (const key of levels) fields[`system.combatStates.${key}`] = Number(html.find(`#dbua-state-${key}`).val()) || 1;
+        if (revised) fields["system.combatStates.surgingFocus"] = html.find("#dbua-state-focus").val() || "";
+        return fields;
+      }},
+      cancel: {label:"Cancelar", callback:()=>null}
+    },
+    default:"save",
+    close:()=>null
+  }, {width:390});
+  if (updates && canControl(actor)) await actor.update(updates);
+}

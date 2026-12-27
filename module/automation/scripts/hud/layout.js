@@ -237,6 +237,9 @@ export function hudContent(actor, token) {
           <button type="button" class="dbua-v2-clash" data-dbu-hud-action="hud-clash" title="Clash de Might, Perícia ou Saving Throw">
             <i class="fas fa-dice-d10" aria-hidden="true"></i> Clash
           </button>
+          <button type="button" class="dbua-v2-utility" data-dbu-hud-action="combat-states" aria-haspopup="dialog" title="Estados de combate">
+            <i class="fas fa-sliders" aria-hidden="true"></i> Estados
+          </button>
           <button type="button" class="dbua-v2-utility" data-dbu-hud-action="add-condition" aria-haspopup="dialog">
             <i class="fas fa-plus" aria-hidden="true"></i> Condição
           </button>
