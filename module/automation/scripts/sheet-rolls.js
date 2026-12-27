@@ -15,9 +15,10 @@ export function registerSheetRolls() {
     healing(actor, choice) {
       const used = actor.system.combatTabState?.resourceUsage?.encounter?.["surge:maneuver"] || 0;
       if (choice.used !== used || typeof choice.unrelenting !== "boolean" ||
+          !["encounter", "granted", "standard"].includes(choice.mode) ||
           (choice.unrelenting && !monsterOptions(actor.system).unrelenting)) return;
       return actor.sheet._onUseSurge({preventDefault() {}, currentTarget:{dataset:{surgeType:"healing"}}},
-        {unrelenting:choice.unrelenting, confirmedExtra:true});
+        {unrelenting:choice.unrelenting, mode:choice.mode});
     }
   });
 }

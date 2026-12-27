@@ -182,3 +182,30 @@ test('Power Flare does not spend Adaptation when cancelled or its Ki payment fai
   assert.deepEqual(await dbuResolveDefense(actor, {}, 'powerFlare'), { cancelled: true });
   assert.deepEqual(updates, []);
 });
+
+test('Surge cost is selected in one window and records exactly one Standard Action when paid', async () => {
+  const { chooseSurge } = await import('../module/automation/scripts/maneuvers.js');
+  const updates = [];
+  const actor = {
+    id:'sg', uuid:'Actor.sg', name:'Surge User',
+    system:{rulesVersion:'0.9.3',baseTier:1,kiPool:{value:10,max:30},capacity:{max:20},status:{},
+      combatTabState:{rounds:[{roundNumber:2,actions:[]}],resourceUsage:{encounter:{'surge:maneuver':1}}}},
+    update:async fields=>updates.push(fields)
+  };
+  const combatant = { actor };
+  globalThis.game = {user:{isGM:true},combat:{round:2,combatant,combatants:[combatant]}};
+  globalThis.foundry={utils:{deepClone:structuredClone}};
+  globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>{}};
+  globalThis.Dialog={wait:async dialog=>{
+    assert.match(dialog.content,/Sem gastar ação/);
+    assert.match(dialog.content,/Gastar 1 Ação Padrão/);
+    return dialog.buttons.power.callback({find:()=>({val:()=> 'standard'})});
+  }};
+  const choice = await chooseSurge(actor);
+  const event = {preventDefault(){},currentTarget:{dataset:{surgeType:choice.type}}};
+  await combatResourcesMethods._onUseSurge.call({actor},event,{mode:choice.mode});
+  assert.equal(updates[0]['system.combatTabState.rounds'][0].actions[0].actionCost,1);
+  assert.equal(updates[0]['system.kiPool.value'],17);
+  await combatResourcesMethods._onUseSurge.call({actor},event,{mode:'granted'});
+  assert.equal(updates[1]['system.combatTabState.rounds'],undefined);
+});

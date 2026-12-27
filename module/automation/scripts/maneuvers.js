@@ -1,3 +1,4 @@
+import { racialPassiveBonuses093 } from "../../rules/racial-passives-v093.mjs";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { validateActionUse } from "./action-economy.js";
@@ -115,8 +116,17 @@ export function getSurgeUsage(actor) {
   return number(actor?.system?.combatTabState?.resourceUsage?.encounter?.[SURGE_USAGE_KEY], 0);
 }
 
-async function chooseSurge(actor) {
+export function surgeNeedsExtra(actor) {
+  const used = Number(actor.system.combatTabState?.resourceUsage?.encounter?.[SURGE_USAGE_KEY]) || 0;
+  return used >= 1 + (racialPassiveBonuses093(actor.system, 1, 1).extraSurge || 0);
+}
+
+export async function chooseSurge(actor, preset) {
   const used = getSurgeUsage(actor);
+  const needsExtra = surgeNeedsExtra(actor);
+  const choose = type => html => ({
+    type, mode: needsExtra ? html.find("#dbu-surge-mode").val() : "encounter"
+  });
   const system = actor?.system || {};
   const tier = Math.max(1, number(system.tier, 1));
   const healingFormula = String(system.status?.healingSurge || `${2 * tier}d10`);
@@ -131,10 +141,17 @@ async function chooseSurge(actor) {
       <div class="combat-panel combat-conditions-panel surge-panel">
         <div class="section-header">
           <span><i class="fas fa-heart-pulse"></i> Surge Maneuver</span>
-          <span class="surge-status ${used > 0 ? "surge-used" : ""}">${actorInActiveCombat(actor) ? `Usos registrados neste Encounter: ${used} · ficha nativa controla usos extras` : "Fora de Encounter"}</span>
+          <span class="surge-status ${used > 0 ? "surge-used" : ""}">${actorInActiveCombat(actor) ? `Usos registrados neste Encounter: ${used}` : "Fora de Encounter"}</span>
         </div>
         <div class="combat-panel-body">
-          <p class="dbua-system-note">Escolha qual Surge usar. O DBU Automation chama o <b>mesmo handler nativo da ficha</b>; recursos que concedem Surges extras continuam sendo resolvidos pelo sistema DBU 0.9.2.</p>
+          ${needsExtra ? `<div class="dbua-dialog-field">
+            <label for="dbu-surge-mode">Usos do encontro esgotados</label>
+            <select id="dbu-surge-mode">
+              <option value="">Escolha como usar o Surge extra</option>
+              <option value="granted">Sem gastar ação · concedido por um efeito</option>
+              <option value="standard">Gastar 1 Ação Padrão</option>
+            </select>
+          </div>` : ""}
           <table class="status-table dbua-system-status-table">
             <tbody>
               <tr>
@@ -151,8 +168,8 @@ async function chooseSurge(actor) {
       </div>
     </div>`,
     buttons: {
-      healing: { icon: '<i class="fas fa-heart"></i>', label: "Healing Surge", callback: () => "healing" },
-      power: { icon: '<i class="fas fa-bolt"></i>', label: "Power Surge", callback: () => "power" },
+      ...(!preset || preset === "healing" ? { healing: { icon: '<i class="fas fa-heart"></i>', label: "Healing Surge", callback: choose("healing") } } : {}),
+      ...(!preset || preset === "power" ? { power: { icon: '<i class="fas fa-bolt"></i>', label: "Power Surge", callback: choose("power") } } : {}),
       cancel: { icon: '<i class="fas fa-times"></i>', label: "Cancelar", callback: () => null }
     },
     close: () => null
@@ -165,8 +182,10 @@ export async function surge(context = {}) {
   if (!canControl(actor)) return ui.notifications.warn(`Você não controla ${actor.name}.`);
   if (!actorInActiveCombat(actor)) return ui.notifications.warn(`${actor.name}: Surge só pode ser usado durante um Encounter ativo.`);
 
-  const type = String(context?.surgeType || "") || await chooseSurge(actor);
-  if (!type) return null;
+  const preset = ["healing", "power"].includes(context.surgeType) ? context.surgeType : null;
+  const choice = preset && !surgeNeedsExtra(actor) ? {type:preset, mode:"encounter"} : await chooseSurge(actor, preset);
+  if (!choice) return null;
+  const {type, mode} = choice;
 
   const sheet = await prepareSheet(actor);
   // Fonte única: o mesmo handler que os botões de Surge da ficha/Painel de
@@ -183,7 +202,7 @@ export async function surge(context = {}) {
     currentTarget: fakeButton,
     target: fakeButton
   };
-  await sheet._onUseSurge(fakeEvent);
+  await sheet._onUseSurge(fakeEvent, {mode});
   return { type, native: true, source: "sheet" };
 }
 

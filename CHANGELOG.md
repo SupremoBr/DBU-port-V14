@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.149] — Surge em uma janela
+
+- A janela do Surge oferece o custo quando acabam os usos do encontro. É possível escolher um Surge concedido por efeito sem ação ou registrar 1 Ação Padrão quando disponível no próprio turno.
+
 ## [1.0.12-rules093-alpha.148] — Controle de Ki Multiplier
 
 - A aba Transformações oferece uma caixa de Ki Multiplier para a Form ativa elegível. A escolha vale pela ativação atual da Form. Null Stage continua sem multiplicador.
