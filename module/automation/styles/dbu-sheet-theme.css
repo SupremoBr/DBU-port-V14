@@ -816,4 +816,22 @@
   gap: 4px 10px;
   font-size: 12px;
 }
-.dbu-old.sheet .dbu-gravity-main input { width: 48px; min-height: 26px; }
+.dbu-old.sheet .dbu-gravity-main input[type="number"] {
+  width: 48px;
+  min-height: 26px;
+  font-weight: 700;
+  background: #091725 !important;
+  border: 1px solid #4885a6 !important;
+  border-radius: 4px;
+  color: #effaff !important;
+  -webkit-text-fill-color: currentColor;
+  caret-color: currentColor;
+}
+.dbu-old.sheet .dbu-gravity-main input[type="number"]:disabled {
+  opacity: 1 !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+.dbu-old.sheet .dbu-gravity-main input[type="number"]:focus-visible {
+  outline: 2px solid #34d9ff;
+  outline-offset: 1px;
+}

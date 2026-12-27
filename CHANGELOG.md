@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.137] — Contraste na aba Main
+
+- O valor de Aclimatação usa texto claro sobre fundo escuro, inclusive quando a ficha está bloqueada. O campo ganha contorno ciano ao receber foco pelo teclado.
+
 ## [1.0.12-rules093-alpha.136] — Adições de dezembro
 
 - Sete entradas no catálogo com resumos e links oficiais. Legendary Monster e Peak of Power entram como Awakenings. Bio Power, Genetic Form, Super Genetic Form, Savior from Heaven e Super Saiyan Sword aparecem entre as formas.
