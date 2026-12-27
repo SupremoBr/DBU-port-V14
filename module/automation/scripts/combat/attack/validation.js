@@ -47,7 +47,7 @@ export function resolveAttackModifiers(actor, choice, targets) {
   const { targetTokens, areaSpec, areaEnabled } = targets;
   const issue = leadUpIssue(actor, choice, targetTokens);
   if (issue) return ui.notifications.warn(issue);
-  const available = attackOptions(actor.system, source, blueprintRound);
+  const available = attackOptions(actor.system, choice.selected?.source || source, blueprintRound);
   if ((selection.lastResort && !available.lastResort) || (selection.enhanced && !available.enhanced) || (selection.combination && !available.combination)) {
     return ui.notifications.warn("Efeito indisponível para este ataque ou já usado nesta rodada.");
   }
@@ -69,7 +69,7 @@ export function resolveAttackModifiers(actor, choice, targets) {
   const bonusCharges = uses093(actor.system) && source.key?.startsWith("tech_")
     ? Math.min(extra, Math.max(0, chargeLimit093(actor.system, source.key, source.profile) - (source.energyCharges || 0))) : extra;
   let calledStrikePenalty = 0;
-  let calledWoundBonus = selection.enhanced ? 2 * tier : 0;
+  let calledWoundBonus = 0;
   if (selection.calledShot) {
     if (areaEnabled || areaSpec.isAoE || targetTokens.length !== 1 || !selection.calledLocation) return ui.notifications.warn("Called Shot exige um ataque sem área, um alvo e o local visado.");
     if (actor.system.combatTabState?.rounds?.at(-1)?.actions?.some(row => row.dbuCalledShot)) return ui.notifications.warn("Called Shot já usado nesta rodada.");

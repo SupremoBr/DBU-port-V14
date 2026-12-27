@@ -282,6 +282,11 @@
                   <button type="button" class="tap-roll-btn" data-action="roll-tracker-attack" data-round="{{../roundNumber}}" data-action-index="{{@index}}">
                     <i class="fas fa-dice-d20"></i> Roll Attack (Strike + Wound)
                   </button>
+                  {{#if @root.rules093}}
+                  <button type="button" data-action="roll-tracker-attack" data-adjust-attack="true" data-round="{{../roundNumber}}" data-action-index="{{@index}}" title="Configurar alcance e vantagens antes de rolar">
+                    <i class="fas fa-sliders"></i> Alcance e vantagens
+                  </button>
+                  {{/if}}
                 </div>
               </div>
               {{/if}}

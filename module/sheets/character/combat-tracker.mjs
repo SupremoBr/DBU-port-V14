@@ -380,8 +380,10 @@ export const combatTrackerMethods = {
       sd.disadvantages?.some(row => row.name === "Lead Up") || ["Elemental (Fire)", "Elemental (Wind)"].includes(sd.profile) || sd.weaponCategory === "slashing" ||
       this.actor.system.talents?.some(id => ["r093_artful_strike", "r093_bruising_wound", "r093_archetype_focus", "r093_enhanced_fist"].includes(id)) ||
       this.actor.system.racialTraits?.some(id => ["r093_earthlings_last_resort", "r093_earthlings_experienced_fighter", "r093_mutation_technician", "r093_earthlings_quick_to_master", "r093_cybernetic_enhancement_signature_amplifier"].includes(id)));
-    if (!prepareOnly && (homing || targetModifiers || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
+    const adjustAttack = btn.dataset.adjustAttack === "true";
+    if (!prepareOnly && (adjustAttack || homing || targetModifiers || profile?.additionalStrikeChecks || profile?.ignoreDRFraction || profile?.ignoreSoakAttribute || ["bludgeoning", "piercing"].includes(sd.weaponCategory))) {
       const attackerToken = globalThis.canvas?.ready && tokenForActor(this.actor);
+      if (adjustAttack && !attackerToken) return ui.notifications.warn("Coloque o token do atacante na cena para ajustar o ataque.");
       if (attackerToken) {
         const { attack } = await import("../../automation/scripts/attack.js");
         return attack({ attackerToken, trackerAttack: { roundNum, actionIndex, source: action.source, kiWager: action.kiWager, charging: action.charging }, sourceKey: action.source });

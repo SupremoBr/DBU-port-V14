@@ -843,3 +843,18 @@
   outline: 2px solid #34d9ff;
   outline-offset: 1px;
 }
+
+.dbu-attack-adjustments {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid #335575;
+  border-radius: 5px;
+  background: #101e2d;
+  color: #effaff;
+}
+.dbu-attack-adjustments summary { cursor: pointer; color: #59daff; margin-top: 6px; }
+.dbu-attack-adjustments select { width: 100%; margin: 5px 0; }
+.dbu-attack-adjustments [hidden] { display: none !important; }
+#dbu-temp-list { display: flex; flex-wrap: wrap; gap: 4px; }
+#dbu-temp-list button { width: auto; flex: none; padding: 2px 8px; }
+#dbu-temp-status { color: #ffcd87; }

@@ -29,6 +29,11 @@ function attackInputs(input) {
   if (!input || !validBonus(input.strikeExtra) || !validBonus(input.woundExtra)) return null;
   const clean = { strikeExtra: input.strikeExtra, woundExtra: input.woundExtra };
   for (const key of ["enhanced", "combination", "lastResort", "technicianIgnore", "amplifier"]) clean[key] = input[key] === true;
+  const grants = input.temporary ?? [];
+  if (!Array.isArray(grants) || grants.length > 256 || grants.some(name => typeof name !== "string" || name.length > 100)) return null;
+  clean.temporary = grants;
+  clean.longRange = input.longRange === true;
+  clean.linkWound = input.linkWound === true;
   clean.quickMaster = typeof input.quickMaster === "string" ? input.quickMaster.slice(0, 100) : "";
   for (const key of ["calledShot", "chargingAssault", "drainingAttack", "blueprintAggressor", "useHoming", "hasArea"]) {
     if (typeof input[key] !== "boolean") return null;

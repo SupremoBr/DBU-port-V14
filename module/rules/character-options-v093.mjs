@@ -132,6 +132,11 @@ export function foundationModifiers(system, attack, tier) {
     force: element && !!system.talentSelections?.favoredForce };
 }
 
+export function ignoresLongRange(system, category, qualities = []) {
+  return uses093(system) && (category === "precision" || qualities.some(q => q.qualityKey === "far_sight")
+    || talentActive(system, "r093_3d_scan_mode", 2) || talentActive(system, "r093_zooming_third_eye", 2));
+}
+
 export const criticalTalents = {
   strike: { id: 'r093_artful_strike', name: 'Artful Strike' },
   wound: { id: 'r093_bruising_wound', name: 'Bruising Wound' },

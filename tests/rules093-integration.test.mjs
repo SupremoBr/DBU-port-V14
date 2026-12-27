@@ -1968,3 +1968,46 @@ test('Slashing charges at declaration only once, or on Dodge when the attacker c
     assert.equal(actor.system.combatTabState.roundDodgeCount,2);
   } finally {globalThis.Roll=previous}
 });
+
+test('Long Range and temporary ranks apply once on Attack Ref and never persist', async () => {
+  const {attackChoice} = await import('../module/automation/scripts/combat/attack/dialog.js');
+  const ref = { foundation:'Energy',profile:'Simple',targetRange:9,grantedAdvantages:[] };
+  const system = {rulesVersion:'0.9.3',tier:2,baseTier:1,attackRefs:[ref],
+    aptitudes:{haste:5,awareness:3},status:{longRangeNumeric:9},attributes:{fo:{totalScore:4}}};
+  const actor = new DBUActor(system);
+  actor._getSelfBenefitAura=()=>null;
+  actor.sheet = new DBUCharacterSheet(actor);
+  const context={};
+  actor.sheet._prepareAttackRefData(context,system);
+  const source={...context.attackRefs[0],key:'ref_0'};
+  const choose = selection=>attackChoice(actor,{},selection,{source},null).source;
+  assert.match(choose({longRange:true}).strikeFormula,/\+6$/);
+  assert.match(choose({longRange:false}).strikeFormula,/\+8$/);
+  const boosted=choose({longRange:true,temporary:['Accurate','Long Shot','Power Shot']});
+  assert.match(boosted.strikeFormula,/\+10$/);
+  assert.match(boosted.woundFormula,/\+10$/);
+  assert.equal(boosted.powerShot,1);
+  assert.equal(ref.targetRange,9);
+  assert.equal(ref.grantedAdvantages.length,0);
+  assert.match(choose({}).strikeFormula,/\+6$/);
+});
+
+test('Long Range uses base Tier. Temporary Signature ranks stack with Enhanced Fist within the cap',async()=>{
+  const {attackChoice}=await import('../module/automation/scripts/combat/attack/dialog.js');
+  const tech={id:1,foundation:'Physical',profile:'Simple',advantages:[],disadvantages:[]};
+  const system={rulesVersion:'0.9.3',tier:2,baseTier:1,signatureTechniques:[tech],talents:['r093_enhanced_fist'],aptitudes:{haste:5,awareness:3}};
+  const actor=new ActorStub(system);
+  actor._getSelfBenefitAura=()=>null;
+  actor.sheet=new DBUCharacterSheet(actor);
+  const source={key:'tech_1',...tech,strikeFormula:'1d10+8',woundFormula:'1d10'};
+  const choose=(selection,overrides={})=>attackChoice(actor,{},selection,{source:{...source,...overrides}},null).source;
+  assert.equal(choose({longRange:true}).strikeFormula,'1d10+8-2');
+  assert.equal(choose({longRange:true},{weaponCategory:'precision'}).strikeFormula,'1d10+8');
+  const attack=choose({temporary:['Power Shot','Accurate'],enhanced:true});
+  assert.equal(attack.powerShot,2);
+  assert.match(attack.woundFormula,/\+8$/);
+  assert.equal(attack.kiCost,choose({enhanced:true}).kiCost);
+  assert.ok(choose({temporary:['Power Shot','Power Shot','Power Shot'],enhanced:true}).triggerIssue);
+  assert.ok(choose({temporary:['invalid']}).triggerIssue);
+  assert.deepEqual(tech.advantages,[]);
+});

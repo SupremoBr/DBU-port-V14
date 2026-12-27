@@ -1,4 +1,4 @@
-import { criticalTalents, focused, talentActive, foundationModifiers } from '../../rules/character-options-v093.mjs';
+import { ignoresLongRange, criticalTalents, focused, talentActive, foundationModifiers } from '../../rules/character-options-v093.mjs';
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
 import { hasImpediment093, superiorDiceAvailable } from "../../rules/region-environment-v093.mjs";
 import { ruleShareButton } from "../../helpers/rule-share.mjs";
@@ -338,7 +338,7 @@ export const combatMathMethods = {
       }
 
 
-      const ignoringLongRange = revised && (category === "precision" || qualities.some(q => q.qualityKey === "far_sight"));
+      const ignoringLongRange = ignoresLongRange(system, category, qualities);
 
       // --- STRIKE ---
       let haste = system.aptitudes?.haste ?? 0;

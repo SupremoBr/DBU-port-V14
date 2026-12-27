@@ -1,3 +1,5 @@
+import { applyAttackRange, savedRange, temporaryAttack } from "./temporary.js";
+import { CATALOGS_093 } from "../../../../rules/catalogs-v093.mjs";
 import { attackKiWithBuffs } from "../../../../helpers/custom-buffs.mjs";
 import { perfectKiControlTier093 } from "../../../../rules/transformation-aspects-v093.mjs";
 import { profileAdvantages093 } from "../../../../rules/profiles-v093.mjs";
@@ -103,6 +105,17 @@ export async function promptAttack(actor, context, targetTokens, options) {
         <input id="dbu-adapt-wound" type="number" min="0" max="${adaptation.points}" value="0">
         ${blueprintAggressor ? '<label><input id="dbu-blueprint-aggressor" type="checkbox"> Combat Blueprint · +1 Energy Charge ao gastar 2+ em Strike</label>' : ""}
       </div>` : ""}
+      ${uses093(actor.system) ? `<section class="dbu-attack-adjustments">
+        <label><input type="checkbox" id="dbu-long-range"> Long Range · ${Number(actor.system.status?.longRangeNumeric || 9)}+ quadrados · −${2*baseTier} Strike salvo exceções</label>
+        <details>
+          <summary>Vantagens temporárias <span id="dbu-temp-count"></span></summary>
+          <small>Adicione um rank por vez, somente quando uma regra conceder a vantagem. Vale apenas para este ataque.</small>
+          <select id="dbu-temp-add" aria-label="Adicionar vantagem temporária"></select>
+          <div id="dbu-temp-list"></div>
+          <label id="dbu-link-choice" hidden>Twin-Linked <select id="dbu-link-roll"><option>Strike</option><option>Wound</option></select></label>
+          <small id="dbu-temp-status" role="status"></small>
+        </details>
+      </section>` : ""}
       <div id="dbu-attack-triggers"></div>
       ${uses093(actor.system) && (!context.effectiveType || context.effectiveType === "standard") ? '<div class="dbu-called-shot"><label><input type="checkbox" id="dbu-called-shot"> Called Shot · 1 Action + 2(T) KP</label><div class="dbua-dialog-field"><label for="dbu-called-location">Local visado</label><input type="text" id="dbu-called-location"></div></div>' : ""}
       <div class="dbu-auto-damage-category" style="margin-bottom:10px;">
@@ -256,6 +269,9 @@ export async function promptAttack(actor, context, targetTokens, options) {
             Math.max(0, Number(html.find("#dbu-wager").val()) || 0)
           ),
           drainingAttack: !!html.find("#dbu-draining-attack").prop("checked"),
+          longRange: !!html.find("#dbu-long-range").prop("checked"),
+          temporary: Array.from(html.find("#dbu-temp-list [data-grant]"), el => el.dataset.grant),
+          linkWound: html.find("#dbu-link-roll").val() === "Wound",
           quickMaster: html.find("#dbu-quick-master").val() || "",
           amplifier: !!html.find("#dbu-amplifier").prop("checked"),
           technicianIgnore: !!html.find("#dbu-tech-ignore").prop("checked"),
@@ -333,11 +349,23 @@ export async function promptAttack(actor, context, targetTokens, options) {
       const modeChip = root.querySelector("#dbu-area-mode-chip");
       const sourceChip = root.querySelector("#dbu-area-source-chip");
 
+      const picker = root.querySelector("#dbu-temp-add");
+      const list = root.querySelector("#dbu-temp-list");
+      const range = root.querySelector("#dbu-long-range");
+      const link = root.querySelector("#dbu-link-roll");
+      const current = () => sources[Number(sourceSelect?.value || 0)]?.source;
+      const grants = [];
       const preview = () => {
-        const source = sources[Number(sourceSelect?.value || 0)]?.source;
-        const name = triggers?.querySelector("#dbu-quick-master")?.value;
-        if (!name || name === "charge") return source;
-        const use = signatureForUse093(actor.system, source, roundKey(actor, game.combat), { quickMaster:name });
+        const source = current();
+        const options = {
+          quickMaster: triggers?.querySelector("#dbu-quick-master")?.value,
+          enhanced: !!triggers?.querySelector("#dbu-enhanced")?.checked,
+          temporary: grants, linkWound: link?.value === "Wound"
+        };
+        const base = signatureForUse093(actor.system, source, roundKey(actor, game.combat), options);
+        const use = temporaryAttack(actor.system, source, base, options);
+        if (picker) root.querySelector("#dbu-temp-status").textContent = use.issue || "";
+        if (use.ref) return {...source, advantages:use.ref.grantedAdvantages};
         return use.tech ? { ...source, advantages: profileAdvantages093(use.tech, use.tech.advantages) } : source;
       };
       const sourceDamageCategory = () => {
@@ -409,8 +437,47 @@ export async function promptAttack(actor, context, targetTokens, options) {
       const refreshHoming = () => {
         if (homingOption) homingOption.hidden = !!enabled?.checked || !homingRanks093(preview());
       };
+      if (picker) {
+        const defs = CATALOGS_093.advantages;
+        const refresh = () => {
+          list.replaceChildren();
+          for (const [index,name] of grants.entries()) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.dataset.grant = name;
+            button.textContent = name + " ×";
+            button.title = "Remover 1 rank de " + name;
+            button.onclick = () => { grants.splice(index,1); refresh(); };
+            list.append(button);
+          }
+          root.querySelector("#dbu-temp-count").textContent = grants.length ? "(" + grants.length + ")" : "";
+          root.querySelector("#dbu-link-choice").hidden = !grants.includes("Twin-Linked");
+          applySourceArea();
+          refreshHoming();
+        };
+        const reset = () => {
+          grants.length = 0;
+          link.value = "Strike";
+          range.checked = savedRange(actor.system,current()) >= (actor.system.status?.longRangeNumeric || 9);
+          picker.replaceChildren(new Option("+ Adicionar vantagem", ""));
+          for (const name of Object.keys(defs).sort()) {
+            const option = new Option(name,name);
+            option.title = defs[name].effect || "";
+            picker.add(option);
+          }
+          refresh();
+        };
+        picker.onchange = () => {
+          if (picker.value) grants.push(picker.value);
+          picker.value = "";
+          refresh();
+        };
+        link.onchange = refresh;
+        sourceSelect.addEventListener("change",reset);
+        reset();
+      }
       triggers?.addEventListener("change", event => {
-        if (event.target.id !== "dbu-quick-master") return;
+        if (!["dbu-quick-master","dbu-enhanced"].includes(event.target.id)) return;
         applySourceArea();
         refreshHoming();
       });
@@ -455,8 +522,9 @@ export function attackChoice(actor, { chargeState, chargeReleaseActive }, select
   const preExistingDimStacks = Math.max(0, Number(actor.system.tracking?.diminishingOffense || 0));
   const preExistingDimPenalty = preExistingDimStacks * baseTier;
 
-  const use = signatureForUse093(actor.system, selected.source, blueprintRound, selection);
-  const source = attackSourceForUse(actor, selected.source, use, selection);
+  const base = signatureForUse093(actor.system, selected.source, blueprintRound, selection);
+  const use = temporaryAttack(actor.system, selected.source, base, selection);
+  const source = applyAttackRange(actor, attackSourceForUse(actor, selected.source, use, selection), use, selection);
   const adaptStrike = selection.adaptStrike || 0;
   const adaptWound = selection.adaptWound || 0;
   return {
@@ -469,7 +537,7 @@ export function attackChoice(actor, { chargeState, chargeReleaseActive }, select
 // Rebuild on the rolling client (including the GM), never accept formulas from the request.
 function attackSourceForUse(actor, source, use, selection) {
   if (use.issue) return { ...source, triggerIssue: use.issue };
-  if (!use.tech || (!selection.technicianIgnore && (!selection.quickMaster || selection.quickMaster === "charge"))) return source;
+  if (!use.tech || (!selection.temporary?.length && !selection.enhanced && !selection.technicianIgnore && (!selection.quickMaster || selection.quickMaster === "charge"))) return source;
   const { system, sheet } = actor;
   const tech = use.tech;
   const tier = system.tier || 1;

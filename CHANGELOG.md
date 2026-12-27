@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.141] — Alcance e vantagens no ataque
+
+- A janela de ataque permite marcar Long Range e adicionar ranks de vantagens concedidas apenas para aquela rolagem. O mestre recalcula as escolhas e o card identifica os ajustes manuais.
+- Enhanced Fist concede Power Shot na cópia do ataque, incluindo a penalidade de Parry. Enhanced Shot aplica o bônus de Wound contra alvos distantes fora do alcance corpo a corpo.
+
 ## [1.0.12-rules093-alpha.140] — Críticos de defesa
 
 - Cunning Dodge aumenta a categoria do dado extra de crítico de Dodge e transforma o primeiro natural exatamente 1 abaixo do CT em crítico a cada rodada.

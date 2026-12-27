@@ -98,6 +98,8 @@ export async function prepareDefenseCard({ actor, choice, targets, modifiers, co
     `${source.foundation || ""}${source.profile ? ` / ${source.profile}` : ""}`.trim(),
     chosenDamageCategory,
     (source.energyCharges || bonusCharges) ? `EC ${Number(source.energyCharges || 0) + bonusCharges}` : "",
+    source.longRange ? (source.rangePenalty ? "Long Range · −" + source.rangePenalty + " Strike" : "Long Range · sem penalidade") : "",
+    ...(selection.temporary || []).map(name => "Temporária · " + name + " +1"),
     selection.enhanced ? "Enhanced Fist · Power Shot +1" : "",
     selection.combination ? "Multiple Arms · +1 Strike" : "",
     source.advantages?.some(row => row.grantSource === "Favored Technique") ? "Favored Technique" : "",
