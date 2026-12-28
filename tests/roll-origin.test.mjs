@@ -205,7 +205,7 @@ test("Player Healing Surge, Cognitive Clash and Pressure roll only on the GM and
   const actor = {id:"a",uuid:"Actor.a",name:"Azrath",documentName:"Actor",type:"character",isOwner:true,
     testUserPermission:user=>user===player,
     system:{rulesVersion:"0.9.3",tier:1,race:"demon",status:{healingSurge:"2d10+4"},
-      lifePoints:{value:43,max:68},savingThrows:{cognitive:{bonus:9}},
+      lifePoints:{value:43,max:68},kiPool:{value:10,max:32},capacity:{max:20},savingThrows:{cognitive:{bonus:9}},
       racialTraits:[CATALOGS_093.racialTraits.demon.find(row=>row.name==="Demonic Pressure").id]},
     async update(fields) {
       for(const [path,value] of Object.entries(fields)) {
@@ -221,17 +221,29 @@ test("Player Healing Surge, Cognitive Clash and Pressure roll only on the GM and
   globalThis.CONFIG={DBU:{skillsData:[]}};
   globalThis.Dialog={wait:async()=>({kind:"save",save:"cognitive",extra:0})};
   const dice=[];
+  const healingStarted = Promise.withResolvers();
+  const healingReady = Promise.withResolvers();
   globalThis.Roll=class {
     constructor(formula,data) {
       dice.push([game.user.id,formula,data?.bonus]);
+      this.formula=formula;
       this.dice=roll.dice;
       this.total=8+(data?.bonus||0);
     }
-    async evaluate(){return this;}
+    async evaluate() {
+      if (this.formula === actor.system.status.healingSurge) {
+        healingStarted.resolve();
+        await healingReady.promise;
+      }
+      return this;
+    }
     toMessage(data){return ChatMessage.create({...data,rolls:[this]});}
   };
   game.user=player;
-  const heal=await actor.sheet._onUseSurge({preventDefault(){},currentTarget:{dataset:{surgeType:"healing"}}});
+  const healingEvent = {preventDefault(){},currentTarget:{dataset:{surgeType:"healing"}}};
+  const powerEvent = {preventDefault(){},currentTarget:{dataset:{surgeType:"power"}}};
+  const heal=await actor.sheet._onUseSurge(healingEvent);
+  const power=await actor.sheet._onUseSurge(powerEvent);
   const clash=await rollHudClash(actor);
   const pressure=await promptPressureCheck093(actor,"attack");
   assert.deepEqual(dice,[]);
@@ -245,9 +257,16 @@ test("Player Healing Surge, Cognitive Clash and Pressure roll only on the GM and
   await deliver(clash,other);
   await deliver(pressure,other);
   assert.deepEqual(dice,[]);
+  const healing = deliver(heal);
+  await healingStarted.promise;
+  const concurrentPower = deliver(power);
+  actor.system.lifePoints.value = 39;
+  healingReady.resolve();
+  await Promise.all([healing, concurrentPower]);
   await deliver(heal);
-  await deliver(heal);
-  assert.equal(actor.system.lifePoints.value,51);
+  assert.equal(actor.system.lifePoints.value,47);
+  assert.equal(actor.system.kiPool.value,10);
+  assert.equal(actor.system.combatTabState.resourceUsage.encounter["surge:maneuver"],1);
   await deliver(clash);
   await deliver(pressure);
   assert.deepEqual(dice,[[gm.id,"2d10+4",undefined],[gm.id,"1d10 + @bonus",9],[gm.id,"1d10",undefined]]);
@@ -259,12 +278,29 @@ test("Player Healing Surge, Cognitive Clash and Pressure roll only on the GM and
   game.combat = {id:"fight",round:1,turn:0,combatant,combatants:[combatant]};
   game.combats = new Map([[game.combat.id,game.combat]]);
   globalThis.ui = {notifications:{info(){}}};
+  globalThis.foundry.utils.deepClone = structuredClone;
+  actor.system.status.capacitySpent = 8;
   game.user = player;
+  const paidPower = await actor.sheet._onUseSurge(powerEvent, {mode:"standard"});
+  game.user = gm;
+  const playerCombat = game.combat;
+  game.combat = {id:"gm-fight",round:4,turn:0};
+  await deliver(paidPower);
+  assert.equal(actor.system.kiPool.value,18);
+  assert.equal(actor.system.status.capacitySpent,3);
+  assert.equal(actor.system.combatTabState.resourceUsage.encounter["surge:maneuver"],2);
+  assert.equal(actor.system.combatTabState.rounds[0].actions[0].actionCost,1);
+  game.combat = playerCombat;
+  game.user = player;
+  const lateSurge = await actor.sheet._onUseSurge(powerEvent, {mode:"standard"});
   const beforeEnd = await promptPressureCheck093(actor,"attack");
   game.combat.turn = 1;
   game.combat.combatant = {id:"enemy",actor:{uuid:"Actor.enemy"}};
   game.user = gm;
+  await deliver(lateSurge);
   await deliver(beforeEnd);
+  assert.equal(actor.system.kiPool.value,18);
+  assert.equal(actor.system.combatTabState.resourceUsage.encounter["surge:maneuver"],2);
   assert.equal(dice.length,3);
   assert.equal(actor.system.rules093State.racialResources.demonicPower,1);
   game.user=player;

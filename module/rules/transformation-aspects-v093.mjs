@@ -1,4 +1,4 @@
-import { hasHoldingForm, holdingCount } from "./holding-back-effects-v093.mjs";
+import { hasHoldingForm, holdingCountForRules } from "./holding-back-effects-v093.mjs";
 import { formExtras093, savior } from './additions-v093.mjs';
 import { bioAndroidStress093 } from './bio-android-v093.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
@@ -55,7 +55,7 @@ export function ignoresBulky093(system, transformation) {
 
 export function perfectKiControlTier093(system) {
   if (!uses093(system) || !system.aspectEffects?.perfectKiControlActive) return 0;
-  return (system.tier || 1) * (hasHoldingForm(system,"explosive") && holdingCount(system) ? 2 : 1);
+  return (system.tier || 1) * (hasHoldingForm(system,"explosive") && holdingCountForRules(system) ? 2 : 1);
 }
 
 // Normal Transformation Traits end before separate Mastery, Legendary and Burst Limit entries.

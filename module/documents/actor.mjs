@@ -1,6 +1,5 @@
-import { effectiveHoldingCount, hasHoldingForm, holdingForms, holdingState } from "../rules/holding-back-effects-v093.mjs";
+import { effectiveHoldingCount, hasHoldingForm, holdingCountForRules, holdingForms, holdingState } from "../rules/holding-back-effects-v093.mjs";
 import { kiMultiplierEligible093 } from "../rules/transformations-v093.mjs";
-import { holdingBackStacks } from "../rules/holding-back-v093.mjs";
 import { minionChoices093, additionBonuses093 } from '../rules/additions-v093.mjs';
 import { racialEffectEnabled093 } from '../rules/runtime-v093.mjs';
 import { monsterOptions, talentActive } from '../rules/character-options-v093.mjs';
@@ -566,9 +565,9 @@ export class DBUActor extends Actor {
     if (hasHoldingForm(system,"connoisseur") && holdingState(system).revealed > 0) {
       for (const field of ["strikeBuffTotal","woundBuffTotal","dodgeBuffTotal"]) system.aptitudes[field] += baseTier;
     }
-    system.aptitudes.holdingAttackDiscount = hasHoldingForm(system,"restrained") ? holdingBackStacks(system)*tier : 0;
+    system.aptitudes.holdingAttackDiscount = hasHoldingForm(system,"restrained") ? effectiveHoldingCount(system)*tier : 0;
     system.aptitudes.slowStarterKiReduction = talentActive(system, "slow_starter", 2)
-      && holdingBackStacks(system) > 0 ? tier : 0;
+      && holdingCountForRules(system) > 0 ? tier : 0;
     applyRacialResources093(system, tier, racialResources);
 
     // ---- Damage Reduction Finalizer ----
@@ -578,7 +577,7 @@ export class DBUActor extends Actor {
       + (system.status.dr || 0)
       + (system.talentBonuses?.totals?.dr || 0)
       + (racialResources.dr || 0) + (racialBonuses.dr || 0)
-      + (hasHoldingForm(system,"enthusiast") && holdingBackStacks(system) ? baseTier : 0)
+      + (hasHoldingForm(system,"enthusiast") && holdingCountForRules(system) ? baseTier : 0)
       + (racialBonuses.drHalfInsight || 0) * Math.floor(Math.max(1, system.attributes.in?.totalScore ?? 0) / 2);
 
     // ---- Super Stack wound dice FINAL recompute (post-automation) ----
@@ -801,7 +800,7 @@ export class DBUActor extends Actor {
         const scaling = (currentRules ? !["sc", "in", "pe"].includes(key) : key !== "in") ? higherScales * tier : 0;
         let amb = larvaModifier093(system, trans, key) ?? DBUActor.parseAttrBonus(trans.attrBonuses?.[key], tier, system.baseTier, grade);
         if (uses093(system) && [holdingForms.hidden, holdingForms.restrained].includes(trans.catalogKey)
-          && ["ag","fo","te","ma"].includes(key)) amb -= holdingBackStacks(system);
+          && ["ag","fo","te","ma"].includes(key)) amb -= effectiveHoldingCount(system);
         if (currentRules) amb += scaling;
         if (preludeActive && amb > 0) amb = Math.max(tier, amb - tier);
         if (amb) modifier += awakeningAMB(system, trans, amb);
@@ -1396,7 +1395,7 @@ export class DBUActor extends Actor {
       + (!(system.transformations || []).some(row => row.active && /^(form|enhancement)/.test(row.transformationType || ''))
         ? talentPassiveBonus093(system, "normalStateSurgency", tier) : 0) + racialSurgency;
     if (uses093(system)) {
-      if (holdingBackStacks(system)) {
+      if (holdingCountForRules(system)) {
         if (hasHoldingForm(system,"enthusiast")) surgency += 2*baseTier;
         if (hasHoldingForm(system,"explosive")) surgency += tier;
       }
@@ -2141,8 +2140,8 @@ export class DBUActor extends Actor {
     // "Strike (All)" / "Wound (All)" are the catalog dropdown's names for the
     // plain Strike/Wound buffs — accept both (the (All) forms did nothing).
     const combatRollsBuff = this._getBuffTotal(system, "Combat Rolls") + supportBonus093(this)
-      + (hasHoldingForm(system,"base") && !holdingBackStacks(system) ? tier : 0)
-      + (hasHoldingForm(system,"enthusiast") && !holdingBackStacks(system)
+      + (hasHoldingForm(system,"base") && !holdingCountForRules(system) ? tier : 0)
+      + (hasHoldingForm(system,"enthusiast") && !holdingCountForRules(system)
         && system.lifePoints.value <= Math.floor(system.lifePoints.max / 4) ? tier : 0)
       - (uses093(system) && effectiveHoldingCount(system) >= baseTier ? baseTier : 0);
     if (rapidMovement093(system)) system.aptitudes.rapidMovementBonus = tier;
@@ -3623,7 +3622,7 @@ export class DBUActor extends Actor {
       const item = this.items.get(itemId);
       if (!item || item.system.apparelCategory !== "weights" || (uses093(system) && item.system.breakValueCurrent === 0)) continue;
       const quals = item.system.qualities || [];
-      if (uses093(system) && system.tracking?.holdingBackStacks > 0
+      if (uses093(system) && holdingCountForRules(system) > 0
         && system.skills?.concealment?.rank >= 2 && quals.some(q => q.qualityKey === "training_support")) continue;
       if (!quals.some(q => q.qualityKey === "focal")) {
         penalty += this._calcApparelBonus(item);
@@ -3964,7 +3963,7 @@ export class DBUActor extends Actor {
     }
 
     // Jump Start: +1(bT) Wound while NOT Holding Back (0 Holding Back stacks)
-    if (talents.includes("jump_start") && (system.tracking?.holdingBackStacks || 0) === 0) {
+    if (talents.includes("jump_start") && !holdingCountForRules(system)) {
       buffs.push({ active: true, effect: "Wound", bT: 1, T: 0, flat: 0, source: "Jump Start (Not Holding Back)" });
     }
 

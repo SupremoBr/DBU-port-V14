@@ -209,3 +209,44 @@ test('Surge cost is selected in one window and records exactly one Standard Acti
   await combatResourcesMethods._onUseSurge.call({actor},event,{mode:'granted'});
   assert.equal(updates[1]['system.combatTabState.rounds'],undefined);
 });
+
+test('local Healing Surge and Power Surge cannot spend the same encounter use', async () => {
+  const healingStarted = Promise.withResolvers();
+  const healingReady = Promise.withResolvers();
+  const messages = [];
+  const actor = {
+    name:'Surge User',
+    system:{status:{healingSurge:'2d10'},lifePoints:{value:10,max:30},kiPool:{value:10,max:32},capacity:{max:20}},
+    async update(fields) {
+      for (const [path, value] of Object.entries(fields)) {
+        const keys = path.split('.');
+        const last = keys.pop();
+        keys.reduce((object, key) => object[key] ??= {}, this)[last] = value;
+      }
+      return this;
+    }
+  };
+  globalThis.game = {user:{id:'player'},users:new Map()};
+  globalThis.ChatMessage = {getSpeaker:()=>({}),create:data=>messages.push(data)};
+  globalThis.Roll = class {
+    total = 8;
+    dice = [];
+    async evaluate() {
+      healingStarted.resolve();
+      await healingReady.promise;
+    }
+  };
+  const surge = type => combatResourcesMethods._onUseSurge.call({actor}, {
+    preventDefault(){},currentTarget:{dataset:{surgeType:type}}
+  });
+  const healing = surge('healing');
+  await healingStarted.promise;
+  const power = surge('power');
+  healingReady.resolve();
+  await Promise.all([healing,power]);
+  assert.equal(messages.length,1);
+  assert.match(messages[0].content,/Healing Surge/);
+  assert.equal(actor.system.lifePoints.value,18);
+  assert.equal(actor.system.kiPool.value,10);
+  assert.equal(actor.system.combatTabState.resourceUsage.encounter['surge:maneuver'],1);
+});

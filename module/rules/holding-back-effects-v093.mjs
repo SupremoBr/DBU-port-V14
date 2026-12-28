@@ -17,15 +17,18 @@ export const formGrade = form => Math.max(1, Number(String(form.gradeOrStacks ||
 const requirement = form => Number(String(form.tierRequirement || "").match(/\d+/)?.[0]) || 0;
 export const holdingCount = system => Math.min(Math.max(1, Number(system.baseTier) || 1),
   Math.max(0, Math.trunc(Number(system.tracking?.holdingBackStacks) || 0)));
-export const effectiveHoldingCount = system => holdingState(system).warmTurns > 0 || holdingState(system).revealedIgnore
+// Revealed also changes whether a rule considers the character to possess stacks.
+export const holdingCountForRules = system => uses093(system) && holdingState(system).revealedIgnore
   ? 0 : holdingCount(system);
+export const effectiveHoldingCount = system => uses093(system) && holdingState(system).warmTurns > 0
+  ? 0 : holdingCountForRules(system);
 const patience = system => Math.max(0, Number(system.tracking?.patienceStacks) || 0);
 const recover = (pool, amount) => Math.min(pool?.max || 0, (pool?.value || 0) + amount);
 const tier = system => system.baseTier || 1;
 
 export function holdingEntryIssue(system, row) {
   if (!uses093(system)) return "";
-  const stacks = holdingCount(system);
+  const stacks = holdingCountForRules(system);
   if ([holdingForms.restrained, holdingForms.hidden].includes(row.catalogKey) && !stacks)
     return "Esta Form exige pelo menos um stack de Holding Back.";
   if (row.catalogKey === holdingForms.relaxed && stacks) return "Relaxed Warrior exige zero stacks de Holding Back.";
@@ -46,7 +49,7 @@ export function holdingRoundUpdates(system, key) {
   const state = holdingState(system);
   if (state.patienceRound === key || !talentActive(system,"r093_reserved_combatant")) return {};
   const conserving = talentActive(system,"conserving_strength",3);
-  const canGain = holdingCount(system) || (conserving && !(system.transformations || []).some(row=>row.active && requirement(row)>=4));
+  const canGain = holdingCountForRules(system) || (conserving && !(system.transformations || []).some(row=>row.active && requirement(row)>=4));
   if (!canGain) return {};
   return {
     [holdingPath+".patienceRound"]:key,
@@ -102,7 +105,7 @@ export function holdingFormEntryUpdates(system, rows) {
     Object.assign(updates, holdingTransition(system,0,rows));
   }
   if (entered.some(row=>row.catalogKey===holdingForms.explosive))
-    updates[holdingPath+".explosion"] = 3 * holdingCount(system);
+    updates[holdingPath+".explosion"] = 3 * holdingCountForRules(system);
   if (entered.some(row=>requirement(row)>=4) && patience(system) && talentActive(system,"conserving_strength",4))
     Object.assign(updates,patienceSpend(system));
   return updates;
@@ -110,7 +113,7 @@ export function holdingFormEntryUpdates(system, rows) {
 
 export function explosiveCharge093(actor, round) {
   return hasHoldingForm(actor.system,"explosive") && round && holdingState(actor.system).explosiveChargeRound !== round
-    ? Math.max(1, Math.floor(holdingCount(actor.system)/2)) : 0;
+    ? Math.max(1, Math.floor(holdingCountForRules(actor.system)/2)) : 0;
 }
 
 export function holdingTurnUpdates(system, phase) {
@@ -121,6 +124,7 @@ export function holdingTurnUpdates(system, phase) {
     ...(state.enthusiastTurns > 0 ? {[holdingPath+".enthusiastTurns"]:state.enthusiastTurns-1} : {}),
     ...(state.enthusiastOffer ? {[holdingPath+".enthusiastOffer"]:false} : {})
   };
+  // Revealed ends at the start of the turn, so start-of-turn effects see the restored stacks.
   const stacks = holdingCount(system);
   const amount = stacks * Number(hasHoldingForm(system,"restrained")) * 2
     + Number(stacks > 0 && hasHoldingForm(system,"enthusiast")) * 2

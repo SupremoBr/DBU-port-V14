@@ -25,7 +25,7 @@ export function conditionActive(actor, id) {
  * in it. DBU limits expressed per Round / per Encounter are intentionally not
  * enforced outside an active Encounter (v1.8.1).
  */
-export function activeCombatForActor(actor, combat = game.combat) {
+export function activeCombatForActor(actor, combat = globalThis.game?.combat) {
   if (!actor || !combat) return null;
   const started = combat.started === true || (combat.round != null && Number(combat.round) > 0);
   if (!started) return null;
@@ -33,7 +33,7 @@ export function activeCombatForActor(actor, combat = game.combat) {
   return combatant ? { combat, combatant } : null;
 }
 
-export function actorInActiveCombat(actor, combat = game.combat) {
+export function actorInActiveCombat(actor, combat = globalThis.game?.combat) {
   return !!activeCombatForActor(actor, combat);
 }
 
@@ -81,15 +81,15 @@ function brawlerPinnedBonus(actor) {
  * Explicit modifiers are supplied by the Maneuver provider layer so unusual
  * character effects do not need to be guessed here.
  */
-export function standardActionBudget(actor, { limitBonus = 0 } = {}) {
-  if (uses093(actor?.system) && actorInActiveCombat(actor)) {
+export function standardActionBudget(actor, { limitBonus = 0, combat = globalThis.game?.combat } = {}) {
+  const inCombat = actorInActiveCombat(actor, combat);
+  if (uses093(actor?.system) && inCombat) {
     const pools = roundPools093(actor, { standardBonus: limitBonus });
     return { base: 3, limit: pools.standard.granted, spent: pools.standard.spent, remaining: pools.standard.remaining, pinned: conditionActive(actor, "pinned"), slowedStacks: 0, inCombat: true, counter: pools.counter };
   }
   const pinned = conditionActive(actor, "pinned");
   const slowed = conditionState(actor, "slowed");
   const slowedStacks = slowed?.active ? Math.max(0, Math.trunc(number(slowed.stacks, 0))) : 0;
-  const inCombat = actorInActiveCombat(actor);
   const base = pinned ? 1 + brawlerPinnedBonus(actor) : 3;
 
   const limit = Math.max(0, Math.trunc(base + number(limitBonus, 0) - slowedStacks));
@@ -117,14 +117,15 @@ export function validateActionUse(actor, {
   notify = true,
   timingOverride = false,
   isAttackTarget = false,
-  triggerId = null
+  triggerId = null,
+  combat = globalThis.game?.combat
 } = {}) {
   if (!actor) return { ok: false, reason: "actor", message: `${label}: personagem não encontrado.` };
-  const budget = standardActionBudget(actor, { limitBonus });
+  const budget = standardActionBudget(actor, { limitBonus, combat });
 
   let message = "";
   if (budget.inCombat && attacking && !minionAct093(actor.system)) message = "O Minion precisa receber Command antes de atacar.";
-  else if (actor.system.rules093State?.spectator && actor.system.rules093State.spectator === globalThis.game?.combat?.id &&
+  else if (actor.system.rules093State?.spectator && actor.system.rules093State.spectator === combat?.id &&
       (attacking || /Power Up|Transform|Energy Charge|Power Drain/i.test(label))) message = "Saia de Spectator para usar esta manobra.";
   else if (budget.pinned && attacking) message = "Pinned impede Attacking Maneuvers.";
   else if (budget.pinned && movement) message = "Pinned impede Movement.";
@@ -137,7 +138,7 @@ export function validateActionUse(actor, {
     : effectiveType === "counter" ? budget.counter?.remaining : undefined;
   const overBudget = budget.inCombat && remaining !== undefined && remaining < requestedCost;
   const offTurn = uses093(actor.system) && budget.inCombat && effectiveType === "standard"
-    && !timingOverride && !isOwnTurn093(actor);
+    && !timingOverride && !isOwnTurn093(actor, combat);
 
   if (uses093(actor.system) && budget.inCombat) {
     if (effectiveType === "counter" && !isAttackTarget && !timingOverride) message ||= "Counter Maneuver exige ser alvo de um ataque.";

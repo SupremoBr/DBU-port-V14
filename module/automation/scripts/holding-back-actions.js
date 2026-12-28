@@ -4,12 +4,12 @@ import { transformation } from "./transformations.js";
 import { isOwnTurn093 } from "../../rules/actions-v093.mjs";
 import { talentActive } from "../../rules/character-options-v093.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
-import { holdingCount, holdingPath, holdingState, patienceSpend, holdingForms, hasHoldingForm, holdingTransition } from "../../rules/holding-back-effects-v093.mjs";
+import { holdingCount, holdingCountForRules, holdingPath, holdingState, patienceSpend, holdingForms, hasHoldingForm, holdingTransition } from "../../rules/holding-back-effects-v093.mjs";
 import { luckyRoll } from "./core/lucky-roll.js";
 import { sendLocalRoll } from "../../helpers/roll-origin.mjs";
 
 export async function useWarmUp(actor) {
-  if (!talentActive(actor.system,"r093_warm_up") || !holdingCount(actor.system) || holdingState(actor.system).warmUsed) return;
+  if (!talentActive(actor.system,"r093_warm_up") || !holdingCountForRules(actor.system) || holdingState(actor.system).warmUsed) return;
   const fight = activeCombatForActor(actor)?.combat;
   if (!fight || !isOwnTurn093(actor,fight) || standardActionBudget(actor).remaining < 1 ||
     !validateActionUse(actor,{label:"Warm Up",notify:false}).ok) {
@@ -96,7 +96,7 @@ export async function useRevealedIgnore(actor) {
 export async function releaseEnthusiast(actor) {
   const canRelease = () => {
     const system = actor.system;
-    return hasHoldingForm(system,"enthusiast") && isOwnTurn093(actor) && holdingCount(system)>0
+    return hasHoldingForm(system,"enthusiast") && isOwnTurn093(actor) && holdingCountForRules(system)>0
       && holdingState(system).enthusiastOffer && !holdingState(system).enthusiastUsed;
   };
   if (!canRelease()) return;

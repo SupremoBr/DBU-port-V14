@@ -1,3 +1,4 @@
+import { holdingCountForRules } from "../../rules/holding-back-effects-v093.mjs";
 import { foundationModifiers } from '../../rules/character-options-v093.mjs';
 import { deleteConfirmedRow } from "./confirmed-delete.mjs";
 import { effectiveCondition } from "../../rules/attack-conditions-v093.mjs";
@@ -514,7 +515,7 @@ export const techniquesMethods = {
     // "Armed Wound" custom buff — weapon-based STs (mirror of unarmed)
     const armedWoundBuff = tech.isWeapon ? (system.aptitudes?.armedWound || 0) : 0;
     // All-Out Start: +1(bT) Wound on Signature Techniques while NOT Holding Back
-    const allOutSigWound = (system.tracking?.holdingBackStacks || 0) === 0
+    const allOutSigWound = !holdingCountForRules(system)
       ? (system.aptitudes?.allOutStartSigWound || 0) : 0;
     let totalMod = damageAttr + extraDamageAttr + powerShotBonus - lowPenPenalty + woundBuffTotal + foundationWoundBuff + unarmedWoundBuff + armedWoundBuff + allOutSigWound;
 

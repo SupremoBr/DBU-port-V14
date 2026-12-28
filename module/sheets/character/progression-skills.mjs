@@ -1,5 +1,4 @@
 import { effectiveHoldingCount, hasHoldingForm } from "../../rules/holding-back-effects-v093.mjs";
-import { holdingBackStacks } from "../../rules/holding-back-v093.mjs";
 import { talentActive } from "../../rules/character-options-v093.mjs";
 import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
 import { requestRoll } from "../../automation/scripts/core/roll-request.js";
@@ -295,7 +294,7 @@ export const progressionSkillsMethods = {
     const unique = uniqueSkillPassives093(this.actor, skillKey);
     const concealment = uses093(system) && skillKey === "concealment" ? Math.min(3, effectiveHoldingCount(system)) : 0;
     const slowStarter = ["clairvoyance", "concealment"].includes(skillKey) && talentActive(system,"slow_starter") ? 2 : 0;
-    const larvaStealth = skillKey === "stealth" && hasHoldingForm(system,"larva") ? Math.min(3, holdingBackStacks(system)) : 0;
+    const larvaStealth = skillKey === "stealth" && hasHoldingForm(system,"larva") ? Math.min(3, effectiveHoldingCount(system)) : 0;
     const traits = concealment + larvaStealth + slowStarter + (skillKey === "perception"
       ? (Number(system._bestialPerceptionBonus) || 0) + (Number(system.aptitudes?.perceptionBonus) || 0) : 0)
       + (skillKey === "stealth" ? (Number(system._cyberStealthBonus) || 0) : 0)

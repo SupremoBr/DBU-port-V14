@@ -2,6 +2,7 @@ import { bioPower, geneticForm, superGenetic } from './additions-v093.mjs';
 import { BESTIAL_TRAITS_CATALOG } from '../data/bestial-traits-catalog.mjs';
 import { CATALOGS_093 } from './catalogs-v093.mjs';
 import { uses093 } from './v093.mjs';
+import { effectiveHoldingCount, holdingCountForRules } from './holding-back-effects-v093.mjs';
 
 const warrior = 'r093_bio_android_artificial_warrior';
 const uncanny = 'r093_bio_android_uncanny_monster';
@@ -143,7 +144,7 @@ export async function adjustAdaptation093(actor, delta) {
 
 export function larvaModifier093(system, transformation, attribute) {
   if (!uses093(system) || transformation.catalogKey !== larva || !['ag', 'fo', 'te', 'ma'].includes(attribute)) return null;
-  return -integer(system.tracking?.holdingBackStacks);
+  return 0 - effectiveHoldingCount(system);
 }
 
 export function bioAndroidStress093(system, transformation) {
@@ -163,7 +164,7 @@ export function bioAndroidFormIssue093(system, transformation) {
     return 'Genetic Form exige o fator Genetic Splicing.';
   if (transformation.catalogKey === superGenetic && !system.transformations?.some(t=>t.catalogKey === geneticForm && t.masteryLevel >= 2))
     return 'Super Genetic Form exige Genetic Form com maestria completa.';
-  if (transformation.catalogKey === larva && (!hasUncannyMonster093(system, 1) || !integer(system.tracking?.holdingBackStacks)))
+  if (transformation.catalogKey === larva && (!hasUncannyMonster093(system, 1) || !holdingCountForRules(system)))
     return 'Larva Form exige Uncanny Monster e pelo menos 1 stack de Holding Back.';
   if (transformation.catalogKey === suppressedGenetics093 || transformation.catalogKey === 'r093_awoken_genetics_true_genetics') {
     const traits = ['combat_blueprint', 'offensive_design', 'defensive_design'];

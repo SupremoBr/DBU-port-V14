@@ -1,5 +1,5 @@
 import { offerDemonTrigger093 } from "../../../rules/demon-triggers-v093.mjs";
-import { holdingState, holdingPath, holdingCount, hasHoldingForm, holdingTransition } from "../../../rules/holding-back-effects-v093.mjs";
+import { holdingState, holdingPath, holdingCount, holdingCountForRules, hasHoldingForm, holdingTransition } from "../../../rules/holding-back-effects-v093.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { adaptationGain093 } from "../../../rules/bio-android-v093.mjs";
 import { ACTION_WINDOW_DIALOG_OPTIONS, renderActionWindow } from "../ui/action-windows.js";
@@ -82,7 +82,7 @@ export async function powerUp(context = {}) {
   const costLabel = free ? "Fora de sequência · 0 Ações" : "1 Action";
   const rules = powerUpRules(actor);
   const state = holdingState(actor.system);
-  const candidates = ["base","enthusiast"].filter(key => inActiveCombat(actor) && !holdingCount(actor.system)
+  const candidates = ["base","enthusiast"].filter(key => inActiveCombat(actor) && !holdingCountForRules(actor.system)
     && hasHoldingForm(actor.system,key) && !state[key+"PowerUsed"]);
   const release = inActiveCombat(actor) && holdingCount(actor.system)>0
     && hasHoldingForm(actor.system,"restrained") && !state.restrainedHealUsed;
@@ -182,7 +182,7 @@ export async function powerUp(context = {}) {
 
   const room = Math.max(0, rules.maxStacks - stacks);
   const selectedPower = (result.extraPower || []).filter(key=>!holdingState(actor.system)[key+"PowerUsed"]
-    && hasHoldingForm(actor.system,key) && !holdingCount(actor.system));
+    && hasHoldingForm(actor.system,key) && !holdingCountForRules(actor.system));
   const gain = Math.min(rules.gain + selectedPower.length, room);
   if (gain <= 0) return ui.notifications.warn(`${actor.name}: nenhuma stack de Power pode ser adicionada; marque a opção de renovar uma stack.`);
 

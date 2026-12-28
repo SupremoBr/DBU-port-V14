@@ -473,3 +473,28 @@ test('Holding Back reactions use actual stack transitions, Patience caps and For
   assert.equal(holdingRoundUpdates(sys,'c:2')['system.tracking.patienceStacks'],10);
   assert.equal(holdingTransition(sys,0)['system.rules093State.holdingEffects.patiencePending'],true);
 });
+
+test('Warm Up suppresses stack effects and Revealed also suspends possession checks', async () => {
+  const {effectiveHoldingCount, holdingCount, holdingCountForRules, holdingEntryIssue, holdingForms,
+    holdingRoundUpdates, holdingTurnUpdates} = await import('../module/rules/holding-back-effects-v093.mjs');
+  const {larvaModifier093} = await import('../module/rules/bio-android-v093.mjs');
+  const larva = {catalogKey:holdingForms.larva,active:true};
+  const holdingEffects = {};
+  const system = {rulesVersion:'0.9.3', baseTier:2, tracking:{holdingBackStacks:2,patienceStacks:1},
+    talents:['r093_reserved_combatant'], transformations:[larva],
+    rules093State:{holdingEffects}};
+  assert.equal(larvaModifier093(system, larva, 'fo'), -2);
+  holdingEffects.warmTurns = 1;
+  assert.equal(effectiveHoldingCount(system), 0);
+  assert.equal(larvaModifier093(system, larva, 'fo'), 0);
+  assert.equal(holdingCountForRules(system), 2);
+  assert.match(holdingEntryIssue(system, {catalogKey:holdingForms.relaxed}), /zero stacks/);
+  assert.equal(holdingRoundUpdates(system,'fight:2')['system.tracking.patienceStacks'], 2);
+  holdingEffects.revealedIgnore = true;
+  assert.equal(holdingCountForRules(system), 0);
+  assert.equal(holdingEntryIssue(system, {catalogKey:holdingForms.relaxed}), '');
+  assert.deepEqual(holdingRoundUpdates(system,'fight:2'), {});
+  assert.equal(holdingTurnUpdates(system,'start')['system.rules093State.holdingEffects.revealedIgnore'], false);
+  assert.equal(holdingCount(system), 2);
+  assert.equal(system.tracking.holdingBackStacks, 2);
+});

@@ -1,10 +1,6 @@
-import { activeCombatForActor, currentRoundData, standardActionBudget, validateActionUse } from "../../automation/scripts/action-economy.js";
-import { chooseSurge, surgeNeedsExtra } from "../../automation/scripts/maneuvers.js";
-import { isOwnTurn093 } from "../../rules/actions-v093.mjs";
-import { luckyRoll } from "../../automation/scripts/core/lucky-roll.js";
+import { resolveSurge, surgeNeedsExtra, surgeSnapshot } from "../../automation/scripts/surge-resolution.js";
+import { chooseSurge } from "../../automation/scripts/maneuvers.js";
 import { requestRoll } from "../../automation/scripts/core/roll-request.js";
-import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
-import { rollBreakdownHTML } from "../../helpers/roll-breakdown.mjs";
 import { Dialog } from "../../helpers/foundry-compat.mjs";
 
 /** Character sheet domain: combat-resources. Methods run with the sheet as this. */
@@ -270,89 +266,18 @@ export const combatResourcesMethods = {
    * KP and regain 1/4 max Capacity). Extra surges granted by other effects are
    * allowed after a confirm.
    */
-  async _onUseSurge(event, { unrelenting = false, mode } = {}) {
+  async _onUseSurge(event, {unrelenting = false, mode, token, snapshot} = {}) {
     event.preventDefault();
     const type = event.currentTarget.dataset.surgeType;
-    const system = this.actor.system;
-    const usageKey = "surge:maneuver";
-    const used = system.combatTabState?.resourceUsage?.encounter?.[usageKey] || 0;
-    if (unrelenting && (type !== "healing" || system.lifePoints.value > 0 || system.combatTabState?.resourceUsage?.encounter?.triggeredDefeated)) return;
-    if (!["healing", "power"].includes(type)) return;
+    if (!["healing","power"].includes(type)) return;
+    const expected = snapshot ?? surgeSnapshot(this.actor, token);
     if (!unrelenting && surgeNeedsExtra(this.actor) && mode == null) {
       mode = (await chooseSurge(this.actor, type))?.mode;
       if (mode == null) return;
     }
-    if (!unrelenting && surgeNeedsExtra(this.actor) && !["granted", "standard"].includes(mode)) {
-      return ui.notifications.warn("Escolha como usar o Surge extra na janela do Surge.");
-    }
-    const paid = mode === "standard" && !unrelenting;
-    const combat = paid ? activeCombatForActor(this.actor)?.combat : null;
-    const roundNumber = combat?.round;
-    const canPay = () => combat && activeCombatForActor(this.actor)?.combat === combat && combat.round === roundNumber && isOwnTurn093(this.actor, combat)
-      && standardActionBudget(this.actor).remaining >= 1
-      && validateActionUse(this.actor, {label:"Surge", actionCost:1, notify:false}).ok;
-    if (paid && !canPay()) return ui.notifications.warn("Surge exige 1 Ação Padrão disponível no seu turno.");
-    const costLabel = unrelenting ? "Out-of-Sequence" : paid ? "1 Ação Padrão" : "Sem gastar ação";
-    if (type === "healing") {
-      const request = requestRoll(this.actor, "healing", {used, unrelenting, mode: mode ?? "encounter"});
-      if (request) return request;
-    }
-    const updates = unrelenting ? { "system.combatTabState.resourceUsage.encounter.triggeredDefeated": 1 }
-      : { [`system.combatTabState.resourceUsage.encounter.${usageKey}`]: used + 1 };
-    let card, roll;
-
-    if (type === "healing") {
-      const formula = system.status.healingSurge || `${2 * (system.tier || 1)}d10`;
-      roll = new Roll(formula);
-      await roll.evaluate();
-      await luckyRoll(this.actor, roll, "Healing Surge");
-      const lpMax = system.lifePoints.max;
-      const lpBefore = system.lifePoints.value ?? lpMax;
-      const healed = Math.max(0, roll.total);
-      const lpAfter = Math.min(lpMax, lpBefore + healed);
-      updates["system.lifePoints.value"] = lpAfter;
-      card = `<div class="dbu-attack-roll">
-        <div class="dbu-attack-title"><i class="fas fa-heart"></i> ${this.actor.name} — Healing Surge</div>
-        <div class="dbu-attack-meta">
-          <span class="dbu-meta-chip">${unrelenting ? "Unrelenting" : used > 0 ? "Surge Maneuver (extra)" : "Surge Maneuver 1/Enc"}</span>
-          <span class="dbu-meta-chip">${costLabel}</span>
-        </div>
-        <div class="dbu-roll-row">
-          <span class="dbu-roll-label">Life</span>
-          <span class="dbu-roll-main"><code class="dbu-roll-formula">${formula}</code>${rollBreakdownHTML([roll], roll.total)}</span>
-          <span class="dbu-roll-total">+${roll.total}</span>
-        </div>
-        <div class="dbu-attack-buffs">LP ${lpBefore} → <b>${lpAfter}</b> / ${lpMax}</div>
-      </div>`;
-      if (game.dice3d) game.dice3d.showForRoll(roll, game.user, true);
-    } else {
-      const kpGain = system.status.powerSurgeKi || Math.floor(system.kiPool.max / 4);
-      const capGain = system.status.powerSurgeCapacity || Math.floor(system.capacity.max / 4);
-      const kpBefore = system.kiPool.value ?? system.kiPool.max;
-      const kpAfter = Math.min(system.kiPool.max, kpBefore + kpGain);
-      const capSpentBefore = system.status.capacitySpent || 0;
-      const capSpentAfter = Math.max(0, capSpentBefore - capGain);
-      updates["system.kiPool.value"] = kpAfter;
-      updates["system.status.capacitySpent"] = capSpentAfter;
-      card = `<div class="dbu-attack-roll">
-        <div class="dbu-attack-title"><i class="fas fa-bolt"></i> ${this.actor.name} — Power Surge</div>
-        <div class="dbu-attack-meta">
-          <span class="dbu-meta-chip">${unrelenting ? "Unrelenting" : used > 0 ? "Surge Maneuver (extra)" : "Surge Maneuver 1/Enc"}</span>
-          <span class="dbu-meta-chip">${costLabel}</span>
-        </div>
-        <div class="dbu-attack-buffs">KP ${kpBefore} → <b>${kpAfter}</b> / ${system.kiPool.max} · Capacity regained <b>${capSpentBefore - capSpentAfter}</b> (spent ${capSpentBefore} → ${capSpentAfter})</div>
-      </div>`;
-    }
-
-    if (paid) {
-      if (!canPay()) return ui.notifications.warn("Surge exige 1 Ação Padrão disponível no seu turno.");
-      const {cts, round} = currentRoundData(this.actor);
-      round.actions.push({type:"surge", actionCost:1, description: type === "healing" ? "Healing Surge" : "Power Surge"});
-      updates["system.combatTabState.rounds"] = cts.rounds;
-      updates["system.combatTabState.currentRound"] = cts.currentRound;
-    }
-    await this.actor.update(updates);
-    await createLocalRollCard(roll, { content: card, speaker: ChatMessage.getSpeaker({ actor: this.actor }) });
+    if (mode === "") return ui.notifications.warn("Escolha como usar o Surge extra na janela do Surge.");
+    const choice = {...expected, type, mode:mode ?? "encounter", unrelenting};
+    return requestRoll(this.actor, "surge", choice, token) ?? resolveSurge(this.actor, choice, token);
   },
 
   // -------------------------------------------------------

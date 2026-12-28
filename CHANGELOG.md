@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.153] — Surge e Holding Back
+
+- Healing Surge e Power Surge compartilham a validação e a fila do personagem. A cura usa o LP atual na aplicação e o Surge pago confirma o turno e o saldo de ações.
+- Warm Up suspende os efeitos dos stacks de Holding Back. Revealed também suspende as verificações de posse enquanto estiver ativo. O contador continua salvo na ficha.
+
 ## [1.0.12-rules093-alpha.152] — Prazo de Pressure Check e Lucky
 
 - Pressure Check guarda a rodada e o turno ao abrir a escolha. O jogador e o mestre verificam esse contexto antes de rolar e antes da aplicação dos recursos.

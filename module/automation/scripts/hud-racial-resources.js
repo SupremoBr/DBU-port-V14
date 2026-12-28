@@ -1,5 +1,5 @@
 import { roundKey } from "../../rules/racial-resources-v093.mjs";
-import { hasHoldingForm, holdingState } from "../../rules/holding-back-effects-v093.mjs";
+import { hasHoldingForm, holdingState, holdingCountForRules } from "../../rules/holding-back-effects-v093.mjs";
 import { useHoldingFollowUp, useRevealedIgnore, useSlowStarterLegend, useStoredPatience, useWarmUp, releaseEnthusiast } from "./holding-back-actions.js";
 import { holdingBackAvailable, holdingBackStacks, holdingBackCap, promptHoldingBack, slowStarterOpening } from "../../rules/holding-back-v093.mjs";
 import { talentActive } from "../../rules/character-options-v093.mjs";
@@ -42,7 +42,7 @@ export function hudRacialResources(actor) {
       "Holding Back · Instant · 1/rodada. Escolha quantos stacks manter.", "https://dbu-rpg.com/special-maneuvers/");
     add("holding-back", "Se contendo", holdingBackAvailable(actor), () => promptHoldingBack(actor));
     if (slowStarterOpening(actor)) add("slow-starter-opening", "Slow Starter · Se contendo fora de sequência", true, () => promptHoldingBack(actor, {opening:true}));
-    if (talentActive(system,"r093_warm_up")) add("warm-up", "Warm Up · 1 Ação", !holding.warmUsed && holdingBackStacks(system)>0, () => useWarmUp(actor));
+    if (talentActive(system,"r093_warm_up")) add("warm-up", "Warm Up · 1 Ação", !holding.warmUsed && holdingCountForRules(system)>0, () => useWarmUp(actor));
     if (holding.patiencePending) add("patience", "Converter Patience em Ki", true, () => useStoredPatience(actor));
     if (holding.legendPending) add("slow-legend", "Legend Realized", !holdingBackStacks(system), () => useSlowStarterLegend(actor));
     if (holding.enthusiastOffer) add("enthusiast-release", "Combat Enthusiast · Soltar stacks", true, () => releaseEnthusiast(actor));

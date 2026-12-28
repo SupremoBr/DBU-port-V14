@@ -1,4 +1,4 @@
-import { racialPassiveBonuses093 } from "../../rules/racial-passives-v093.mjs";
+import { surgeNeedsExtra, surgeSnapshot, surgeUses } from "./surge-resolution.js";
 import { createLocalRollCard } from "../../helpers/roll-origin.mjs";
 import { uses093 } from "../../rules/v093.mjs";
 import { validateActionUse } from "./action-economy.js";
@@ -19,7 +19,6 @@ import { actorInActiveCombat } from "./action-economy.js";
 
 const TERRAIN_FLAG_KEY = "terrainLiftState";
 const TERRAIN_USAGE_KEY = "terrain-lift:maneuver";
-const SURGE_USAGE_KEY = "surge:maneuver";
 
 function esc(value) {
   return String(value ?? "")
@@ -113,12 +112,7 @@ export function getTerrainLiftState(actor) {
 
 export function getSurgeUsage(actor) {
   if (!actorInActiveCombat(actor)) return 0;
-  return number(actor?.system?.combatTabState?.resourceUsage?.encounter?.[SURGE_USAGE_KEY], 0);
-}
-
-export function surgeNeedsExtra(actor) {
-  const used = Number(actor.system.combatTabState?.resourceUsage?.encounter?.[SURGE_USAGE_KEY]) || 0;
-  return used >= 1 + (racialPassiveBonuses093(actor.system, 1, 1).extraSurge || 0);
+  return surgeUses(actor);
 }
 
 export async function chooseSurge(actor, preset) {
@@ -182,6 +176,8 @@ export async function surge(context = {}) {
   if (!canControl(actor)) return ui.notifications.warn(`Você não controla ${actor.name}.`);
   if (!actorInActiveCombat(actor)) return ui.notifications.warn(`${actor.name}: Surge só pode ser usado durante um Encounter ativo.`);
 
+  const token = tokenFromContext(context, actor);
+  const snapshot = surgeSnapshot(actor, token);
   const preset = ["healing", "power"].includes(context.surgeType) ? context.surgeType : null;
   const choice = preset && !surgeNeedsExtra(actor) ? {type:preset, mode:"encounter"} : await chooseSurge(actor, preset);
   if (!choice) return null;
@@ -202,7 +198,7 @@ export async function surge(context = {}) {
     currentTarget: fakeButton,
     target: fakeButton
   };
-  await sheet._onUseSurge(fakeEvent, {mode});
+  await sheet._onUseSurge(fakeEvent, {mode, token, snapshot});
   return { type, native: true, source: "sheet" };
 }
 
