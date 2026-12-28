@@ -253,6 +253,20 @@ test("Player Healing Surge, Cognitive Clash and Pressure roll only on the GM and
   assert.deepEqual(dice,[[gm.id,"2d10+4",undefined],[gm.id,"1d10 + @bonus",9],[gm.id,"1d10",undefined]]);
   assert.equal(actor.system.rules093State.racialResources.demonicPower,1);
   for(const message of [...game.messages.values()].slice(-3)) assert.equal(label(message),"✓ Rolado neste GM");
+
+  // A request can also be in transit when the GM advances initiative.
+  const combatant = {id:"demon",actor};
+  game.combat = {id:"fight",round:1,turn:0,combatant,combatants:[combatant]};
+  game.combats = new Map([[game.combat.id,game.combat]]);
+  globalThis.ui = {notifications:{info(){}}};
+  game.user = player;
+  const beforeEnd = await promptPressureCheck093(actor,"attack");
+  game.combat.turn = 1;
+  game.combat.combatant = {id:"enemy",actor:{uuid:"Actor.enemy"}};
+  game.user = gm;
+  await deliver(beforeEnd);
+  assert.equal(dice.length,3);
+  assert.equal(actor.system.rules093State.racialResources.demonicPower,1);
   game.user=player;
   gm.active=false;
   const local=await rollHudClash(actor);

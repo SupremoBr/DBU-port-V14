@@ -82,8 +82,11 @@ test('defender sends only the selection and waits for confirmation from the chos
   users.get = id => users.find(u => u.id === id);
   globalThis.game = { users, user:{id:'player'} };
   globalThis.foundry = { utils:{randomID: () => 'test'} };
-  let listener;
-  globalThis.Hooks = { on(event, fn) { listener = fn; return 12; }, off(event,id) { assert.equal(id,12); listener = null; } };
+  const listeners = new Map();
+  globalThis.Hooks = {
+    on(event, fn) { listeners.set(event, fn); return event; },
+    off(event, id) { assert.equal(id, event); listeners.delete(event); }
+  };
   const state = {resolved:false};
   const message = {id:'card',getFlag: () => ({target:state})};
   globalThis.ChatMessage = {create:async data => {
@@ -93,11 +96,11 @@ test('defender sends only the selection and waits for confirmation from the chos
     assert.deepEqual(req.packet.adjustments,{bonus:3});
     assert.equal(req.packet.hiddenOutcome,undefined);
     state.resolved = true;
-    listener({getFlag:()=>req},{},gm.id);
+    listeners.get("deleteChatMessage")({getFlag:()=>req},{},gm.id);
     return data;
   }};
   assert.deepEqual(await requestDefense(message,'target','dodge',{bonus:3}),{delegated:true});
-  assert.equal(listener,null);
+  assert.equal(listeners.size,0);
 });
 
 test('Block uses an equipped shield and a Counter Action, sends a win to the shield, and loses on a tie', async () => {

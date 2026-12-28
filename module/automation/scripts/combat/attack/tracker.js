@@ -81,7 +81,7 @@ export async function rollTrackerAttack({ actor, sheet, context, choice, modifie
     nativeMessage = await sheet._onRollTrackerAttack({
       preventDefault() {},
       currentTarget: { dataset: { round: String(currentRound.roundNumber), actionIndex: String(actionIndex) } }
-    }, { prepareOnly: true, sourceOverride: source !== choice.selected?.source ? source : undefined, focusCharge: bonusCharges, chaosEffects: chaos, combat: choice.combat });
+    }, { prepareOnly: true, sourceOverride: source !== choice.selected?.source ? source : undefined, focusCharge: bonusCharges, chaosEffects: chaos, combat: choice.combat, luckyRequest: context.luckyRequest });
   } catch (error) {
     console.error("DBU | _onRollTrackerAttack:", error);
     return ui.notifications.error("Erro executando a rolagem original do DBU.");

@@ -1,3 +1,4 @@
+import { waitForCombatRoll } from "../core/combat-roll-wait.js";
 import { playerHost, hostUnavailable } from "../core/combat-coordinator.js";
 import { sendRequest } from "../core/authorized-request.js";
 import { attackTargetKeys, resolveParticipant } from "../core/token-identity.js";
@@ -29,20 +30,18 @@ export async function requestDefense(message, key, defenseType, adjustments) {
   const gm = game.users.filter(u => u.active && u.isGM).sort((a,b) => a.id.localeCompare(b.id))[0];
   if (!gm || !key) return { cancelled: true };
   const packet = { type: "rollDefense", id: foundry.utils.randomID(), messageId: message.id, defenderId: key, defenseType, adjustments };
-  let hook, timer;
-  const done = new Promise(resolve => {
-    hook = Hooks.on("deleteChatMessage", (doc, options, senderId) => {
-      if (senderId === gm.id && doc.getFlag("DBU-MRR-OLD", "combatRequest")?.packet?.id === packet.id) resolve();
-    });
-    timer = setTimeout(resolve, 45000);
+  const wait = waitForCombatRoll(packet.id, gm.id);
+  const hook = Hooks.on("deleteChatMessage", (doc, options, senderId) => {
+    const request = doc.getFlag("DBU-MRR-OLD", "combatRequest");
+    if (senderId === gm.id && request?.channel === "defense" && request.packet?.id === packet.id) wait.resolve();
   });
   try {
-    if (await sendRequest("defense", packet, gm.id)) await done;
+    if (await sendRequest("defense", packet, gm.id)) await wait.response;
     if (message.getFlag("world", "dbuDefenseStates")?.[key]?.resolved) return { delegated: true };
     ui.notifications.warn("Defesa sem confirmação do mestre. Confira o card antes de repetir.");
     return { cancelled: true };
   } finally {
-    clearTimeout(timer);
+    wait.close();
     Hooks.off("deleteChatMessage", hook);
   }
 }
@@ -63,7 +62,8 @@ export async function resolveDefenseRequest(packet, sender, { getState, resolve,
   inFlight.add(actor);
   try {
     const result = await resolve(actor, attack, defenseType, {
-      message, deferReveal: true, targetKey: defenderId, submitted: adjustments
+      message, deferReveal: true, targetKey: defenderId, submitted: adjustments,
+      luckyRequest: { id: packet.id, ownerId: sender.id }
     });
     if (!result?.hiddenOutcome || result.cancelled) return;
     await publish(message, actor, result.status, result.text, { ...result, targetKey: defenderId,

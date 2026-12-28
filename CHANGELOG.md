@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.152] — Prazo de Pressure Check e Lucky
+
+- Pressure Check guarda a rodada e o turno ao abrir a escolha. O jogador e o mestre verificam esse contexto antes de rolar e antes da aplicação dos recursos.
+- Cada nova escolha de Lucky do GM renova a espera pelo ataque ou defesa correspondente. A janela privada é encerrada quando a escolha expira.
+
 ## [1.0.12-rules093-alpha.151] — Gatilhos demoníacos
 
 - Pressure Check ofensivo é resolvido ao declarar o ataque quando não exige escolhas. Opções defensivas, Steadfast falho e Makyan após Power Up são oferecidos em cards privados.

@@ -870,7 +870,10 @@ for (const remote of [false, true]) test(`HUD sends choices only, GM rolls once,
     const wrong = { actor: { name: 'Hero' } };
     const gmCanvas = remote ? { scene: prep, tokens: { get: () => wrong, placeables: [wrong] } } : playerCanvas;
     scene.tokens = new Map(placeables.map(t => [t.id, { documentName: 'Token', parent: scene, id: t.id, actor: t.actor }]));
-    globalThis.Hooks = { on(name, fn) { (hooks[name] ??= []).push(fn); } };
+    globalThis.Hooks = {
+      on(name, fn) { (hooks[name] ??= []).push(fn); return fn; },
+      off(name, fn) { hooks[name] = (hooks[name] || []).filter(listener => listener !== fn); }
+    };
     globalThis.game = { user: player, users, scenes: new Map([[scene.id,scene]]), combat: null, actors: new Map(), messages: new Map(),
       journal: [{ id: 'journal', ownership: { gm: 3, default: 0 }, getFlag: () => 'gm',
         async createEmbeddedDocuments(type, [page]) {

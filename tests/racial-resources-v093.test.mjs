@@ -428,3 +428,31 @@ test('Demonic Resilience restores twice Might on a successful Steadfast, capped 
     'system.lifePoints.value':20,'system.kiPool.value':18
   });
 });
+
+test('Pressure Check rejects an open dialog after the triggering turn changes', async () => {
+  const {promptPressureCheck093,pressureTiming093} = await import('../module/rules/racial-resources-v093.mjs');
+  const demon = actor('demon',['Demonic Resilience','Demonic Pressure','Demonic Creativity']);
+  demon.isOwner = true;
+  const attacker = {id:'attacker',actor:{uuid:'Actor.attacker'}};
+  const defender = {id:'defender',actor:demon};
+  const combat = {id:'combat',round:2,turn:0,combatant:attacker,combatants:[attacker,defender]};
+  globalThis.game = {user:{id:'player'},combat};
+  globalThis.Roll = class {constructor(){assert.fail('The expired Pressure Check must not roll');}};
+  let shown = 0;
+  let notices = 0;
+  globalThis.ui = {notifications:{info(){notices++;}}};
+  globalThis.Dialog = {wait:async () => {
+    shown++;
+    combat.turn = 1;
+    combat.combatant = defender;
+    return {trigger:'defense',options:{creative:true}};
+  }};
+  const timing = pressureTiming093(demon,combat);
+  await promptPressureCheck093(demon,'defense',combat,{trigger:'defense:abc',timing});
+  assert.equal(shown,1);
+  assert.equal(notices,1);
+  assert.deepEqual(demon.system.rules093State.racialResources,{});
+  await promptPressureCheck093(demon,'defense',combat,{trigger:'defense:abc',timing});
+  assert.equal(shown,1);
+  assert.equal(notices,2);
+});

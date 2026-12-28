@@ -1,5 +1,5 @@
 import { offerDemonTrigger093, registerDemonTriggerCards } from "./demon-triggers-v093.mjs";
-import { steadfastDemonicRecovery093 } from "./racial-resources-v093.mjs";
+import { pressureTimingMatches093, steadfastDemonicRecovery093 } from "./racial-resources-v093.mjs";
 import { holdingEntryIssue, holdingFormEntryUpdates } from "./holding-back-effects-v093.mjs";
 import { luckyRoll } from "../automation/scripts/core/lucky-roll.js";
 import { rollGM } from "../automation/scripts/core/roll-request.js";
@@ -135,9 +135,16 @@ export function registerRacialRequests() {
     const roller = ((data.kind === "pressure" || data.choice === "roll") && rollGM()) || resolutionOwner(actor);
     if (roller?.id !== game.user.id) return;
     if (data.kind === "pressure") {
-      const combat = data.combatId ? game.combats?.get(data.combatId) : game.combat;
-      if ((data.combatId && !combat) || data.round !== roundKey(actor, combat) || data.turn !== (combat?.turn ?? null)) return;
-      await rollPressure093(actor, data.source, data.options || {}, combat);
+      const combat = data.combatId
+        ? (game.combats?.get?.(data.combatId) ?? (game.combat?.id === data.combatId ? game.combat : null))
+        : null;
+      if (data.combatId && !combat) return;
+      if (!pressureTimingMatches093(actor, combat, data)) {
+        // Report a late request on the GM, where this validation runs.
+        ui.notifications.info("O mestre recebeu um Pressure Check após o fim do turno de origem.");
+        return;
+      }
+      await rollPressure093(actor, data.source, data.options || {}, combat, data);
       return;
     }
     if (data.kind !== "steadfast" || !["bruised","injured","critical"].includes(data.key) ||

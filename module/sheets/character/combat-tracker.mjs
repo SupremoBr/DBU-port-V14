@@ -294,7 +294,7 @@ export const combatTrackerMethods = {
    * auto-deducts Ki (cost + wager), and whispers the remaining KP to the GM
    * and the actor's owner. Reveal logic lives in dbu-old.mjs (renderChatMessage).
    */
-  async _onRollTrackerAttack(event, { prepareOnly = false, sourceOverride, deferCombination = prepareOnly, focusCharge = 0, chaosEffects, combat } = {}) {
+  async _onRollTrackerAttack(event, { prepareOnly = false, sourceOverride, deferCombination = prepareOnly, focusCharge = 0, chaosEffects, combat, luckyRequest } = {}) {
     event.preventDefault();
     const btn = event.currentTarget;
     const roundNum = Number(btn.dataset.round);
@@ -441,9 +441,9 @@ export const combatTrackerMethods = {
     // keep the lowest.
     const strikeLinkMode = sd.twinLinked === "strike" ? "high" : sd.deadLinked === "strike" ? "low" : "";
     const woundLinkMode = sd.twinLinked === "wound" ? "high" : sd.deadLinked === "wound" ? "low" : "";
-    const strikeLinked = await rollLinked093(strikeFormulaRaw, strikeLinkMode, roll => luckyRoll(this.actor, roll, "Strike", combat));
+    const strikeLinked = await rollLinked093(strikeFormulaRaw, strikeLinkMode, roll => luckyRoll(this.actor, roll, "Strike", combat, {request: luckyRequest}));
     const combinationPending = deferCombination && uses093(this.actor.system) && sd.profile === "Combination";
-    const woundLinked = combinationPending ? {} : await rollLinked093(woundFormula, woundLinkMode, roll => luckyRoll(this.actor, roll, "Wound", combat));
+    const woundLinked = combinationPending ? {} : await rollLinked093(woundFormula, woundLinkMode, roll => luckyRoll(this.actor, roll, "Wound", combat, {request: luckyRequest}));
     const strikeRoll = strikeLinked.roll;
     const woundRoll = woundLinked.roll;
 

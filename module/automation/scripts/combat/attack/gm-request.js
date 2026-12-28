@@ -1,3 +1,4 @@
+import { waitForCombatRoll } from "../../core/combat-roll-wait.js";
 import { sendRequest, listenRequests } from "../../core/authorized-request.js";
 import { roundKey } from "../../../../rules/racial-resources-v093.mjs";
 import { attackSources } from "./sources.js";
@@ -73,14 +74,11 @@ export async function requestHudAttack(actor, attackerToken, choice, targets, co
     number: choice.expectedAttackNum, release: choice.chargeReleaseActive,
     origin: targets.areaResolution?.areaData?.origin,
     mode: context.attackMode || "", pendingId: context.exploitPendingId || "" };
-  let timer;
-  const response = new Promise(resolve => {
-    pending.set(id, { gm: gm.id, resolve });
-    timer = setTimeout(() => resolve(null), 45000);
-  });
+  const wait = waitForCombatRoll(id, gm.id);
+  pending.set(id, { gm: gm.id, resolve: wait.resolve });
   try {
     if (!await sendRequest(channel, packet, gm.id)) return;
-    const data = await response;
+    const data = await wait.response;
     if (!data) {
       ui.notifications.warn("Ataque sem confirmação do mestre. Confira o chat e a ficha antes de repetir.");
       return;
@@ -89,7 +87,7 @@ export async function requestHudAttack(actor, attackerToken, choice, targets, co
     await dbuRunVisual(actor, attackerToken, targets.targetTokens, choice.source, data, choice.selected.visual);
     return data;
   } finally {
-    clearTimeout(timer);
+    wait.close();
     pending.delete(id);
   }
 }
@@ -125,6 +123,7 @@ async function resolveHudAttack(packet, sender, execute) {
     const context = requestContext(packet, actor, initialTargets, selection);
     if (!context) return;
     context.combat = sceneCombat(packet.scene);
+    context.luckyRequest = { id: packet.id, ownerId: sender.id };
     const options = attackSources(actor, sheet, context);
     const selected = options?.sources?.find(entry => entry.source.key === packet.source);
     if (!selected) return;

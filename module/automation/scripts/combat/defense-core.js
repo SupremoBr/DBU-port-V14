@@ -97,7 +97,7 @@ async function dbuCritRoll(actor, sheet, kind) {
 // DODGE
 // ============================================================
 
-async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false, round = roundKey(defender, globalThis.game?.combat), slashingId } = {}) {
+async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminishing = false, doubleDiminishing = false, combat, round = roundKey(defender, combat ?? globalThis.game?.combat), slashingId, luckyRequest } = {}) {
   const sheet = await dbuPrepareSheet(defender);
 
   const td = sheet._trackerDodge || {
@@ -129,7 +129,7 @@ async function dbuRollDodge(defender, { silent = false, bonus = 0, ignoreDiminis
   const roll = new Roll(formula);
   await roll.evaluate();
 
-  await luckyRoll(defender, roll, "Dodge");
+  await luckyRoll(defender, roll, "Dodge", combat, {request: luckyRequest});
   const rawNatural = Number(
     roll.dice?.[0]
       ?.results?.[0]
@@ -233,7 +233,7 @@ async function dbuRollDefend(
   type,
   attack,
   wager = 0,
-  { silent = false, bonus = 0, shield } = {}
+  { silent = false, bonus = 0, shield, luckyRequest } = {}
 ) {
   const sheet = await dbuPrepareSheet(defender);
 
@@ -349,7 +349,7 @@ async function dbuRollDefend(
   const roll = new Roll(formula);
   await roll.evaluate();
 
-  await luckyRoll(defender, roll, isStrike ? "Strike" : "Wound", sceneCombat(attack.attackerRef?.sceneId));
+  await luckyRoll(defender, roll, isStrike ? "Strike" : "Wound", sceneCombat(attack.attackerRef?.sceneId), {request: luckyRequest});
   const natural = Number(
     roll.dice?.[0]
       ?.results?.[0]
@@ -859,6 +859,7 @@ async function rollDefense(
   // DODGE
   if (defenseType === "dodge") {
     const roll = await dbuRollDodge(defender, { silent: deferReveal, round: blueprintRound,
+      combat: sceneCombat(attack.attackerRef?.sceneId), luckyRequest: context.luckyRequest,
       slashingId: attack.profileRules093 && (attack.profile === "Elemental (Wind)" || attack.weaponCategory === "slashing")
         ? attack.originalAttackMessageId || attack.messageId : undefined,
       doubleDiminishing: attack.fighter === "strike", bonus: (instinct ? 2 * defender.system.tier : 0) + bonus + exploitDefense + (attack.attackMode === "exploit" && attack.exploitSource === "Rapid Movement" ? defender.system.tier : 0), ignoreDiminishing: blueprintAgility || instinct });
@@ -910,7 +911,7 @@ async function rollDefense(
       "parry",
       attack,
       0,
-      { silent: deferReveal, bonus }
+      { silent: deferReveal, bonus, luckyRequest: context.luckyRequest }
     );
 
     if (!await commitAdaptationRoll()) return { cancelled: true };
@@ -954,7 +955,7 @@ async function rollDefense(
   if (defenseType === "block") {
     const shield = blockShields093(defender).find(item => item.id === adjustments.shieldId);
     if (!shield) return {cancelled:true};
-    const roll = await dbuRollDefend(defender, "block", attack, 0, {silent:true, bonus, shield});
+    const roll = await dbuRollDefend(defender, "block", attack, 0, {silent:true, bonus, shield, luckyRequest: context.luckyRequest});
     if (!await commitAdaptationRoll()) return {cancelled:true};
     const outcome = finishDefense(attack, {
       defenseType: "block", name: "Block" + roll.label, total: roll.total, targetLabel: "Strike",
@@ -1032,7 +1033,7 @@ async function rollDefense(
       "powerFlare",
       attack,
       wager,
-      { silent: deferReveal, bonus }
+      { silent: deferReveal, bonus, luckyRequest: context.luckyRequest }
     );
 
     if (!await commitAdaptationRoll()) return { cancelled: true };

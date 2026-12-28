@@ -40,6 +40,17 @@ export function roundKey(actor, combat) {
   return `sheet:${actor.system.combatTabState?.currentRound || 1}`;
 }
 
+export function pressureTiming093(actor, combat) {
+  return { combatId: combat?.id ?? null, round: roundKey(actor, combat),
+    turn: combat?.turn ?? null, combatantId: combat?.combatant?.id ?? null };
+}
+
+export function pressureTimingMatches093(actor, combat, timing) {
+  const current = pressureTiming093(actor, combat);
+  return current.combatId === timing.combatId && current.round === timing.round
+    && current.turn === timing.turn && current.combatantId === timing.combatantId;
+}
+
 export function racialResourceBonuses093(system, tier) {
   const state = resources(system);
   const power = pressure(system) ? count(state.demonicPower) : 0;
@@ -152,6 +163,9 @@ export function pressureChoices093(actor,combat) {
 
 export async function promptPressureCheck093(actor, source, combat = globalThis.game?.combat, triggered = {}) {
   if (!actor?.isOwner && !globalThis.game?.user?.isGM) return;
+  const timing = triggered.timing ?? pressureTiming093(actor, combat);
+  const isCurrent = () => pressureTimingMatches093(actor, combat, timing);
+  if (!isCurrent()) return ui.notifications.info("O gatilho de Pressure Check expirou.");
   const triggers = [
     ['attack', 'Após atacar no próprio turno'],
     ['defense', 'Ao ser alvo de um ataque'],
@@ -186,13 +200,14 @@ export async function promptPressureCheck093(actor, source, combat = globalThis.
     close: () => null
   }, { classes: ['dbua-system-dialog'], width: 420 }) : { trigger: source, options: {} };
   if (!selection) return;
+  if (!isCurrent()) return ui.notifications.info("O turno mudou. O gatilho de Pressure Check expirou.");
   if (triggered.trigger) selection.options.trigger = triggered.trigger;
   const owner = rollGM() || resolutionOwner(actor);
   if (owner && owner.id !== game.user.id) {
     return sendRequest("racial-resolution", { kind: "pressure", actorUuid: actor.uuid,
-      source: selection.trigger, options: selection.options, combatId: combat?.id, round: roundKey(actor, combat), turn: combat?.turn ?? null }, owner.id);
+      source: selection.trigger, options: selection.options, ...timing }, owner.id);
   }
-  const result = await rollPressure093(actor, selection.trigger, selection.options, combat);
+  const result = await rollPressure093(actor, selection.trigger, selection.options, combat, timing);
   if (!result) ui.notifications.warn('Pressure Check indisponível neste turno ou rodada.');
   return result;
 }
@@ -216,23 +231,26 @@ function resourceMacroEvents(current, next, source) {
   });
 }
 
-export async function rollPressure093(actor, source, options = {}, combat = globalThis.game?.combat) {
-  if (pending.has(actor) || !pressureAvailable(actor, source, combat)) return null;
+export async function rollPressure093(actor, source, options = {}, combat = globalThis.game?.combat,
+  timing = pressureTiming093(actor, combat)) {
+  const isCurrent = () => pressureTimingMatches093(actor, combat, timing) && pressureAvailable(actor, source, combat)
+    && (!options.threshold || failedPressureThreshold093(actor.system, options.threshold));
+  if (pending.has(actor) || !isCurrent()) return null;
   pending.add(actor);
   try {
-    const key = roundKey(actor, combat);
-    const turn = combat?.combatant?.id;
+    const key = timing.round;
     const state = resources(actor.system);
     const trigger = typeof options.trigger === "string" && /^[A-Za-z0-9:_-]{1,120}$/.test(options.trigger) ? options.trigger : "";
     const triggerUsed = live => trigger && live.pressureRound === key && (live.pressureTriggers || []).includes(trigger);
-    if (triggerUsed(state) || (options.threshold && !failedPressureThreshold093(actor.system,options.threshold))) return null;
+    if (triggerUsed(state)) return null;
     const creative = !!options.creative && has(actor.system, 'Demonic Creativity', 4)
       && state.creativeRound !== key && count(state.creativeUses) < 3;
     const denizen = denizenPressureBonus093(actor,combat) || (!!options.denizen && has(actor.system, 'Denizen of the Demon Realm'));
     const makyan = !!options.makyan && has(actor.system, 'Demons of the Makyo Star', 4);
     const roll = await new Roll(creative ? '2d10kh' : '1d10').evaluate();
-    await luckyRoll(actor, roll, 'Pressure Check', combat);
-    if (key !== roundKey(actor, combat) || turn !== combat?.combatant?.id || !pressureAvailable(actor, source, combat)) return null;
+    if (!isCurrent()) return null;
+    await luckyRoll(actor, roll, 'Pressure Check', combat, {canReroll: isCurrent});
+    if (!isCurrent()) return null;
 
     const live = resources(actor.system);
     if (triggerUsed(live)) return null;

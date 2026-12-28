@@ -22,7 +22,7 @@ export function listenRequests(channel, handler) {
     const sender = game.users.get(senderId);
     if (!sender || !request.packet || !message.whisper?.includes(game.user.id)) return;
     try {
-      await handler(request.packet, sender);
+      await handler(request.packet, sender, message);
     } finally {
       if (game.user.isGM || message.isOwner) await message.delete();
     }
