@@ -2,6 +2,12 @@
 
 Use o [mapa rápido da raiz](../AGENTS.md) para escolher a área. Consulte este índice quando a tarefa envolver várias camadas ou quando houver mais de um arquivo com o mesmo nome ou finalidade. Para fluxos raciais e exemplos de busca por registro, veja o [guia de investigação](fluxos-do-sistema.md).
 
+## Pontos de entrada e estado
+
+- [Rotas por sintoma](fluxos-do-sistema.md#rotas-por-sintoma) cruza as funções de entrada, o estado persistido e os testes. Use-a quando o nome da mecânica aparece em mais de uma interface.
+- [Índice de estado por duração](fluxos-do-sistema.md#estado-e-duração) indica onde confirmar a expiração de recursos, modificadores e marcadores de ativação.
+- A seção [Escolher a verificação](#escolher-a-verificação) aponta as suítes por área. Para um caso específico, filtre pelo nome da mecânica.
+
 ## Limites da busca
 
 | O que pode desviar a investigação | Onde procurar primeiro |

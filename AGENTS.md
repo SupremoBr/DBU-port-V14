@@ -4,6 +4,17 @@ Comece pelo arquivo da área que o pedido altera. Abra os pontos de integração
 
 Pesquise a partir do checkout Git do sistema. Se o pedido for sobre a ficha, comece no template ou no método da aba. Se for sobre o HUD, comece no menu ou no script que atende o botão. Se a mesma regra falhar nas duas interfaces, procure a implementação compartilhada. Use as pastas de release, pesquisa e instalação para tarefas que dependam delas.
 
+## Rotas de investigação
+
+Use a [tabela de sintomas](docs/fluxos-do-sistema.md#rotas-por-sintoma) para localizar a entrada, o cálculo, o estado salvo e o teste da mesma mecânica. Comece pela função indicada e procure seus chamadores com `rg -nF 'nomeDaFuncao' module tests`. Quando o problema for de duração, identifique primeiro qual evento deveria mudar o estado. Começo de rodada, começo do próprio turno e novo encontro são fluxos distintos.
+
+| Pedido menciona | Rota |
+| --- | --- |
+| Demonic Pressure, Fatigue, Patience, Warm Up, Holding Back ou Ki Multiplier | [Recursos e transformações](docs/fluxos-do-sistema.md#recursos-e-transformações) |
+| Surge, Condição, Estados, Gastar Ki ou presets da barra | [Barra, ficha e recursos](docs/fluxos-do-sistema.md#barra-ficha-e-recursos) |
+| Long Range, vantagens temporárias, Enhanced Fist ou Block | [Ataque e defesa](docs/fluxos-do-sistema.md#ataque-e-defesa) |
+| Lucky, selo de origem ou rolagem que saiu no cliente errado | [Rolagem e autoridade](docs/fluxos-do-sistema.md#rolagem-e-autoridade) |
+
 ## Raças, traços e talentos
 
 | O que mudar | Onde começar |
