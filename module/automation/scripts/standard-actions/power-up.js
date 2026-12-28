@@ -1,3 +1,4 @@
+import { offerDemonTrigger093 } from "../../../rules/demon-triggers-v093.mjs";
 import { holdingState, holdingPath, holdingCount, hasHoldingForm, holdingTransition } from "../../../rules/holding-back-effects-v093.mjs";
 import { Dialog } from "../../../helpers/foundry-compat.mjs";
 import { adaptationGain093 } from "../../../rules/bio-android-v093.mjs";
@@ -241,6 +242,8 @@ export async function powerUp(context = {}) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="dbu-attack-roll"><h3 class="dbu-attack-title"><span class="dbu-card-title-text"><i class="fas fa-fire"></i> ${esc(actor.name)} — Power Up</span></h3><div class="dbu-card-body"><div class="dbu-attack-meta"><span class="dbu-meta-chip">${costLabel}</span><span class="dbu-meta-chip">${inActiveCombat(actor) ? `${useRows.length + 1}/${rules.maxUses} Round` : "Fora de Encounter"}</span></div><div class="dbu-defend-guide"><b>Power ${newStacks}/${rules.maxStacks}</b> · Max Capacity +${newStacks * 25}% · Combat Rolls +${newStacks}(T).${result.refresh ? " Uma stack foi renovada antes do ganho." : ""}</div></div></div>`
   });
+  void offerDemonTrigger093(actor,"makyan",game.combat,`power:${useId}`)
+    .catch(error=>console.warn("DBU | Makyan Power",error));
   return { stacks: newStacks, gain, refreshed: !!result.refresh };
 }
 

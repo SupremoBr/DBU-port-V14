@@ -1,3 +1,4 @@
+import { areEnemies } from "../automation/scripts/combat-teams.js";
 import { luckyRoll } from "../automation/scripts/core/lucky-roll.js";
 import { rollGM, requestRoll } from "../automation/scripts/core/roll-request.js";
 import { sendLocalRoll } from "../helpers/roll-origin.mjs";
@@ -116,7 +117,7 @@ export function pressureResult093(roll, { denizen = false, makyan = false, creat
   };
 }
 
-function pressureAvailable(actor, source, combat) {
+export function pressureAvailable(actor, source, combat) {
   const view = racialResourceView093(actor, combat);
   if (source === 'attack') return has(actor.system, 'Demonic Pressure') && view.canAttack;
   if (source === 'defense') return view.hasDefenseCheck && view.canDefend;
@@ -124,12 +125,32 @@ function pressureAvailable(actor, source, combat) {
 }
 
 const healthThresholds = ['bruised', 'injured', 'critical'];
-function failedThreshold(system, key) {
+export function failedPressureThreshold093(system, key) {
   const threshold = system.thresholds?.[key];
   return healthThresholds.includes(key) && threshold?.crossed && !threshold.checked && !threshold.steadfast;
 }
 
-export async function promptPressureCheck093(actor, source, combat = globalThis.game?.combat) {
+export function denizenPressureBonus093(actor,combat) {
+  if (!actor.uuid || !has(actor.system, "Denizen of the Demon Realm")) return false;
+  const combatants = Array.from(combat?.combatants || []);
+  const own = combatants.find(row=>row.actor?.uuid === actor.uuid);
+  if (!own) return false;
+  return combatants.some(row => row.actor && row.actor.uuid !== actor.uuid
+    && areEnemies(own.token,row.token,combat) && row.actor.system.conditions?.some(condition =>
+      condition.attackSources?.some(source => source.attackerUuid === actor.uuid && source.combatId === combat.id)));
+}
+
+export function pressureChoices093(actor,combat) {
+  const { system } = actor;
+  const view = racialResourceView093(actor, combat);
+  return [
+    [has(system, 'Denizen of the Demon Realm') && !denizenPressureBonus093(actor,combat), 'denizen', 'Denizen · +1 por condição aplicada fora da automação'],
+    [view.canUseCreativity, 'creative', 'Demonic Creativity · 2d10, use o maior'],
+    [has(system, 'Demons of the Makyo Star', 4), 'makyan', 'Makyan · −2 no teste, +1 Power se passar']
+  ].filter(([enabled]) => enabled);
+}
+
+export async function promptPressureCheck093(actor, source, combat = globalThis.game?.combat, triggered = {}) {
   if (!actor?.isOwner && !globalThis.game?.user?.isGM) return;
   const triggers = [
     ['attack', 'Após atacar no próprio turno'],
@@ -140,14 +161,9 @@ export async function promptPressureCheck093(actor, source, combat = globalThis.
     ui.notifications.warn('Pressure Check indisponível neste turno ou rodada.');
     return;
   }
-  const { system } = actor;
-  const view = racialResourceView093(actor, combat);
-  const modifiers = [
-    [has(system, 'Denizen of the Demon Realm'), 'denizen', '+1 enquanto um oponente sofre uma Combat Condition que você causou'],
-    [view.canUseCreativity, 'creative', 'Demonic Creativity · 2d10, use o maior'],
-    [has(system, 'Demons of the Makyo Star', 4), 'makyan', 'Makyan · −2 no teste, +1 Power se passar']
-  ].filter(([enabled]) => enabled);
-  const thresholds = source === 'steadfast' ? healthThresholds.filter(key => failedThreshold(system, key)) : [];
+  const {system} = actor;
+  const modifiers = pressureChoices093(actor,combat);
+  const thresholds = source === 'steadfast' && !triggered.threshold ? healthThresholds.filter(key => failedPressureThreshold093(system, key)) : [];
   const chooseTrigger = !source;
   const selection = chooseTrigger || modifiers.length || source === 'steadfast' ? await Dialog.wait({
     title: 'Pressure Check',
@@ -161,7 +177,7 @@ export async function promptPressureCheck093(actor, source, combat = globalThis.
     buttons: {
       roll: { label: 'Rolar', callback: root => ({
         trigger: source || root.find('[name="trigger"]').val(),
-        options: { threshold: root.find('[name="threshold"]').val(),
+        options: { threshold: triggered.threshold || root.find('[name="threshold"]').val(),
           ...Object.fromEntries(modifiers.map(([, name]) => [name, !!root.find(`[name="${name}"]`).prop('checked')])) }
       }) },
       cancel: { label: 'Cancelar', callback: () => null }
@@ -170,6 +186,7 @@ export async function promptPressureCheck093(actor, source, combat = globalThis.
     close: () => null
   }, { classes: ['dbua-system-dialog'], width: 420 }) : { trigger: source, options: {} };
   if (!selection) return;
+  if (triggered.trigger) selection.options.trigger = triggered.trigger;
   const owner = rollGM() || resolutionOwner(actor);
   if (owner && owner.id !== game.user.id) {
     return sendRequest("racial-resolution", { kind: "pressure", actorUuid: actor.uuid,
@@ -206,18 +223,23 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
     const key = roundKey(actor, combat);
     const turn = combat?.combatant?.id;
     const state = resources(actor.system);
+    const trigger = typeof options.trigger === "string" && /^[A-Za-z0-9:_-]{1,120}$/.test(options.trigger) ? options.trigger : "";
+    const triggerUsed = live => trigger && live.pressureRound === key && (live.pressureTriggers || []).includes(trigger);
+    if (triggerUsed(state) || (options.threshold && !failedPressureThreshold093(actor.system,options.threshold))) return null;
     const creative = !!options.creative && has(actor.system, 'Demonic Creativity', 4)
       && state.creativeRound !== key && count(state.creativeUses) < 3;
-    const denizen = !!options.denizen && has(actor.system, 'Denizen of the Demon Realm');
+    const denizen = denizenPressureBonus093(actor,combat) || (!!options.denizen && has(actor.system, 'Denizen of the Demon Realm'));
     const makyan = !!options.makyan && has(actor.system, 'Demons of the Makyo Star', 4);
     const roll = await new Roll(creative ? '2d10kh' : '1d10').evaluate();
     await luckyRoll(actor, roll, 'Pressure Check', combat);
     if (key !== roundKey(actor, combat) || turn !== combat?.combatant?.id || !pressureAvailable(actor, source, combat)) return null;
 
     const live = resources(actor.system);
+    if (triggerUsed(live)) return null;
     const result = pressureResult093(roll.total, { denizen, makyan, creative });
     const resetRound = live.pressureRound !== key;
-    const values = resetRound ? { pressureRound: key, attackChecks: 0, defenseChecks: 0 } : {};
+    const values = resetRound ? { pressureRound: key, attackChecks: 0, defenseChecks: 0, pressureTriggers: [] } : {};
+    if (trigger) values.pressureTriggers = [...(resetRound ? [] : live.pressureTriggers || []),trigger];
     if (source === 'attack') values.attackChecks = (resetRound ? 0 : count(live.attackChecks)) + 1;
     if (source === 'defense') {
       values.defenseChecks = (resetRound ? 0 : count(live.defenseChecks)) + 1;
@@ -239,8 +261,9 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
       regen = makyanRegen(actor.system, before, result.power);
     }
     const changes = { ...updateFields(values), ...regen };
-    if (source === 'steadfast' && result.success && failedThreshold(actor.system, options.threshold)) {
+    if (source === 'steadfast' && result.success && failedPressureThreshold093(actor.system, options.threshold)) {
       changes[`system.thresholds.${options.threshold}.checked`] = true;
+      Object.assign(changes, steadfastDemonicRecovery093(actor.system, changes['system.kiPool.value']));
     }
     await actor.update(changes, { dbuRacialPassives: resourceMacroEvents(live, values, source) });
 
@@ -249,12 +272,21 @@ export async function rollPressure093(actor, source, options = {}, combat = glob
     const replacement = source === 'steadfast' && result.success ? ' · trate o Steadfast Check como sucesso' : '';
     await sendLocalRoll(roll, {
       speaker: ChatMessage.getSpeaker({ actor }),
-      flavor: `Pressure Check · ${result.score} · ${outcome}${gain}${makyan ? ' · Makyan (−2)' : ''}${replacement}${rollBreakdownHTML([roll], result.score)}`
+      flavor: `Pressure Check · ${result.score} · ${outcome}${gain}${denizen ? ' · Denizen (+1)' : ''}${makyan ? ' · Makyan (−2)' : ''}${replacement}${rollBreakdownHTML([roll], result.score)}`
     });
     return result;
   } finally {
     pending.delete(actor);
   }
+}
+
+export function steadfastDemonicRecovery093(system, existingKi) {
+  if (!has(system, "Demonic Resilience", 3) || !system.lifePoints || !system.kiPool) return {};
+  const regain = 2 * Math.max(0, Number(system.status?.might) || 0);
+  return {
+    "system.lifePoints.value": Math.min(system.lifePoints.max, system.lifePoints.value + regain),
+    "system.kiPool.value": Math.min(system.kiPool.max, (existingKi ?? system.kiPool.value) + regain)
+  };
 }
 
 export async function rollPhantomSteadfast093(actor) {
@@ -322,7 +354,7 @@ export function racialEncounterReset093(system) {
   if (!uses093(system)) return {};
   const updates = Object.keys(resources(system)).length ? updateFields({
     demonicPower: 0, demonicFatigue: 0, overwhelm: 0, resilienceActive: false, resilienceSuccesses: 0,
-    pressureRound: '', attackChecks: 0, defenseChecks: 0, steadfastCheckUsed: false,
+    pressureRound: '', attackChecks: 0, defenseChecks: 0, pressureTriggers: [], steadfastCheckUsed: false,
     creativeRound: '', creativeUses: 0, makyanPowerRound: '', makyanPowerUses: 0
   }) : {};
   for (const key of ["holdingBackRound", "luckyRound"]) {

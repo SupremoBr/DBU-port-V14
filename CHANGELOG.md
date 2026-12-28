@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.12-rules093-alpha.151] — Gatilhos demoníacos
+
+- Pressure Check ofensivo é resolvido ao declarar o ataque quando não exige escolhas. Opções defensivas, Steadfast falho e Makyan após Power Up são oferecidos em cards privados.
+- Demonic Resilience recupera LP e Ki no sucesso de Steadfast. Denizen reconhece condições de oponentes com origem registrada.
+
 ## [1.0.12-rules093-alpha.150] — Holding Back
 
 - Patience, Warm Up e as reações de Slow Starter estão integrados ao HUD e ao combate.

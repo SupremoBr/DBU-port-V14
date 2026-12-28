@@ -1,3 +1,4 @@
+import { offerDemonTrigger093 } from "../../rules/demon-triggers-v093.mjs";
 import { armsAttackAvailable } from "./combat/attack/effects.js";
 import { primary, registerHudAttacks, requestHudAttack } from "./combat/attack/gm-request.js";
 import { applyDimensionBladeWear093 } from "../../helpers/weapon-state.mjs";
@@ -139,6 +140,12 @@ async function executeAttack(actor, attackerToken, sheet, context, choice, targe
   await applyDimensionBladeWear093(actor, reveal.weaponId);
   if (!requestId) await dbuRunVisual(actor, attackerToken, targets.targetTokens, choice.source, attackData, choice.selected.visual);
   attackData.messageId = messageId;
+  const demonTriggers = [
+    offerDemonTrigger093(actor,"attack",choice.combat,`attack:${messageId}`),
+    ...[...new Set(targets.targetTokens.map(token=>token.actor))].map(target =>
+      offerDemonTrigger093(target,"defense",choice.combat,`defense:${messageId}`))
+  ];
+  void Promise.all(demonTriggers).catch(error=>console.warn("DBU | Pressure Check", error));
   logAttack(choice, modifiers, rolls);
   return attackData;
 }

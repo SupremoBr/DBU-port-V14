@@ -393,3 +393,38 @@ test('all sheets advance together but only the combatant starting a turn loses D
   await combat._onStartTurn(last,{});
   assert.deepEqual(totals(),[cleared,cleared,cleared]);
 });
+
+test('the same attack triggers only one Pressure Check and Denizen counts an attributed enemy condition', async () => {
+  const {denizenPressureBonus093} = await import('../module/rules/racial-resources-v093.mjs');
+  const demon = actor('demon',['Demonic Pressure','Denizen of the Demon Realm']);
+  const source = {id:'d',actor:demon,token:{id:'td',disposition:1}};
+  const enemy = {id:'e',actor:{uuid:'Actor.e',system:{conditions:[{
+    id:'broken',attackSources:[{attackerUuid:demon.uuid,combatId:'cauto'}]
+  }]}},token:{id:'te',disposition:-1}};
+  const combat = {id:'cauto',round:1,combatant:source,combatants:[source,enemy]};
+  globalThis.game = {combat};
+  let rolls = 0;
+  globalThis.Roll = class {
+    async evaluate(){rolls++;this.total=3;return this;}
+    async toMessage(){}
+  };
+  globalThis.ChatMessage={getSpeaker:()=>({})};
+  assert.equal(denizenPressureBonus093(demon,combat),true);
+  assert.equal((await rollPressure093(demon,'attack',{trigger:'attack:abc'},combat)).success,true);
+  assert.equal(await rollPressure093(demon,'attack',{trigger:'attack:abc'},combat),null);
+  assert.equal(rolls,1);
+  enemy.token.disposition = 1;
+  assert.equal(denizenPressureBonus093(demon,combat),false);
+  assert.equal((await rollPressure093(demon,'attack',{trigger:'attack:xyz'},combat)).success,false);
+  assert.equal(demon.system.rules093State.racialResources.demonicFatigue,1);
+});
+
+test('Demonic Resilience restores twice Might on a successful Steadfast, capped by the pools', async () => {
+  const {steadfastDemonicRecovery093} = await import('../module/rules/racial-resources-v093.mjs');
+  const demon = actor('demon',['Demonic Resilience']);
+  demon.system.lifePoints = {value:5,max:20};
+  demon.system.kiPool = {value:0,max:30};
+  assert.deepEqual(steadfastDemonicRecovery093(demon.system,2),{
+    'system.lifePoints.value':20,'system.kiPool.value':18
+  });
+});

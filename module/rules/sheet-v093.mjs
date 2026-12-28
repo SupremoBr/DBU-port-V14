@@ -1,3 +1,5 @@
+import { offerDemonTrigger093, registerDemonTriggerCards } from "./demon-triggers-v093.mjs";
+import { steadfastDemonicRecovery093 } from "./racial-resources-v093.mjs";
 import { holdingEntryIssue, holdingFormEntryUpdates } from "./holding-back-effects-v093.mjs";
 import { luckyRoll } from "../automation/scripts/core/lucky-roll.js";
 import { rollGM } from "../automation/scripts/core/roll-request.js";
@@ -45,6 +47,7 @@ async function resolveSteadfast(actor, key, pending, choice) {
     [`system.thresholds.${key}.checked`]: passed,
     [`system.thresholds.${key}.steadfast`]: ''
   };
+  if (passed) Object.assign(updates, steadfastDemonicRecovery093(system));
   const log = actor.system.combatTabState?.damageLog || [];
   const eventId = pending.split(':')[1];
   const index = log.findIndex(entry => entry?.steadfastEvent === eventId);
@@ -56,6 +59,11 @@ async function resolveSteadfast(actor, key, pending, choice) {
   const updated = await actor.update(updates, { dbuSteadfast: { key, pending } });
   if (!updated || actor.system.thresholds[key].steadfast === pending) return;
   if (roll) await sendLocalRoll(roll, { speaker: ChatMessage.getSpeaker({ actor }), flavor: `Steadfast · ${key} · ${passed ? 'Sucesso' : 'Falha'}` });
+  if (!passed) {
+    const combat = game.combat?.combatants?.find(row=>row.actor?.uuid === actor.uuid) ? game.combat
+      : game.combats?.find?.(fight=>fight.started && fight.combatants?.find(row=>row.actor?.uuid === actor.uuid));
+    await offerDemonTrigger093(actor,"steadfast",combat,"steadfast:"+key+":"+eventId,key);
+  }
   if ((pending.startsWith('massive:') || !passed) && actor.system.transformationRules?.combinedStressTest > 0) {
     ui.notifications.info('Se estiver em Form ou Enhancement, confira o Stress Test na aba Transformations.');
   }
@@ -95,6 +103,7 @@ export async function promptSteadfast(actor, key) {
 }
 
 export function registerRacialRequests() {
+  registerDemonTriggerCards();
   const queues = new WeakMap();
   const prompted = new WeakMap();
   Hooks.on("updateActor", (actor, changes, options) => {

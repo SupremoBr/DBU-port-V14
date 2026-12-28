@@ -43,10 +43,10 @@ function plannedExpiry(effect, combat, attacker, defender, attack, targetRef) {
     effect.duration === 'attackerStart' ? 'start' : 'end', effect.duration === 'defenderEndCurrent');
 }
 
-async function applyCondition(defender, effect, sourceId) {
+async function applyCondition(defender, effect, sourceId, attacker) {
   if (effect.expiry?.combatId && !effectIsCurrent(effect)) return 'expired';
   const rows = attackConditionUpdate(defender.system, effect.condition,
-    effect.expiry && { id: sourceId, ...effect.expiry }, effect.stacks);
+    effect.expiry && { id: sourceId, attackerUuid: attacker?.uuid, ...effect.expiry }, effect.stacks);
   if (!rows) return 'atCapacity';
   await defender.update({ 'system.conditions': rows });
   return 'applied';
@@ -97,7 +97,7 @@ export async function recordAttackFollowUp(defender, context, damage = 0) {
     busy.add(id);
     try {
       for (const effect of effects.filter(entry => !entry.clash)) {
-        effect.result = await applyCondition(defender, effect, `${key}_${effect.id}`);
+        effect.result = await applyCondition(defender, effect, `${key}_${effect.id}`, attacker);
       }
       await message.setFlag(SYSTEM_ID, channel, { ...scope(message), effects });
     } finally {
@@ -176,7 +176,7 @@ async function applyAction({ messageId, effectId, role }, requester) {
     if ((data.combatId && !game.combats.get(data.combatId)?.round) || !effectIsCurrent(effect)) {
       effect.result = 'expired';
     } else if (role === 'apply') {
-      effect.result = await applyCondition(defender, effect, `${data.key}_${effect.id}`);
+      effect.result = await applyCondition(defender, effect, `${data.key}_${effect.id}`, attacker);
     } else {
       const attackerTotal = sharedAttackerRoll(data.attackId, effect.id);
       if (role === 'attacker' && attackerTotal) effect.attacker = attackerTotal;
@@ -193,7 +193,7 @@ async function applyAction({ messageId, effectId, role }, requester) {
       }
       if (effect.attacker && effect.defender) {
         if (effect.attacker.total <= effect.defender.total) effect.result = 'defended';
-        else if (effect.condition) effect.result = await applyCondition(defender, effect, `${data.key}_${effect.id}`);
+        else if (effect.condition) effect.result = await applyCondition(defender, effect, `${data.key}_${effect.id}`, attacker);
         else {
           const distance = Math.max(0, (Number(attacker.system.status?.might) || 0) + (effect.bonus || 0) * data.tier);
           effect.distance = effect.criticalDistance ? Math.floor(1.5 * distance) : distance;
